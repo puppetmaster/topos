@@ -135,7 +135,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `lang` | `fr` \| `en` | `fr` (clé absente) | Langue principale : celle dans laquelle le topo est écrit, et celle des textes générés (libellés du PDF et du site). Une des langues traduites (`internal/i18n/locales/`) ; toute autre valeur est refusée. Un topo créé (`croquis init`, `new-topo`, éditeur) reçoit la langue de l'**interface** : `lang: en` si elle est en anglais. |
 | `langs` | liste de langues | | Langues dans lesquelles le topo est publié en plus de `lang` (format 5), voir [Traductions](#traductions). `croquis check` signale une langue sans catalogue, en double ou égale à `lang`. |
 | `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo. |
-| `theme` | texte | `default` | Thème : `default` \| `sobre` \| `compact` (thèmes embarqués), ou chemin d'un dossier de thème (dans le topo ; hors du topo : `--allow-external-theme`). |
+| `theme` | texte | `default` | Thème : `default` \| `sobre` \| `compact` \| `balisage` \| `relief` \| `affiche` (thèmes embarqués), ou chemin d'un dossier de thème (dans le topo ; hors du topo : `--allow-external-theme`). |
 | `cover` | chemin | | Image de couverture du PDF, imprimée telle quelle (rien n'y est écrit). Sans elle ni `cover_design`, couverture générée (titre, auteurs et date sur une mosaïque de photos, sinon le panorama, sinon un aplat). |
 | `cover_design` | [Couverture composée](#couverture-composée) | | Cadrage de l'image, fond sans image et textes de la couverture. |
 | `cover_title` | booléen | | Ancienne clé, sans effet : rien n'est écrit sur une image de couverture. L'éditeur la retire. |

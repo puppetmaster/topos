@@ -99,6 +99,21 @@
 }
 #let title-rule(title, size: 20pt, mark: none) = if st-titles == "plain" {
   align(center, { mark; title-text(title, size) })
+} else if st-titles == "trail" {
+  // marque des sentiers de grande randonnée : un trait blanc sur un trait rouge, devant le titre
+  let bar(fill, sd) = polygon(fill: fill, stroke: if fill == white { 0.5pt + c-muted.transparentize(40%) } else { none },
+    ..((0pt, 0.3mm), (5mm, 0pt), (10.5mm, 0.4mm), (10.8mm, 2.4mm), (5.5mm, 2.7mm), (0.2mm, 2.5mm)).map(((x, y)) => (x * k, y * k + calc.rem(sd, 3) * 0.1mm)))
+  grid(columns: (auto, 1fr), column-gutter: 4mm * k, align: left + horizon,
+    stack(spacing: 1.1mm * k, bar(white, 1), bar(c-accent, 2)),
+    { mark; title-text(title, size * 1.15) })
+} else if st-titles == "map" {
+  block(width: 100%, stroke: (bottom: 1.2pt + c-text), inset: (bottom: 1.6mm * k), align(left, { mark; title-text(title, size * 1.1) }))
+} else if st-titles == "poster" {
+  // grand bandeau de la couleur d'accent, un disque (couleur des pastilles) qui en déborde à droite
+  block(width: 100%, fill: c-accent, inset: (x: 5mm * k, top: 3.6mm * k, bottom: 3.2mm * k), clip: true, {
+    place(top + right, dx: 5mm * k + 6mm * k, dy: -3.6mm * k - 12mm * k, circle(radius: 15mm * k, fill: c-badge))
+    align(left, { mark; title-text(title, size * 1.2, fill: white) })
+  })
 } else if st-titles == "band" {
   block(width: 100%, fill: c-accent, radius: calc.min(st-corners, 2mm), inset: (x: 4mm * k, y: 1.6mm * k),
     align(center, { mark; title-text(title, size, fill: white) }))
@@ -214,14 +229,29 @@
 #let closed-tag(s) = box(fill: c-warn, radius: 0.6mm, inset: (x: 1mm * k * s, y: 0.5mm * k * s), baseline: 0.5mm * k * s,
   text(font: f-title, style: "normal", weight: "bold", size: 6.2pt * k * s, fill: white, upper(L.closed)))
 
+// ---- liste des voies : dispositions (thème, routes.layout) -----------------------
+// classic | trail | legend | poster ; voir theme.RouteLayouts.
+#let route-layout = data.at("route_layout", default: "classic")
+// Espace entre deux voies de la liste, selon la disposition.
+#let route-gap-of(lay) = (if lay == "trail" { 3mm } else if lay == "legend" { 2.6mm } else if lay == "poster" { 2.2mm } else { 2.4mm }) * k
+#let route-gap = route-gap-of(route-layout)
+// Nom de la voie : sens interdit, « numéro - nom » (barré si fermée), étiquette « Fermée ».
+// num: false : sans le numéro (dispositions qui le mettent dans sa marque).
+#let route-title(r, s, sep: " - ", num: true) = [#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#if num [#r.num#sep]#if r.status == "closed" { strike(r.name) } else { r.name }#if r.status == "closed" { h(1.2mm); closed-tag(s) }]
+#let has-pitches(r) = r.at("pitches", default: ()).len() > 0
+// Avertissement propre à la voie, en rouge.
+#let route-warn(r, s) = if r.at("warn_text", default: "") != "" {
+  v(0.8mm * s)
+  text(size: 8.4pt * k * s, weight: "bold", fill: c-warn, md(r.warn_text))
+}
 // Entrée de voie : numéro - nom, pastille de cotation, description, ouvreur à
 // droite en italique, filet de la couleur de bande. `s` = échelle du texte.
-#let route-entry(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
+#let route-entry-classic(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
   set par(spacing: 0pt, leading: 0.5em)
   set block(spacing: 0pt)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
     text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #if r.status == "closed" { strike(r.name) } else { r.name }#if r.status == "closed" { h(1.2mm); closed-tag(s) }#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
-    if r.at("pitches", default: ()).len() > 0 { pitch-grades(r, s) } else { grade-badge(r, size: 7.8pt * s) })
+    if has-pitches(r) { pitch-grades(r, s) } else { grade-badge(r, size: 7.8pt * s) })
   v(0.8mm * s)
   // ouvreurs à droite de la description ; s'ils prennent plus de 40 % de la largeur (plusieurs noms longs),
   // la description garde toute la largeur et ils passent dessous, à droite, sur autant de lignes qu'il faut
@@ -236,15 +266,152 @@
       align(right, ops)
     })
   } else { desc }
-  if r.at("warn_text", default: "") != "" {
-    v(0.8mm * s)
-    text(size: 8.4pt * k * s, weight: "bold", fill: c-warn, md(r.warn_text))
-  }
+  route-warn(r, s)
   pitch-table(r, s)
   v(1.1mm * s)
   line(length: 100%, stroke: 0.9pt + rgb(r.color))
 })
-#let route-gap = 2.4mm * k
+
+// Marque peinte (style Balisage) : un rectangle aux bords irréguliers, comme la peinture des marques de
+// sentier ; le dessin dépend de seed (le numéro de la voie), toujours le même pour une voie.
+#let seed-of(t) = calc.rem(str(t).codepoints().map(str.to-unicode).sum(default: 7), 97)
+#let blaze-pts(w, h, seed) = {
+  let e = calc.min(w, h) * 0.11
+  let j(i) = (calc.rem(seed * 37 + i * 53, 11) / 10 - 0.5) * e
+  ((j(1), j(2)), (w * 0.5, j(3)), (w + j(4), j(5)), (w + j(6), h * 0.5), (w + j(7), h + j(8)), (w * 0.5, h + j(9)), (j(10), h + j(11)), (j(12), h * 0.5))
+}
+#let blaze(body, w, h, fill, seed: 1, stroke: none) = box(width: w, height: h, baseline: 20%, {
+  place(top + left, polygon(fill: fill, stroke: stroke, ..blaze-pts(w, h, seed)))
+  place(center + horizon, body)
+})
+// Texte du numéro dans une marque, un disque ou un pavé.
+#let mark-num(r, size) = text(font: f-title, weight: "bold", size: size, fill: rgb(r.text), top-edge: "cap-height", bottom-edge: "baseline", r.num)
+// Corps commun des dispositions trail, legend, poster : ligne d'informations, description, ouvreurs,
+// avertissement, tableau des longueurs.
+#let route-body(r, s, desc-style: "normal", desc-font: none) = {
+  set par(leading: 0.62em)
+  if r.meta != "" { block(above: 0.8mm * s, text(size: 7pt * k * s, fill: c-muted, r.meta)) }
+  if r.desc != "" {
+    block(above: 1mm * s, text(size: 7.9pt * k * s, style: desc-style, ..if desc-font != none { (font: desc-font) }, md(r.desc)))
+  }
+  if r.openers != "" { block(above: 1.1mm * s, text(size: 7.4pt * k * s, style: "italic", fill: c-muted, r.openers)) }
+  route-warn(r, s)
+  pitch-table(r, s)
+}
+// trail (Balisage) : la marque peinte de la voie, reliée à la suivante par un pointillé, comme un
+// parcours balisé ; le nom en gras, la cotation à droite soulignée de la couleur du niveau.
+#let route-entry-trail(r, s, last) = block(width: 100%, breakable: false, {
+  set par(spacing: 0pt, leading: 0.5em)
+  set block(spacing: 0pt)
+  let mw = 8.6mm * k * s
+  let mh = 6.2mm * k * s
+  let g = rgb(r.color)
+  let grade = if has-pitches(r) { pitch-grades(r, s) } else {
+    box(stroke: (bottom: 1.6pt * s + g), inset: (bottom: 0.7mm * s, x: 0.3mm),
+      text(font: f-title, weight: "bold", size: 9.6pt * k * s, fill: g.darken(28%), r.grade))
+  }
+  let body = {
+    grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + bottom, right + bottom),
+      text(font: f-title, weight: "bold", size: 10.2pt * k * s, route-title(r, s, num: false)), grade)
+    route-body(r, s)
+  }
+  layout(sz => {
+    let bh = measure(block(width: sz.width - mw - 4mm * k, body)).height
+    grid(columns: (mw, 1fr), column-gutter: 4mm * k, align: (center + top, left + top),
+      box(width: mw, height: mh, {
+        blaze(mark-num(r, 9.6pt * k * s), mw, mh, g, seed: seed-of(r.num))
+        // pointillé jusqu'à la marque suivante (placé : sans effet sur la mise en page)
+        if not last {
+          place(top + center, dy: mh + 1.2mm * s,
+            line(angle: 90deg, length: calc.max(bh - mh - 1.2mm * s, 0pt) + route-gap-of("trail") * s * 0.85,
+              stroke: (paint: c-muted.transparentize(35%), thickness: 1.3pt * k, dash: "dotted", cap: "round")))
+        }
+      }),
+      body)
+  })
+})
+// legend (Relief) : légende de carte ; pavé de la couleur du niveau portant le numéro, nom, points de
+// conduite, cotation ; description en italique.
+#let route-entry-legend(r, s) = block(width: 100%, breakable: false, {
+  set par(spacing: 0pt, leading: 0.52em)
+  set block(spacing: 0pt)
+  let sw = 6.4mm * k * s
+  grid(columns: (sw, 1fr), column-gutter: 3mm * k, align: (left + top, left + top),
+    box(width: sw, height: sw, fill: rgb(r.color), stroke: 0.5pt + black.transparentize(72%), align(center + horizon, mark-num(r, 8.8pt * k * s))),
+    {
+      grid(columns: (auto, 1fr, auto), column-gutter: 1.5mm, align: (left + bottom, left + bottom, right + bottom),
+        text(font: f-title, weight: "bold", size: 10.4pt * k * s, route-title(r, s, num: false)),
+        box(width: 100%, inset: (bottom: 0.9mm * s), line(length: 100%, stroke: (paint: c-muted.transparentize(30%), thickness: 0.9pt * s, dash: "dotted", cap: "round"))),
+        if has-pitches(r) { pitch-grades(r, s) } else { text(font: f-title, weight: "bold", size: 10.4pt * k * s, r.grade) })
+      route-body(r, s, desc-style: "italic")
+    })
+})
+// poster (Affiche) : grand disque de la couleur du niveau portant la cotation ; numéro discret, nom.
+#let route-entry-poster(r, s) = block(width: 100%, breakable: false, {
+  set par(spacing: 0pt, leading: 0.5em)
+  set block(spacing: 0pt)
+  let d = 12.5mm * k * s
+  let gs = (if r.grade.clusters().len() > 3 { 8.6pt } else { 11pt }) * k * s
+  grid(columns: (d, 1fr), column-gutter: 4mm * k, align: (center + horizon, left + horizon),
+    circle(radius: d / 2, fill: rgb(r.color), inset: 0pt,
+      align(center + horizon, text(font: f-title, weight: "bold", size: gs, fill: rgb(r.text), top-edge: "cap-height", bottom-edge: "baseline", r.grade))),
+    {
+      text(size: 11pt * k * s)[#text(fill: c-muted, r.num)#h(2mm)#text(font: f-title, weight: "bold", route-title(r, s, num: false))]
+      if has-pitches(r) { v(0.7mm * s); pitch-grades(r, s) }
+      route-body(r, s)
+    })
+})
+// Profil de la paroi (legend) : sous chaque pied, une barre d'autant plus haute que la voie est dure,
+// de la couleur de son niveau ; bars : Photo.profile (render.Profile).
+#let wall-profile(bars, w, s) = {
+  let hh = 20mm * k * s
+  let bw = 4mm * k * s
+  let tip = bw * 0.45
+  block(width: w, breakable: false, below: 4.5mm * k * s, {
+    block(width: w, height: hh, {
+      for i in range(1, 5) { place(top + left, dy: hh * i / 5, line(length: w, stroke: 0.35pt + c-muted.transparentize(78%))) }
+      // cotations voisines trop proches : la suivante monte d'un cran
+      let prev-x = -100mm
+      let up = false
+      for b in bars {
+        let x0 = b.x * w
+        up = if x0 - prev-x < 8.5mm * k * s { not up } else { false }
+        prev-x = x0
+        let bh = calc.max(hh * 0.78 * b.level, tip + 3.6mm * k * s)
+        let x = calc.min(calc.max(b.x * w, bw / 2), w - bw / 2)
+        place(top + left, dx: x - bw / 2, dy: hh - bh,
+          polygon(fill: rgb(b.color), stroke: 0.4pt + black.transparentize(80%), (0pt, tip), (bw / 2, 0pt), (bw, tip), (bw, bh), (0pt, bh)))
+        place(top + left, dx: x - 9mm, dy: hh - bh - 3.4mm * k * s - if up { 3mm * k * s } else { 0pt },
+          box(width: 18mm, align(center, text(font: f-title, weight: "bold", size: 6.6pt * k * s, b.grade))))
+        place(top + left, dx: x - bw / 2, dy: hh - 3.2mm * k * s,
+          box(width: bw, align(center, text(font: f-title, weight: "bold", size: 6.2pt * k * s, fill: rgb(b.text), b.num))))
+      }
+      place(bottom + left, line(length: w, stroke: 0.9pt + c-text))
+    })
+    v(1mm * k)
+    text(size: 6.6pt * k * s, style: "italic", fill: c-muted, L.at("profile", default: "Profil de la paroi : chaque voie à son pied, plus haute quand elle est plus dure."))
+  })
+}
+// Entrée de voie selon la disposition du thème ; last : dernière voie de la liste.
+#let route-entry(r, s, last: false) = {
+  if route-layout == "trail" { route-entry-trail(r, s, last) }
+  else if route-layout == "legend" { route-entry-legend(r, s) }
+  else if route-layout == "poster" { route-entry-poster(r, s) }
+  else { route-entry-classic(r, s) }
+}
+// Entrées d'une liste de voies ; profile : barres du profil de la paroi (legend), posé en tête de la
+// première entrée.
+#let route-entries(routes, s, profile: none) = {
+  let n = routes.len()
+  routes.enumerate().map(((i, r)) => {
+    let e = route-entry(r, s, last: i == n - 1)
+    if i == 0 and route-layout == "legend" and profile != none and profile.len() > 1 {
+      block(width: 100%, breakable: false, { layout(sz => wall-profile(profile, sz.width, s)); e })
+    } else { e }
+  })
+}
+// Profil de la paroi d'un secteur : celui de sa première photo (legend).
+#let sec-profile(sec) = if sec.at("photos", default: ()).len() > 0 { sec.photos.first().at("profile", default: none) } else { none }
 
 // Symboles de relais (types de internal/belay) : boîte d × d, géométrie en
 // unités de 1/24 comme les symboles SVG du site et de l'éditeur ; trait noir,
@@ -395,6 +562,23 @@
 // meta : publier la largeur de la photo (faux pour un gros plan, plus large que la photo dans la page)
 // corners : coins arrondis du thème (faux : photo à angles vifs, pour un gros plan fondu)
 // alt : texte alternatif de la photo (accessibilité du PDF) ; vide, la photo reste sans texte
+// Pastille numérotée d'une voie sur la photo, selon look.badge : square (carré arrondi blanc, liseré de la
+// couleur de la voie), blaze (marque peinte), ring (anneau), disc (disque plein). Les voies voisines et les
+// voies fermées gardent la pastille blanche : leur sens ne dépend pas du style.
+#let badge-shape = data.at("look", default: (:)).at("badge", default: "square")
+#let photo-badge(ln, lw, bw, bsc, num, num-of) = {
+  let plain = ln.at("border", default: false) or ln.at("closed", default: false)
+  let ink = rgb(ln.at("text", default: "#000000"))
+  if plain or badge-shape == "square" {
+    box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + badge-paint(ln), align(center + horizon, num))
+  } else if badge-shape == "blaze" {
+    blaze(num-of(ink), lw, bw * 0.9, rgb(ln.color), seed: seed-of(ln.num), stroke: 1pt * k * bsc + white)
+  } else if badge-shape == "ring" {
+    box(width: lw, height: bw, fill: white, radius: bw / 2, stroke: 1.9pt * k * bsc + badge-paint(ln), align(center + horizon, num))
+  } else {
+    box(width: lw, height: bw, fill: rgb(ln.color), radius: bw / 2, stroke: 1.1pt * k * bsc + white, align(center + horizon, num-of(ink)))
+  }
+}
 #let draw-photo(ph, w, h, title: none, meta: true, corners: true, alt: none) = {
   let pt(x, y) = (x * w, y * h)
   let path(ln, stroke) = place(top + left, curve(
@@ -574,14 +758,13 @@
     } }
     if ov == "full" or ov == "badges" { for ln in ph.lines {
       let closed = ln.at("closed", default: false)
-      let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: if ln.at("border", default: false) or closed { rgb(ln.color) } else { black }, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
+      let num-of(fill) = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: fill, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
+      let num = num-of(if ln.at("border", default: false) or closed { rgb(ln.color) } else { black })
       // carrée, élargie pour un numéro long (« 12bis »)
       let lw = calc.max(bw, if ln.num.clusters().len() > 2 { measure(num).width + 1.6mm * k * bsc } else { 0pt })
       // pastille du pied, puis étiquettes de rappel posées sur le tracé (recalls)
       for c in (ln.label,) + ln.at("recalls", default: ()) {
-        place(top + left, dx: c.at(0) * w - lw / 2, dy: c.at(1) * h - bw / 2,
-          box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + badge-paint(ln),
-            align(center + horizon, num)))
+        place(top + left, dx: c.at(0) * w - lw / 2, dy: c.at(1) * h - bw / 2, photo-badge(ln, lw, bw, bsc, num, num-of))
         // voie fermée : pastille barrée d'une croix rouge, liseré blanc
         if closed {
           let (x0, y0) = (c.at(0) * w - lw / 2 - 0.6mm * k * bsc, c.at(1) * h - bw / 2 - 0.6mm * k * bsc)
@@ -899,10 +1082,21 @@
 }
 
 // ---- pages courantes -------------------------------------------------------
+// motif de fond (look.pattern) : contours, courbes de niveau fines de la couleur des pastilles ; une courbe
+// sur cinq plus marquée, comme sur une carte
+#let page-pattern = if data.at("look", default: (:)).at("pattern", default: "") == "contours" {
+  let n = calc.ceil(ph / 9mm) + 4
+  for i in range(n) {
+    let y = -14mm + i * 9mm
+    place(top + left, curve(stroke: (paint: c-badge.transparentize(if calc.rem(i, 5) == 0 { 74% } else { 87% }), thickness: if calc.rem(i, 5) == 0 { 0.9pt } else { 0.45pt }),
+      curve.move((-8mm, y)), curve.cubic((pw * 0.28, y + 22mm + calc.rem(i, 4) * 2mm), (pw * 0.55, y - 9mm), (pw * 0.78, y + 8mm)),
+      curve.cubic((pw * 0.9, y + 14mm), (pw * 0.97, y + 2mm), (pw + 8mm, y + 10mm))))
+  }
+} else { none }
 // imprimé : la marge de reliure côté dos (à gauche des pages impaires), le numéro côté extérieur
 #let outer = if print == none { (..) => right } else { p => if calc.odd(p) { right } else { left } }
 #set page(margin: if print == none { (x: mg, top: mg, bottom: mg-bottom) } else { (inside: mg + bind, outside: mg, top: mg, bottom: mg-bottom) },
-  binding: left, footer-descent: 3mm,
+  binding: left, footer-descent: 3mm, background: page-pattern,
   footer: if scope in ("", "front", "choices") {
     if st-footer == "none" { none } else {
       context {
@@ -920,6 +1114,9 @@
     align(right, text(size: 8pt * k, fill: c-muted, L.at("preview", default: "aperçu")))
   })
 
+// Mention de l'outil (« Réalisé avec croquis »), dans les crédits et dans le fascicule des voies choisies.
+// Obligatoire : un gabarit qui l'omet la reçoit en fin de document (internal/render/pdf, madeWithTypst).
+#let made-with-line = align(center, text(size: 7pt * k, fill: c-muted)[#L.at("made_with", default: "Réalisé avec") #link(data.at("made_with_url", default: "https://puppetmaster.github.io/topos/"), data.at("made_with", default: "croquis"))])
 // Crédits : rôles et noms à gauche, parution et licence à droite (bloc bas, en largeur).
 #let credits-block = {
   title-rule(L.credits, size: 15pt)
@@ -935,7 +1132,7 @@
     ])
   // Mention discrète de l'outil, sous les crédits.
   v(3mm * k)
-  align(center, text(size: 7pt * k, fill: c-muted)[#L.at("made_with", default: "Réalisé avec") #link("https://github.com/puppetmaster/topos", data.at("made_with", default: "croquis"))])
+  made-with-line
 }
 // Les crédits rejoignent la présentation quand il reste la place (sinon : en tête de la table des sites).
 #let credits-on-intro = state("credits-on-intro", false)
@@ -1160,7 +1357,7 @@
 // Liste de voies mise en forme à l'échelle s dans des colonnes de largeur w :
 // renvoie les entrées, l'indice de coupure entre les deux colonnes et la hauteur.
 #let list-layout(sec, s, w) = {
-  let plain = sec.routes.map(r => route-entry(r, s))
+  let plain = route-entries(sec.routes, s, profile: sec-profile(sec))
   let gap = route-gap * s
   let hs = plain.map(it => measure(block(width: w, it)).height + gap)
   // repère de chaque voie (kind route, id = numéro) à l'origine de son entrée : sans taille, il ne change pas la mise en page
@@ -1171,7 +1368,7 @@
 // Liste en une colonne de largeur w (hauteur totale, sans coupure).
 #let one-col-h(sec, s, w) = {
   let gap = route-gap * s
-  sec.routes.map(r => measure(block(width: w, route-entry(r, s))).height + gap).sum(default: 0pt)
+  route-entries(sec.routes, s, profile: sec-profile(sec)).map(it => measure(block(width: w, it)).height + gap).sum(default: 0pt)
 }
 // Évalue les variantes dans l'ordre et s'arrête à la première qui convient.
 #let first-fit(values, make) = {
@@ -2301,6 +2498,8 @@
   title-rule(if site == none { L.choices } else { L.choices + " – " + site.name }, size: 22pt)
   v(2mm * k)
   align(center, text(size: 9.5pt * k, fill: c-muted, style: "italic", L.choices_intro))
+  // fascicule seul : pas de crédits, la mention de l'outil sous l'introduction
+  if booklet { v(1.5mm * k); made-with-line }
   v(3mm * k)
   align(center, for d in (3, 2, 1) {
     box(baseline: 30%)[#draws-icons(d, 9mm * k) #h(1.5mm) #text(size: 9pt * k, L.at("draws_" + str(d)))]

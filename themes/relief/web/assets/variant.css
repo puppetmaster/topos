@@ -1,0 +1,16 @@
+/* Variante « Relief » : papier de carte, courbes de niveau en fond, encre ardoise, brun des courbes
+   (ajoutée à theme.css, après style.css). */
+:root {
+  --bg: #fbfbf7; --surface: #ffffff; --fg: #27333a; --muted: #6a5a48; --border: #ddd6c8;
+  --ocre: #b0703a; --link: #2e6f8e; --ink-hero: #1c252a; --radius: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161b1e; --surface: #1d2428; --fg: #e5e8e6; --muted: #b5a690; --border: #2f383d; --ocre: #d39a62; --link: #7fb7d4; }
+}
+body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420' viewBox='0 0 900 420'%3E%3Cg fill='none' stroke='%23b0703a' stroke-opacity='.16'%3E%3Cpath d='M-20 30C200 80 380 -10 620 50S900 20 940 60'/%3E%3Cpath d='M-20 72C210 124 390 34 620 94S900 64 940 104'/%3E%3Cpath d='M-20 114C220 168 400 78 620 138S900 108 940 148' stroke-width='2'/%3E%3Cpath d='M-20 156C230 212 410 122 620 182S900 152 940 192'/%3E%3Cpath d='M-20 198C240 256 420 166 620 226S900 196 940 236'/%3E%3Cpath d='M-20 240C250 300 430 210 620 270S900 240 940 280'/%3E%3Cpath d='M-20 282C260 344 440 254 620 314S900 284 940 324' stroke-width='2'/%3E%3Cpath d='M-20 324C270 388 450 298 620 358S900 328 940 368'/%3E%3Cpath d='M-20 366C280 432 460 342 620 402S900 372 940 412'/%3E%3C/g%3E%3C/svg%3E"); background-size: 900px 420px; }
+.sector-title h1 { letter-spacing: .01em; }
+.sector-head { border-bottom: 1.5px solid var(--fg); padding-bottom: .4rem; }
+.sector-head .description, .route-desc { font-family: var(--font-body); }
+main h2::after { display: none; }
+.photo-wrap { outline: 1.5px solid var(--fg); outline-offset: 3px; }
+.route-desc { font-style: italic; }

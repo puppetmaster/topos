@@ -2648,5 +2648,17 @@
   "Accueil : tous vos topos, en ligne et sur cette machine": "Home: all your topos, online and on this machine",
   "GitHub, Codeberg ou Forgejo": "GitHub, Codeberg or Forgejo",
   "Changer de site": "Change site",
-  "Site affiché : en choisir un autre": "Site shown: choose another one"
+  "Site affiché : en choisir un autre": "Site shown: choose another one",
+  "Nom et cotation sur une ligne, description dessous.": "Name and grade on one line, description below.",
+  "Présentation des voies de chaque secteur, sur la page web et dans le PDF ; chaque style propose la sienne.": "How each sector's routes are shown, on the web page and in the PDF; each style suggests its own.",
+  "la liste des voies": "the route list",
+  "Sentier balisé": "Waymarked trail",
+  "Chaque voie a sa marque peinte, reliée à la suivante par un pointillé.": "Each route has its painted mark, linked to the next by a dotted line.",
+  "Légende de carte": "Map legend",
+  "Pavé de couleur, points jusqu'à la cotation, profil de la paroi sous la photo.": "Colour swatch, dot leaders to the grade, wall profile under the photo.",
+  "Affiche": "Poster",
+  "La cotation en grand dans un disque de couleur.": "The grade large, in a coloured disc.",
+  "Marque de sentier": "Trail mark",
+  "Titre de carte": "Map title",
+  "Bandeau et soleil": "Banner and sun"
 }

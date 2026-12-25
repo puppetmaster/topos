@@ -146,6 +146,8 @@ type Overridden struct {
 	Text   []string `json:"text"`
 	Fonts  []string `json:"fonts"`
 	Belay  []string `json:"belay"`
+	// Routes : réglages de la liste des voies écrits (layout).
+	Routes []string `json:"routes"`
 	// Pitches : réglages des grandes voies écrits (labels).
 	Pitches []string `json:"pitches"`
 	// Lines : réglages du style des tracés écrits (width, dash, halo).
@@ -156,7 +158,7 @@ type Overridden struct {
 
 // EmptyOverridden : aucune surcharge (listes vides, jamais nulles en JSON).
 func EmptyOverridden() Overridden {
-	return Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}, PDF: []string{}, Lines: []string{}}
+	return Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Routes: []string{}, Pitches: []string{}, PDF: []string{}, Lines: []string{}}
 }
 
 // ReadOverriddenAt est ReadOverridden et renvoie la date de modification (ns) du
@@ -177,6 +179,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		Text   map[string]any `yaml:"text"`
 		Colors map[string]any `yaml:"colors"`
 		Belay  map[string]any `yaml:"belay"`
+		Routes map[string]any `yaml:"routes"`
 		Pitch  map[string]any `yaml:"pitches"`
 		Lines  map[string]any `yaml:"lines"`
 		PDF    map[string]any `yaml:"pdf"`
@@ -193,6 +196,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		return out
 	}
 	o.Fonts, o.Text, o.Belay, o.Pitches, o.PDF, o.Lines = keys(d.Fonts), keys(d.Text), keys(d.Belay), keys(d.Pitch), keys(d.PDF), keys(d.Lines)
+	o.Routes = keys(d.Routes)
 	if bm, ok := d.Colors["bands"].(map[string]any); ok {
 		o.Bands = keys(bm)
 	}
@@ -253,6 +257,14 @@ func checkOverrides(ov *model.ThemeOverrides, families []string) error {
 		}
 		if v != nil && !belay.Valid(*v) {
 			return bad("type de relais %q inconnu (%s)", *v, strings.Join(belay.IDs(), ", "))
+		}
+	}
+	for k, v := range ov.Routes {
+		if k != "layout" {
+			return bad("réglage de la liste des voies inconnu %q", k)
+		}
+		if v != nil && !slices.Contains(RouteLayouts, *v) {
+			return bad("disposition de la liste des voies %q inconnue (%s)", *v, strings.Join(RouteLayouts, ", "))
 		}
 	}
 	for k := range ov.Pitches {
@@ -603,9 +615,10 @@ func Draft(topoDir, name string, allowExternal bool, ov model.ThemeOverrides) (*
 		return fail(err)
 	}
 	th.Fonts, th.Colors, th.Text, th.Lines, th.Belay, th.Pitches, th.PDF, th.Base = d.Fonts, d.Colors, d.Text, d.Lines, d.Belay, d.Pitches, d.PDF, d.Base
+	th.Routes = d.Routes
 	return th, nil
 }
 
 func hasNulls(ov model.ThemeOverrides) bool {
-	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay)+len(ov.Pitches)+len(ov.PDF)+len(ov.Lines) > 0 || ov.Base != nil
+	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay)+len(ov.Routes)+len(ov.Pitches)+len(ov.PDF)+len(ov.Lines) > 0 || ov.Base != nil
 }

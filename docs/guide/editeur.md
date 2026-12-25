@@ -500,6 +500,8 @@ L'onglet **Apparence** d'un topo propose d'abord l'essentiel :
 
 - une **palette** (Classique, Contrasté, Daltonisme, Doux, Dégradé), toutes vérifiées pour la lisibilité ;
 - la **taille du texte** (Petit, Normal, Grand) et l'**écriture** (Manuscrite ou Sobre) ;
+- la **liste des voies** de chaque secteur (Classique, Sentier balisé, Légende de carte, Affiche), sur la page web
+  comme dans le PDF ; chaque style a la sienne par défaut ;
 - le type de relais par défaut et les étiquettes L1, L2… des grandes voies ;
 - un **grand aperçu**, une vraie page du PDF.
 

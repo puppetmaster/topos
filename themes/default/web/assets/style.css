@@ -640,3 +640,47 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .md-align-justify { text-align: justify; hyphens: auto; }
 .md-align-left { text-align: left; }
 .md-align-center ul, .md-align-center ol, .md-align-right ul, .md-align-right ol { list-style-position: inside; padding-left: 0; }
+
+/* ---- liste des voies : dispositions (thème routes.layout, data-layout sur <body>) ---------------- */
+/* trail et legend se lisent de haut en bas : colonnes de texte plutôt que grille (la voie suivante est dessous) */
+:is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) ol.routes { display: block; columns: 2 22rem; column-gap: 2.5rem; }
+:is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .route { break-inside: avoid; margin: 0 0 1.1rem; background: none; box-shadow: none; border: 0; border-radius: 0; position: relative; }
+:is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .route.is-active,
+:is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .route:target { box-shadow: none; outline: 3px solid var(--c); outline-offset: 4px; }
+:is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .route-name { font-style: normal; font-family: var(--font-title); }
+:is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .route-name::after { display: none; }
+:is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .is-project .route-name::after { display: inline; content: " ·····"; width: auto; height: auto; margin: 0; background: none; }
+/* trail : marque peinte, reliée à la suivante par un pointillé */
+[data-layout="trail"] .route { padding: 0 0 0 3.3rem; }
+[data-layout="trail"] .route::before { content: ""; position: absolute; left: 1.1rem; top: 2.1rem; bottom: -1rem; border-left: 3px dotted color-mix(in srgb, var(--muted) 65%, transparent); }
+[data-layout="trail"] .route:last-child::before { display: none; }
+[data-layout="trail"] .route-num { position: absolute; left: 0; top: .05rem; min-width: 0; width: 2.35rem; height: 1.75rem; display: grid; place-items: center; background: var(--c); color: var(--t); font-size: 1rem; clip-path: polygon(2% 7%, 48% 0, 98% 5%, 100% 52%, 97% 96%, 52% 100%, 3% 94%, 0 48%); }
+[data-layout="trail"] .route-head .grade { background: none; color: color-mix(in srgb, var(--c) 70%, var(--fg)); border-radius: 0; border-bottom: 3px solid var(--c); padding: 0 .1em .05em; min-width: 0; font: 700 1rem var(--font-title); }
+[data-layout="trail"] .route-desc { font-style: normal; }
+/* legend : légende de carte, pavé numéroté, points de conduite jusqu'à la cotation */
+[data-layout="legend"] .route { padding: 0 0 0 2.7rem; }
+[data-layout="legend"] .route-num { position: absolute; left: 0; top: .1rem; min-width: 0; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; background: var(--c); color: var(--t); border: 1px solid rgb(0 0 0 / .25); font-size: .95rem; }
+[data-layout="legend"] .route-head > * { order: 1; }
+[data-layout="legend"] .route-name { flex: 0 1 auto; }
+[data-layout="legend"] .route-head::after { content: ""; order: 2; flex: 1 1 1.5rem; align-self: flex-end; margin-bottom: .4em; border-bottom: 2px dotted color-mix(in srgb, var(--muted) 70%, transparent); }
+[data-layout="legend"] .route-head .grade, [data-layout="legend"] .route-head .pitch-grades { order: 3; }
+[data-layout="legend"] .route-head .grade { background: none; color: var(--fg); padding: 0; min-width: 0; font: 700 1.08rem var(--font-title); }
+/* poster : grand disque de la couleur du niveau portant la cotation */
+[data-layout="poster"] .route { padding: 0 0 0 4.7rem; min-height: 4rem; }
+[data-layout="poster"] .route-head .grade { position: absolute; left: 0; top: 0; width: 3.9rem; height: 3.9rem; min-width: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 700 1.15rem var(--font-title); letter-spacing: -.02em; }
+[data-layout="poster"] .route-num { font-weight: 400; color: var(--muted); min-width: 0; }
+[data-layout="poster"] .route-name { font-size: 1.2rem; }
+[data-layout="poster"] .route-desc { font-style: normal; }
+
+/* ---- pastilles sur la photo (thème look.badge, data-badge sur <body>) ; voisines et fermées inchangées ---- */
+[data-badge="blaze"] .badge:not(.border, .closed) { background: var(--c); color: var(--h); border: 0; border-radius: 0; min-width: calc(var(--bs) * 1.25); clip-path: polygon(2% 8%, 48% 0, 98% 5%, 100% 52%, 97% 95%, 52% 100%, 3% 93%, 0 48%); }
+[data-badge="ring"] .badge:not(.border, .closed) { border-radius: 50%; border-width: clamp(2.5px, .3cqw, 3.5px); }
+[data-badge="disc"] .badge:not(.border, .closed) { background: var(--c); color: var(--h); border: 2px solid #fff; border-radius: 50%; }
+
+/* ---- profil de la paroi (disposition legend) : une barre sous chaque pied, plus haute quand c'est plus dur ---- */
+.wall-profile { position: relative; height: 7.5rem; margin: 1.6rem 0 .25rem; border-bottom: 2px solid var(--fg); background: repeating-linear-gradient(to top, transparent 0 calc(1.5rem - 1px), color-mix(in srgb, var(--muted) 22%, transparent) calc(1.5rem - 1px) 1.5rem); }
+.wp-bar { position: absolute; bottom: 0; width: clamp(14px, 2.4%, 26px); height: calc(var(--lv) * 80%); transform: translateX(-50%); }
+.wp-bar::before { content: ""; position: absolute; inset: 0; background: var(--c); clip-path: polygon(0 10px, 50% 0, 100% 10px, 100% 100%, 0 100%); }
+.wp-grade { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); font: 700 .75rem var(--font-title); white-space: nowrap; }
+.wp-num { position: absolute; bottom: 3px; left: 0; right: 0; text-align: center; font: 700 .72rem var(--font-title); color: var(--t); }
+.wall-profile-cap { margin: .2rem 0 1rem; font-style: italic; font-size: .82rem; color: var(--muted); }

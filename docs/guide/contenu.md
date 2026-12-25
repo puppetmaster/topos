@@ -318,13 +318,36 @@ Codeberg Pages).
 Un thème décide de l'allure du PDF et de la page web : polices, couleurs, marges, coins des photos. Le plus simple est
 de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md#apparence)).
 
-### Trois styles de PDF
+### Six styles
 
 | Style | Nom | Allure |
 |---|---|---|
 | Classique | `default` | titres manuscrits, couleurs vives, photos aux coins arrondis (par défaut) |
 | Sobre | `sobre` | une seule police, gris foncé au lieu des couleurs, coins carrés ; pensé pour l'impression |
 | Compact | `compact` | textes et marges resserrés, titres en bandeau : plus de voies par page |
+| Balisage | `balisage` | pierre claire et rouge des marques de sentier, titres Overpass précédés de la marque blanc et rouge des GR ; chaque voie a sa marque peinte, sur la photo comme dans la liste |
+| Relief | `relief` | papier de carte et courbes de niveau en fond, couleurs des cartes en relief (du vert au brun), titres Barlow et texte Source Serif ; voies en légende de carte et profil de la paroi sous la photo |
+| Affiche | `affiche` | bleu nuit, crème et soleil d'une affiche de voyage des années 30, titres Jost ; titre en grand bandeau, photo en deux tons, cotations dans de grands disques de couleur |
+
+Chaque style vaut pour le PDF et pour la page web (polices, couleurs ; Balisage, Relief et Affiche changent aussi le
+fond et le texte du site, en clair comme en sombre, la forme des numéros sur la photo et la liste des voies).
+
+### Liste des voies
+
+Chaque style range aussi la liste des voies d'un secteur à sa façon, dans le PDF et sur la page web. On en change
+dans l'onglet Apparence, ou dans `theme/theme.yaml` :
+
+```yaml
+routes:
+  layout: trail
+```
+
+| Disposition | Nom | Allure | Style qui la prend |
+|---|---|---|---|
+| Classique | `classic` | nom et cotation sur une ligne, description dessous, filet de la couleur du niveau | Classique, Sobre, Compact |
+| Sentier balisé | `trail` | chaque voie a sa marque peinte de la couleur de son niveau, reliée à la suivante par un pointillé, comme un sentier | Balisage |
+| Légende de carte | `legend` | pavé numéroté de la couleur du niveau, points de conduite jusqu'à la cotation ; sous la photo, le profil de la paroi (une barre au pied de chaque voie, plus haute quand la voie est plus dure) | Relief |
+| Affiche | `poster` | la cotation en grand dans un disque de la couleur du niveau | Affiche |
 
 Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
 style Compact et le format A5.
@@ -369,14 +392,24 @@ pdf:
   scale: 0.9         # échelle des textes et des espacements (0,8 à 1,25)
   margin: 10         # marges, en mm (6 à 25)
   corners: 0         # coins des photos, en mm (0 : carrés ; 8 au plus)
-  titles: band       # rule (filets) | plain (texte seul) | band (bandeau)
+  titles: band       # rule (filets) | plain (texte seul) | band (bandeau) | trail (marque GR) | map (filet de carte) | poster (bandeau et soleil)
   footer: number     # pages (« 6 / 37 ») | number (« 6 ») | none
+look:
+  badge: ring        # numéros sur la photo : square (carré) | blaze (marque peinte) | ring (anneau) | disc (disque plein)
+  pattern: contours  # fond du PDF : courbes de niveau (absent : fond uni)
+  duotone: ["#1b2f4a", "#f3efe4"]   # photos des secteurs en deux tons [foncé, clair] (absent : en couleur)
 ```
 
 On peut aller plus loin en ajoutant au thème ses propres fichiers : gabarit Typst (`typst/topo.typ`), gabarits de la
-page web (`web/*.html.tmpl`), feuille de style, script, polices (`fonts/`, en `.ttf` ou `.otf`). Tout fichier absent
+page web (`web/*.html.tmpl`), feuille de style, script, polices (`fonts/`, en `.ttf` ou `.otf`, avec leur licence
+`OFL*.txt` ou `LICENSE*.txt`, publiée avec elles). `web/assets/variant.css` s'ajoute à la feuille du thème par défaut
+au lieu de la remplacer : de quoi changer la palette du site sans recopier `style.css`. Tout fichier absent
 est repris du thème par défaut. Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie. La
 référence commentée de toutes les clés est [themes/default/theme.yaml](../../themes/default/theme.yaml).
+
+La mention « Réalisé avec croquis » (lien vers le site de croquis) est sur chaque document : sous les crédits du PDF,
+dans le fascicule des voies choisies et en pied de chaque page web. Un gabarit à vous qui l'omet la reçoit quand même :
+croquis l'ajoute à la fin du PDF et avant `</body>` dans chaque page web.
 
 > **Un thème est du code** (gabarits, JavaScript, Typst) : n'utilisez que des thèmes de confiance. Un thème situé
 > hors du dossier du topo est refusé, sauf avec `--allow-external-theme`.

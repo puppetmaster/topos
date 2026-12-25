@@ -25,8 +25,8 @@ func (b *builder) build() (*Page, error) {
 	p := &Page{
 		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.CreditedAuthors(),
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
-		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(),
-		Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
+		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL,
+		RouteLayout: rc.Theme.RouteLayout(), Badge: rc.Theme.BadgeShape(), Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
 	}
 	if t.Title != "" && t.Subtitle != "" {
 		p.Title = t.Title + " — " + t.Subtitle
@@ -256,7 +256,7 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 	if !model.ValidID(ph.ID) {
 		return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
 	}
-	img, err := b.images(ph.Abs, imgPrefix+"-"+ph.ID)
+	img, err := b.photoImages(ph.Abs, imgPrefix+"-"+ph.ID)
 	if err != nil {
 		return err
 	}
@@ -280,6 +280,12 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 		sv.Thumb = th
 	}
 	lvs := render.Lines(rc, s, ph)
+	if rc.Theme.RouteLayout() == "legend" && pv.Overlay != model.OverlayNone {
+		pv.Profile = render.Profile(lvs)
+		for i := range pv.Profile {
+			pv.Profile[i].X *= 100 // en %, comme les autres positions de la page
+		}
+	}
 	if pv.Overlay == model.OverlayLines {
 		render.PlaceNums(lvs, ph.Aspect(), sc.Badge)
 		pv.NumSize = render.NumSize * render.One(sc.Badge) * 100
@@ -551,6 +557,7 @@ var siteLabels = map[string]string{
 	"choice_crux":       i18n.K("Le pas clé"),
 	"choice_tips":       i18n.K("Conseils"),
 	"photo":             i18n.K("Photo"),
+	"profile":           i18n.K("Profil de la paroi : chaque voie à son pied, plus haute quand elle est plus dure."),
 	"neighbors":         i18n.K("Voies voisines"),
 	"pitches":           i18n.K("Longueurs"),
 	"prev":              i18n.K("Secteur précédent"),

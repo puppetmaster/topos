@@ -31,12 +31,17 @@ type Data struct {
 	LicenseURL string     `json:"license_url"`
 	// MadeWith : outil et version pour la mention sous les crédits (« croquis v1.2.3 »).
 	MadeWith    string            `json:"made_with"`
+	MadeWithURL string            `json:"made_with_url"`
 	Paper       string            `json:"paper"`
 	Orientation string            `json:"orientation"`
 	Labels      map[string]string `json:"labels"`
 	Fonts       theme.Fonts       `json:"fonts"`
 	// Style : allure du PDF (échelle, marges, coins des photos, titres, pied de page, pages portrait).
 	Style theme.PDFStyle `json:"style"`
+	// RouteLayout : disposition de la liste des voies (theme.RouteLayouts) ; Look : pastilles, motif de
+	// fond (theme.Look ; les photos en deux tons sont déjà préparées).
+	RouteLayout string     `json:"route_layout"`
+	Look        theme.Look `json:"look"`
 	// PitchHalo : halo des grandes voies (absent : aucun).
 	PitchHalo  *theme.Halo       `json:"pitch_halo,omitempty"`
 	Colors     map[string]string `json:"colors"`
@@ -331,6 +336,8 @@ type Photo struct {
 	// facteur après les bornes min/max de la taille de base.
 	TextScale TextScale `json:"text_scale"`
 	Lines     []Line    `json:"lines"`
+	// Profile : profil de la paroi sous la photo (disposition legend), voir render.Profile.
+	Profile []render.ProfileBar `json:"profile,omitempty"`
 	// Annots : annotations libres de la photo (leur légende est dans Data.Legend).
 	Annots []Annot `json:"annots"`
 	// Zones : sous-secteurs zoomés sur cette photo de la vue d'ensemble (cadre et nom).

@@ -147,3 +147,22 @@ func HostedOK(topoDir, name string) bool {
 	}
 	return true
 }
+
+// Builtin dit si le fichier name du thème est celui d'un thème embarqué (et non une surcharge
+// d'un thème utilisateur) : la mention « Réalisé avec croquis » n'est garantie que par les
+// gabarits embarqués, croquis l'ajoute lui-même aux autres.
+func (t *Theme) Builtin(name string) bool {
+	b, err := t.ReadFile(name)
+	if err != nil {
+		return false
+	}
+	ents, _ := fs.ReadDir(themes.FS, ".")
+	for _, e := range ents {
+		if e.IsDir() {
+			if eb, err := fs.ReadFile(themes.FS, e.Name()+"/"+name); err == nil && bytes.Equal(b, eb) {
+				return true
+			}
+		}
+	}
+	return false
+}

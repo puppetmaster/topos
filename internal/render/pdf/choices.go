@@ -136,7 +136,7 @@ func choiceZoom(rc *render.Context, s *model.Sector, r *model.Route, imgPrefix s
 		return nil, nil // photo inconnue : Check le signale
 	}
 	p := &s.Photos[i]
-	f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
+	f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID)+photoMark)
 	if err != nil {
 		return nil, err
 	}

@@ -3,7 +3,7 @@
 <head>
 {{template "head" .}}
 </head>
-<body class="sector">
+<body class="sector" data-layout="{{or .RouteLayout "classic"}}" data-badge="{{or .Badge "square"}}">
 {{template "header" .}}
 {{with .Sector}}
 <main id="main" class="wrap wide" data-see-in-list="{{$.Labels.see_in_list}}" data-zoom-labels="{{$.Labels.close}}|{{$.Labels.zoom_in}}|{{$.Labels.zoom_out}}">
@@ -136,6 +136,8 @@
       {{end}}
       <button type="button" class="zoom-btn js-only" data-zoom hidden aria-label="{{$pg.Labels.zoom}}" title="{{$pg.Labels.zoom}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
+    {{with $p.Profile}}<div class="wall-profile" role="img" aria-label="{{$pg.Labels.profile}}">{{range .}}<span class="wp-bar" style="left:{{pct .X}}%;--lv:{{printf "%.3f" .Level}};--c:{{.Color}};--t:{{.Text}}"><span class="wp-grade">{{.Grade}}</span><span class="wp-num">{{.Num}}</span></span>{{end}}</div>
+    <p class="wall-profile-cap">{{$pg.Labels.profile}}</p>{{end}}
     {{if and $p.HasLegend $pg.Legend}}<p class="legend-link"><a href="{{$pg.Root}}legende.html">{{$pg.Labels.belay_legend}}</a></p>{{end}}
     {{if or $p.Caption $p.Credit}}<figcaption>{{$p.Caption}}{{if and $p.Caption $p.Credit}} — {{end}}{{if $p.Credit}}{{$pg.Labels.photo}} : {{$p.Credit}}{{end}}</figcaption>{{end}}
     {{with $p.Neighbors}}<p class="neighbors">{{$pg.Labels.neighbors}} : {{range $i, $n := .}}{{if $i}} ; {{end}}<a href="{{$n.Href}}">{{$n.Text}}</a>{{end}}</p>{{end}}

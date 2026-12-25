@@ -51,6 +51,30 @@ func withSecurityMeta(html []byte) []byte {
 	return append(out, html[loc[1]:]...)
 }
 
+// withMadeWith garantit la mention « Réalisé avec croquis » sur chaque page : le thème par défaut la
+// met dans le pied de page ; une page qui n'a pas de lien vers render.MadeWithURL (gabarit d'un thème
+// utilisateur) la reçoit juste avant </body>.
+func withMadeWith(html []byte, p *Page) []byte {
+	if bytes.Contains(html, []byte(`href="`+render.MadeWithURL+`"`)) {
+		return html
+	}
+	label := p.Labels["made_with"]
+	if label == "" {
+		label = "Réalisé avec"
+	}
+	tag := []byte(`<p class="made-with" style="text-align:center;font-size:.75rem;margin:1rem 0">` +
+		template.HTMLEscapeString(label) + ` <a href="` + render.MadeWithURL + `">` +
+		template.HTMLEscapeString(render.MadeWith()) + "</a></p>\n")
+	i := bytes.LastIndex(bytes.ToLower(html), []byte("</body>"))
+	if i < 0 {
+		return append(html, tag...)
+	}
+	out := make([]byte, 0, len(html)+len(tag))
+	out = append(out, html[:i]...)
+	out = append(out, tag...)
+	return append(out, html[i:]...)
+}
+
 // extensions de fichiers que le thème peut publier dans assets/.
 var assetExts = map[string]bool{
 	".css": true, ".js": true, ".woff2": true, ".woff": true, ".ttf": true, ".otf": true,
@@ -59,11 +83,16 @@ var assetExts = map[string]bool{
 
 // fontLicense : licence d'une police (web/assets/fonts/OFL*.txt, LICENSE*.txt),
 // seul texte publié avec les polices, comme l'exigent l'OFL et la licence Apache.
-var fontLicense = regexp.MustCompile(`^web/assets/fonts/(OFL|LICENSE)[A-Za-z0-9._-]*\.txt$`)
+// Celles des polices ajoutées (fonts/, variante ou thème utilisateur) partent avec elles dans assets/fonts/.
+var fontLicense = regexp.MustCompile(`^(web/assets/)?fonts/(OFL|LICENSE)[A-Za-z0-9._-]*\.txt$`)
 
 // multiOnlyAssets : feuilles du thème que seuls les topos à plusieurs sites utilisent ;
 // leur contenu est ajouté à assets/theme.css.
 var multiOnlyAssets = map[string]bool{"sites.css": true}
+
+// variantCSS : feuille propre à une variante (palette, tailles, dans web/assets/) ; son contenu est ajouté à
+// assets/theme.css, après les variables du thème, pour l'emporter sur style.css.
+const variantCSS = "variant.css"
 
 // Largeurs du srcset et qualité JPEG du site.
 var (
@@ -387,7 +416,7 @@ func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page 
 		if page.Dir != "" {
 			html = sharedFiles(html, p.Root, page.Dir)
 		}
-		return safefs.WriteFile(root, page.Dir+name, withSecurityMeta(html), 0o644)
+		return safefs.WriteFile(root, page.Dir+name, withSecurityMeta(withMadeWith(html, p)), 0o644)
 	}
 	if tpl.Lookup("legende") == nil { // thème personnalisé sans la page Légende : ni page ni liens
 		page.Legend = nil
@@ -544,9 +573,26 @@ func (b *builder) publish(name string, v imgproc.Variant) (string, error) {
 }
 
 func (b *builder) images(src, name string) (*Image, error) {
+	return b.imagesWith(src, name, false)
+}
+
+// photoImages : images d'une photo de secteur, en deux tons si le style le demande (theme.Look.Duotone).
+func (b *builder) photoImages(src, name string) (*Image, error) {
+	return b.imagesWith(src, name, len(b.rc.Theme.Look.Duotone) == 2)
+}
+
+func (b *builder) imagesWith(src, name string, duo bool) (*Image, error) {
 	vs, err := b.rc.Cache.Variants(src, webWidths, webQuality)
 	if err != nil {
 		return nil, err
+	}
+	if duo {
+		d := b.rc.Theme.Look.Duotone
+		for i := range vs {
+			if vs[i], err = b.rc.Cache.Duotone(vs[i], d[0], d[1], webQuality); err != nil {
+				return nil, err
+			}
+		}
 	}
 	var parts []string
 	var def imgproc.Variant
@@ -679,6 +725,9 @@ func (b *builder) copyAssets(css string, multi bool) error {
 			}
 		}
 	}
+	if data, err := th.ReadFile("web/assets/" + variantCSS); err == nil {
+		css += "\n" + string(data)
+	}
 	if err := safefs.WriteFile(b.root, "assets/theme.css", []byte(minifyCSS(css)), 0o644); err != nil {
 		return err
 	}
@@ -697,6 +746,9 @@ func (b *builder) copyAssets(css string, multi bool) error {
 		return safefs.WriteFile(b.root, dst, data, 0o644)
 	}
 	for _, f := range th.Files("web/assets") {
+		if f == "web/assets/"+variantCSS {
+			continue // fusionnée dans theme.css
+		}
 		if multiOnlyAssets[path.Base(f)] && (!multi || !legacySites) {
 			continue // fusionnée dans theme.css (topos à plusieurs sites seulement)
 		}
@@ -715,6 +767,15 @@ func (b *builder) copyAssets(css string, multi bool) error {
 		}
 	}
 	for _, f := range th.Files("fonts") {
+		if fontLicense.MatchString(f) {
+			// licence d'une police ajoutée ; celles du thème embarqué sont déjà dans web/assets/fonts/
+			if _, err := th.ReadFile("web/assets/" + f); err != nil {
+				if err := copyOne(f, path.Join("assets", f)); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		if ext := strings.ToLower(path.Ext(f)); ext != ".ttf" && ext != ".woff2" && ext != ".woff" && ext != ".otf" {
 			continue
 		}

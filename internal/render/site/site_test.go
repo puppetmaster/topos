@@ -56,10 +56,16 @@ func TestMarkdownLinkSchemes(t *testing.T) {
 
 func buildSite(t *testing.T, themeFiles map[string]string, outDir string) (*model.Topo, error) {
 	t.Helper()
+	return buildSiteWith(t, themeFiles, "name: A\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n", outDir)
+}
+
+// buildSiteWith : buildSite avec le secteur sectorYAML (secteurs/a.html).
+func buildSiteWith(t *testing.T, themeFiles map[string]string, sectorYAML, outDir string) (*model.Topo, error) {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "topo")
 	for n, c := range map[string]string{
 		"topo.yaml":         "title: T\ntheme: th\nlocation: { lat: 1, lon: 2 }\n",
-		"sectors/01-a.yaml": "name: A\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n",
+		"sectors/01-a.yaml": sectorYAML,
 	} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, n)), 0o755); err != nil {
 			t.Fatal(err)

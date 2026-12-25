@@ -1,0 +1,33 @@
+# Variante « Relief » : posée sur le thème par défaut, l'allure d'une carte topographique : courbes de
+# niveau en fond, niveaux aux teintes d'altitude (du vert, facile, au brun et au violet, dur), liste des
+# voies en légende de carte et profil de la paroi sous la photo ; titres Barlow Semi Condensed (famille « Barlow Relief »), texte
+# Source Serif.
+name: relief
+label: Relief
+description: Courbes de niveau, teintes d'altitude pour les niveaux, profil de la paroi et liste en légende de carte.
+fonts:
+  title: Barlow Relief
+  body: Source Serif 4
+pdf:
+  corners: 0
+  titles: map
+colors:
+  text: "#27333a"
+  muted: "#6a5a48"
+  accent: "#2e6f8e"
+  badge: "#b0703a"
+  bands:
+    "2": { bg: "#86b98c", text: "#000000" }   # vert des plaines
+    "3": { bg: "#a8c98f", text: "#000000" }
+    "4": { bg: "#d6dc8e", text: "#000000" }
+    "5": { bg: "#ecc874", text: "#000000" }
+    "6": { bg: "#dd9455", text: "#000000" }
+    "7": { bg: "#b8573b", text: "#ffffff" }
+    "8": { bg: "#7d3c5c", text: "#ffffff" }
+    "9": { bg: "#4b2a4a", text: "#ffffff" }   # sommets
+    "?": { bg: "#cfcfc8", text: "#000000" }
+routes:
+  layout: legend
+look:
+  badge: ring
+  pattern: contours
