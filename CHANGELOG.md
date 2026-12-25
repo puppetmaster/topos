@@ -9,13 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.26.1] - 2026-12-25
+
 ### Modifié
 - Éditeur, sous-secteurs : les zones d'un secteur sont des onglets au-dessus de la photo (« Tout le secteur », puis
   chaque zone et son nombre de voies, « + Zone ») au lieu d'un menu dans la liste des voies. Le menu ⋯ d'un onglet
   renomme la zone (toutes ses photos d'un coup ; double-clic sur l'onglet), la déplace ou la supprime (ses tracés
   reviennent sur la vue d'ensemble). Sans zone, « Découper en zones… » est dans le menu ⋯ de la liste.
-
-### Modifié
 - Éditeur, onglet Apparence : réglages rangés en quatre étapes (allure d'ensemble, couleurs et écriture, sur les
   photos, pages du PDF) ; chaque style et chaque liste des voies a sa vignette dessinée (titre, photo et ses numéros,
   liste), aux couleurs en cours ; noms et descriptions des styles traduits. L'aperçu montre toutes les pages du
@@ -1175,7 +1175,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.26.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.26.1...HEAD
+[0.26.1]: https://github.com/puppetmaster/topos/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/puppetmaster/topos/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/puppetmaster/topos/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/puppetmaster/topos/compare/v0.24.0...v0.25.0
