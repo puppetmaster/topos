@@ -372,6 +372,17 @@ try {
   ok('Entrée sur la dernière voie : nouvelle voie, curseur sur son nom', await P.ev(`S.routes.length`) === nQ + 1 && await P.ev(`document.activeElement.classList.contains('qname') && document.activeElement.closest('li').dataset.id===String(S.routes[S.routes.length-1].id)`));
   await undo(); await undo();
   ok('saisie rapide : annuler rend la liste', await P.ev(`S.routes.length`) === nQ && await P.ev(`S.routes[1].name!=='Nom rapide' && document.querySelectorAll('#routes .qname')[1].value===S.routes[1].name`));
+  // l'annulation recrée les voies sans reconstruire les lignes : ce qu'on tape ensuite va bien dans la voie affichée
+  const g0 = await P.ev(`S.routes[1].grade`);
+  await P.click('#routes li:nth-child(2) .qname'); await sleep(200);
+  await P.ev(`document.activeElement.select()`);
+  await P.send('Input.insertText', { text: 'Après annulation' }); await sleep(200);
+  await P.click('#routes li:nth-child(2) .qgrade'); await sleep(200);
+  await P.ev(`document.activeElement.select()`);
+  await P.send('Input.insertText', { text: '7c' }); await sleep(500);
+  ok('saisie rapide après une annulation : nom et cotation gardés', await P.ev(`S.routes[1].name==='Après annulation' && S.routes[1].grade==='7c' && selRoute()===S.routes[1]`), await P.ev(`S.routes[1].name+' '+S.routes[1].grade`));
+  await undo(); await undo();
+  ok('saisie rapide après une annulation : s\'annule aussi', await P.ev(`S.routes[1].name!=='Après annulation' && S.routes[1].grade`) === g0, await P.ev(`S.routes[1].name+' '+S.routes[1].grade`));
   await P.click('#f-quick'); await sleep(300);
   ok('saisie rapide quittée : fiche de la voie choisie', await P.ev(`!S.quick && (S.sel==null ? !document.querySelector('#listview').hidden : document.querySelector('#listview').hidden && !document.querySelector('#detailview').hidden)`));
 
