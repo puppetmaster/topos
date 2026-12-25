@@ -16,6 +16,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   fixe, grimpeur) et quatre panneaux (passage interdit, point de secours, bivouac, plein soleil).
 - Annotations : deux traits, « Linkup possible » (d'une voie à l'autre, avec son entrée de légende) et « Trait simple »
   (vire, fissure, ruisseau…).
+- Format 8 : ces nouveaux traits, panneaux et dessins du terrain. L'éditeur écrit `format: 8` dans le fichier racine dès
+  qu'un secteur ou un panorama en emploie un ; une version plus ancienne de croquis dit alors clairement que le topo est
+  d'un format plus récent.
 
 ### Modifié
 - Annotations : tous les pictogrammes sont redessinés, avec une couleur par famille (interdit, danger, service, nature et

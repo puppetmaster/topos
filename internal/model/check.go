@@ -253,10 +253,18 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			for _, s := range st.Sectors {
 				need = max(need, s.FormatNeeded())
 			}
+			if st.Panorama != nil {
+				need = max(need, AnnotFormat(st.Panorama.Annotations))
+			}
+		}
+		if t.Panorama != nil {
+			need = max(need, AnnotFormat(t.Panorama.Annotations))
 		}
 		if need > max(t.Format, 1) {
 			// une phrase entière par cas : chacune se traduit d'un bloc
 			switch {
+			case need >= FormatAnnot:
+				warnf("topo.yaml", "les nouveaux traits et pictogrammes des annotations (linkup, trait, dessins du terrain…) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatJoin:
 				warnf("topo.yaml", "les arrivées communes (join) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatChoice:

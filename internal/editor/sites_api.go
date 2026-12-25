@@ -197,13 +197,21 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mt, err := model.SaveSite(s.siteBase(st), st, e, req.MTime)
-	if err == nil && !e.CoverDesign.Empty() {
-		// une couverture composée demande le format 2 au fichier racine dont le site dépend
+	// couverture composée (format 2), nouveaux traits et pictogrammes du panorama (format 8) : le fichier racine
+	// dont le site dépend passe à ce format
+	need := 1
+	if !e.CoverDesign.Empty() {
+		need = model.FormatCoverDesign
+	}
+	if e.Panorama != nil {
+		need = max(need, model.AnnotFormat(e.Panorama.Annotations))
+	}
+	if err == nil && need > 1 {
 		root := filepath.Join(s.dir, "topo.yaml")
 		if s.lib {
 			root = filepath.Join(s.root, model.LibraryFile)
 		}
-		_, err = model.RaiseFormatFile(root, model.FormatCoverDesign)
+		_, err = model.RaiseFormatFile(root, need)
 	}
 	s.invalidateLoad()
 	if err == nil {

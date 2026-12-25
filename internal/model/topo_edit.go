@@ -661,6 +661,9 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 			if err := setAnnotations(pm, e.Panorama.Annotations, []string{"image", "caption", "annotations"}); err != nil {
 				return invalid(i18n.Errorf("panorama : %w", err))
 			}
+			if f := AnnotFormat(e.Panorama.Annotations); f > 1 {
+				raiseFormat(root, f)
+			}
 		}
 	}
 

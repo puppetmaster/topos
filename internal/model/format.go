@@ -2,6 +2,7 @@ package model
 
 import (
 	"github.com/puppetmaster/topos/internal/i18n"
+	"github.com/puppetmaster/topos/internal/picto"
 
 	"strconv"
 
@@ -34,7 +35,31 @@ import (
 // Format 6 : adresse du site publié (`url:` de topo.yaml, voir publish.go) et voies choisies (`choice:` d'une voie :
 // dégaines, pourquoi, pas clé, conseils, cadre de la fiche ; voir choice.go) et fascicule (`booklet:` de `pdf`).
 // Format 7 : arrivée commune d'un tracé (`join:`, un départ variant qui rejoint une voie ; voir from.go).
-const FormatVersion = 7
+// Format 8 : nouvelles valeurs des annotations : traits `linkup` et `trait`, panneaux `passage_interdit`, `secours`,
+// `bivouac`, `soleil` et dessins du terrain (`sapin`… `grimpeur`), voir AnnotFormat.
+const FormatVersion = 8
+
+// FormatAnnot : premier format qui connaît les traits et pictogrammes ajoutés aux annotations (AnnotFormat).
+const FormatAnnot = 8
+
+// annotNew8 : valeurs de `style` et de `picto` qu'une version antérieure au format 8 refuse.
+var annotNew8 = map[string]bool{
+	StyleLink: true, StylePlain: true,
+	picto.Passage: true, picto.Secours: true, picto.Bivouac: true, picto.Soleil: true,
+	picto.Sapin: true, picto.Feuillu: true, picto.ArbreMort: true, picto.Buisson: true, picto.Herbe: true, picto.Bloc: true,
+	picto.Eboulis: true, picto.Grotte: true, picto.Cairn: true, picto.Echelle: true, picto.Corde: true, picto.Grimpeur: true,
+}
+
+// AnnotFormat : format qu'exigent ces annotations (FormatAnnot si l'une emploie un trait ou un pictogramme du
+// format 8, 1 sinon).
+func AnnotFormat(list []Annotation) int {
+	for _, a := range list {
+		if (a.Kind == AnnotPath && annotNew8[a.Style]) || (a.Kind == AnnotPicto && annotNew8[a.Picto]) {
+			return FormatAnnot
+		}
+	}
+	return 1
+}
 
 // FormatJoin : premier format qui connaît `join:` (tracés).
 const FormatJoin = 7
@@ -50,6 +75,11 @@ const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
+	for i := range s.Photos {
+		if AnnotFormat(s.Photos[i].Annotations) >= FormatAnnot {
+			return FormatAnnot
+		}
+	}
 	for _, r := range s.Routes {
 		for _, l := range r.AllLines() {
 			if l != nil && l.Join != nil {
