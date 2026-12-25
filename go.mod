@@ -6,9 +6,9 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/pressly/goose/v3 v3.30.2
-	github.com/riverqueue/river v0.51.2
-	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.2
-	github.com/riverqueue/river/rivertype v0.51.2
+	github.com/riverqueue/river v0.51.3
+	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.3
+	github.com/riverqueue/river/rivertype v0.51.3
 	github.com/yuin/goldmark v1.8.8
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
@@ -32,8 +32,8 @@ require (
 	github.com/minio/crc64nvme v1.1.1 // indirect
 	github.com/minio/md5-simd v1.1.2 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
-	github.com/riverqueue/river/riverdriver v0.51.2 // indirect
-	github.com/riverqueue/river/rivershared v0.51.2 // indirect
+	github.com/riverqueue/river/riverdriver v0.51.3 // indirect
+	github.com/riverqueue/river/rivershared v0.51.3 // indirect
 	github.com/rs/xid v1.6.0 // indirect
 	github.com/tidwall/gjson v1.20.0 // indirect
 	github.com/tidwall/match v1.2.0 // indirect
