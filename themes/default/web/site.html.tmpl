@@ -22,8 +22,8 @@
       {{template "breadcrumb" $}}
       <h1>{{.Name}}</h1>
       <ul class="hero-stats" aria-label="{{$.Labels.key_figures}}">
-        <li><strong>{{.NumSectors}}</strong> {{if eq .NumSectors 1}}{{$.Labels.sectors_one}}{{else}}{{$.Labels.sectors_lc}}{{end}}</li>
-        <li><strong>{{.NumRoutes}}</strong> {{$.Labels.routes}}</li>
+        <li><strong>{{.NumSectors}}</strong> {{$.Plural .NumSectors "sectors_one" "sectors_lc"}}</li>
+        <li><strong>{{.NumRoutes}}</strong> {{$.Plural .NumRoutes "routes_one" "routes"}}</li>
         {{with .GradeRange}}<li><strong>{{.}}</strong></li>{{end}}
       </ul>
       {{if or .MapURL .PDFHref .BookletHref}}<p class="hero-actions">{{if .PDFHref}}<a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{$.Labels.download_site_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a>{{end}}{{if .BookletHref}}<a class="button ghost" href="{{$.Root}}{{.BookletHref}}" download type="application/pdf">{{$.Labels.download_booklet}} <span class="pdf-size">({{.BookletSize}})</span></a>{{end}}{{if .MapURL}}
@@ -41,7 +41,7 @@
     {{with .Orientations}}<section class="fact fact-orient" aria-labelledby="fact-orient">
       <h2 id="fact-orient">{{$.Labels.orientation}}</h2>
       <div class="compass-row">{{with $.Site.Compass}}{{.SVG}}{{end}}
-      <ul class="orients">{{range .}}<li><strong>{{.Name}}</strong> <span class="n" title="{{.Sectors}} {{if eq .Sectors 1}}{{$.Labels.sectors_one}}{{else}}{{$.Labels.sectors_lc}}{{end}}">{{.Sectors}}</span></li>{{end}}</ul></div>
+      <ul class="orients">{{range .}}<li><strong>{{.Name}}</strong> <span class="n" title="{{.Sectors}} {{$.Plural .Sectors "sectors_one" "sectors_lc"}}">{{.Sectors}}</span></li>{{end}}</ul></div>
       {{with $.Site.Compass}}{{if lt .Known .Total}}<p class="note orient-known">{{printf $.Labels.orient_known .Known .Total}}</p>{{end}}{{end}}
     </section>{{end}}
     {{with .Histogram}}<section class="fact fact-grades" aria-labelledby="fact-grades">
@@ -70,7 +70,7 @@
           <span class="card-media">{{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
             <span class="card-title">{{.Name}}</span>{{if .GradeRange}}<span class="card-grades">{{.GradeRange}}</span>{{end}}</span>
           <span class="card-body">
-            <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
+            <span class="card-meta">{{.NumRoutes}} {{$.Plural .NumRoutes "routes_one" "routes"}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
             <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
           </span>
         </a>

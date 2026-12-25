@@ -334,27 +334,8 @@ func (s *scope) handleGrade(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, gradeInfo(t, th, r.URL.Query().Get("g")))
 }
 
-// placeholderName : le nom du squelette d'un nouveau topo (« Votre nom », dans l'une des langues).
-func placeholderName(n string) bool {
-	for _, l := range i18n.Langs() {
-		if n == i18n.T(l, "Votre nom") {
-			return true
-		}
-	}
-	return false
-}
-
 // authorsDefault : auteurs absents, ou encore « Votre nom » (squelette d'un nouveau topo).
-func authorsDefault(t *model.Topo) bool {
-	for _, c := range t.Authors {
-		for _, n := range c.Names {
-			if n != "" && !placeholderName(n) {
-				return false
-			}
-		}
-	}
-	return true
-}
+func authorsDefault(t *model.Topo) bool { return len(t.CreditedAuthors()) == 0 }
 
 // lineStyleOf : style de photo, vide si absent.
 func lineStyleOf(s *model.LineStyle) model.LineStyle {
