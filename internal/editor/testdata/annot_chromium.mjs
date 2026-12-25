@@ -107,6 +107,41 @@ try {
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1000);
   await P.ev(`${E}.setMode('annot')`); await sleep(300);
+  // boîte à outils flottante : ouverte avec l'outil, à la place des choix de la barre
+  const tb = () => P.ev(`(()=>{const b=document.querySelector('.annotbox').getBoundingClientRect(), w=document.querySelector('.stagewrap').getBoundingClientRect(); return {x:b.x-w.x, y:b.y-w.y, w:b.width, h:b.height, in:b.left>=w.left&&b.top>=w.top&&b.right<=w.right+1&&b.bottom<=w.bottom+1};})()`);
+  ok('boîte à outils : ouverte, choix de la barre retirés', await P.ev(`!document.querySelector('.annotbox').hidden && !document.querySelector('.toolbar .annotbar')`));
+  ok('boîte à outils : 5 chemins, texte, 3 zones, 12 pictos, 8 relais', await P.ev(`['path:','text','zone:','picto:','belay:'].map(k=>document.querySelectorAll('.annotbox [data-tool^="'+k+'"]').length).join()`) === '5,1,3,12,8');
+  const pressed = () => P.ev(`[...document.querySelectorAll('.annotbox [aria-pressed="true"]')].map(b=>b.dataset.tool||b.dataset.name).join()`);
+  const tool = async t => { await P.click(`.annotbox [data-tool="${t}"]`); await sleep(120); };
+  await tool('picto:danger');
+  ok('boîte à outils : un seul outil enfoncé', await pressed() === 'picto:danger', await pressed());
+  await at(0.7, 0.2);
+  await tool('picto:eau'); await at(0.8, 0.2);
+  ok('boîte à outils : choisir un autre picto ne change pas celui qu\'on vient de poser', await P.ev(`${AL}.map(a=>a.picto).join()`) === 'danger,eau', await P.ev(`JSON.stringify(${AL})`));
+  await tool('zone:teinte'); await at(0.6, 0.6); await at(0.7, 0.6); await at(0.7, 0.7);
+  await P.clickText('.annotbox .anfoot button', 'Terminer'); await sleep(150);
+  ok('boîte à outils : zone teintée, terminée par son bouton', await P.ev(`${AL}.at(-1).fill`) === 'teinte' && await P.ev(`${AL}.at(-1).points.length`) === 3 && await P.ev('AN.draft') === null);
+  await tool('path:fleche'); await at(0.5, 0.8); await at(0.6, 0.8); await P.press('Enter', 0, 'Enter');
+  ok('boîte à outils : flèche', await P.ev(`${AL}.at(-1).style`) === 'fleche');
+  const drag = async (dx, dy) => {
+    const [x, y] = await P.ev(`(()=>{const r=document.querySelector('.annotboxhead strong').getBoundingClientRect(); return [r.x+10, r.y+r.height/2];})()`);
+    await P.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 5; i++) await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + dx * i / 5, y: y + dy * i / 5, button: 'left', buttons: 1 });
+    await P.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + dx, y: y + dy, button: 'left', buttons: 0, clickCount: 1 }); await sleep(150);
+  };
+  const n4 = await P.ev(`${AL}.length`), p0 = await tb();
+  await drag(120, 40);
+  const p1 = await tb();
+  ok('boîte à outils : glissée par son titre, rien de posé', Math.abs(p1.x - p0.x - 120) < 2 && Math.abs(p1.y - p0.y - 40) < 2 && await P.ev(`${AL}.length`) === n4, JSON.stringify([p0, p1]));
+  await drag(3000, 3000);
+  ok('boîte à outils : ne sort jamais de la photo', (await tb()).in, JSON.stringify(await tb()));
+  await P.ev(`${E}.setMode('select')`); await sleep(150);
+  ok('boîte à outils : fermée hors de l\'outil Annoter', await P.ev(`document.querySelector('.annotbox').hidden`));
+  await P.ev(`${E}.setMode('annot')`); await sleep(150);
+  // fermée : la barre reprend ses choix (la suite du parcours passe par elle)
+  await P.click('.annotboxhead button'); await sleep(150);
+  ok('boîte à outils fermée : la barre reprend ses choix, réglage retenu', await P.ev(`document.querySelector('.annotbox').hidden && !!document.querySelector('.toolbar .annotbar') && localStorage.getItem('topo.edit.annotbox')==='0'`));
+  await P.ev(`(()=>{${AL}.length = 0; AN.reset(); AN.fill = 'hachures'; AN.style = 'sentier'; AN.picto = 'interdit'; AN.setKind('path');})()`); await sleep(150);
   ok('outil Annoter : onglet Annotations ouvert', await P.ev(`${E}.S.tab`) === 'annots' && await P.ev(`!!document.querySelector('#f-annots .annotpanel')`));
   // quatre annotations posées à la souris : deux pictos, un texte (boîte « Texte »), un chemin
   await P.click('.annotbar .seg button:nth-child(3)'); await sleep(150);
@@ -247,6 +282,20 @@ try {
   await P.click('.modal.dlg .btn.primary'); await sleep(300);
   const nt = await P.ev(`JSON.stringify(${AL}[${n0}])`);
   ok('nouveau texte au style enregistré', /"text":"Prudence"/.test(nt) && /"font":"Open Sans"/.test(nt) && /"bg":"contour"/.test(nt) && /"italic":true/.test(nt) && !/leader/.test(nt), nt);
+  // le style enregistré est aussi dans la boîte à outils
+  await desel(); await P.click('#f-annotbox'); await sleep(150);
+  ok('boîte à outils : style enregistré, choisi', await pressed() === 'Avertissement', await pressed());
+  await tool('text');
+  ok('boîte à outils : « Texte » rend le texte ordinaire', await pressed() === 'text' && await P.ev(`!AN.preset.text`));
+  await P.click('.annotbox .antool.wide'); await P.click('.annotboxhead button'); await sleep(150);
+  // petit écran : elle cacherait la photo, elle se referme dès l'outil choisi, sans changer le réglage retenu
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  await P.click('#f-annotbox'); await sleep(150);
+  const small0 = await P.ev(`!document.querySelector('.annotbox').hidden`);
+  await tool('belay:chaine');
+  ok('boîte à outils, petit écran : refermée dès l\'outil choisi', small0 && await P.ev(`document.querySelector('.annotbox').hidden && AN.kind==='belay' && AN.belay==='chaine' && localStorage.getItem('topo.edit.annotbox')==='0'`));
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  await P.ev(`(()=>{AN.preset.text='Avertissement'; AN.setKind('text');})()`); await sleep(150);
   // oublier : la clé quitte topo.yaml
   await P.clickText('.annotbar button', 'Oublier');
   await waitFile(path.join(TOPO_DIR, 'topo.yaml'), t => !/annot_styles/.test(t));

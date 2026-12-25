@@ -429,6 +429,7 @@ function stepBack() {
 
 function initView() {
   backHook = stepBack;
+  initAnnotBox();
   renderFsBtn();
   // sortie par le navigateur (Échap, geste retour) ; entrée : l'écran change de taille après coup, on réajuste la photo
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.fs) setFullscreen(false); });

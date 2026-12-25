@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur, outil Annoter : une boîte à outils flottante montre tout ce qui se pose sur la photo (chemins, texte, zones,
+  pictogrammes, relais, styles enregistrés), chaque chose avec son dessin. Elle se déplace et se ferme.
+
 ### Corrigé
 - Éditeur : après avoir changé un numéro de voie, puis annulé une autre modification (Ctrl+Z), le bouton « Annuler » du
   message pouvait donner le même numéro à deux voies.

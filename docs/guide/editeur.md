@@ -232,9 +232,12 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
 - **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
   posé se choisit dans le menu « Type » de la barre, qui change aussi le relais du point choisi.
 - **Annoter** (`D`) : sentiers, flèches, descentes en rappel, textes, pictogrammes, relais hors des voies et zones
-  dessinés sur la photo. La barre choisit le type (Chemin, Texte, Picto, Relais hors voie, Zone) et ce que le prochain clic pose ;
-  quand une annotation de ce type est choisie (celle qu'on vient de poser, par exemple), le style, le pictogramme ou
-  le type de relais choisi dans la barre s'applique aussi à elle ;
+  dessinés sur la photo. Une **boîte à outils** flottante montre tout ce qui se pose, chaque chose avec son dessin, ainsi
+  que vos styles enregistrés : un clic choisit ce que le prochain clic sur la photo posera. On la déplace en la glissant
+  par son titre ; sa place est retenue. × la ferme, « Boîte à outils » la rouvre ; sur un petit écran, elle s'ouvre
+  à la demande et se referme dès l'outil choisi. Fermée, la barre au-dessus de la photo choisit le type (Chemin, Texte, Picto, Relais hors voie, Zone) et ce
+  que le prochain clic pose ; quand une annotation de ce type est choisie (celle qu'on vient de poser, par exemple), le
+  style, le pictogramme ou le type de relais choisi dans la barre s'applique aussi à elle ;
   l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas) ; quitter cet onglet rend l'outil
   Sélection.
 

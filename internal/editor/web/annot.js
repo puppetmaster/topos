@@ -258,7 +258,7 @@ function annotSavedApply(a, s) {
 const ANNOT_CLIP = 'croquis-annot-clip';
 const ANNOT_SNAP_PX = 10; // rayon de l'aimant, en pixels d'écran
 function annotController(o) {
-  const C = { kind: 'path', style: 'sentier', picto: 'interdit', belay: 'rappel', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1,
+  const C = { kind: 'path', style: 'sentier', picto: 'interdit', belay: 'rappel', fill: 'hachures', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1,
     saved: [], preset: {} }; // saved : styles enregistrés ; preset[type] : nom du style posé au prochain clic
   annotSaved().then(l => { C.saved = l; if (l.length) o.changed(true); });
   const onSaved = () => annotSaved().then(l => { C.saved = l; o.changed(true); });
@@ -397,7 +397,7 @@ function annotController(o) {
     if (C.sels.length) { C.sels = []; o.changed(true); return true; } // un clic sur le fond quitte d'abord la sélection
     if (C.kind === 'path' || C.kind === 'zone') {
       o.commit();
-      L.push(born(C.kind === 'path' ? { kind: 'path', style: C.style, points: [q] } : { kind: 'zone', points: [q], text: '', period: '' }));
+      L.push(born(C.kind === 'path' ? { kind: 'path', style: C.style, points: [q] } : { kind: 'zone', points: [q], text: '', period: '', ...(C.fill === 'hachures' ? {} : { fill: C.fill }) }));
       C.draft = L.length - 1; C.sel = C.draft; o.changed(true);
     } else if (C.kind === 'picto') {
       o.commit(); L.push(born({ kind: 'picto', picto: C.picto, at: q, size: 1 })); C.sel = L.length - 1; o.changed(true);
@@ -494,6 +494,52 @@ function annotController(o) {
     return g;
   };
 
+  const forgetBtn = (kind, name) => h('button', { class: 'btn small', type: 'button', title: tr('Oublier ce style pour tout le topo (les annotations déjà posées gardent leurs réglages)'), onclick: async () => {
+    try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === name))); delete C.preset[kind]; toast(tr('Style « {0} » oublié', name)); } catch (e) { toast(e.message, 'error'); }
+  } }, tr('Oublier'));
+
+  // boîte à outils : tout ce qui se pose, en un clic. Contrairement à la barre, un clic choisit toujours la prochaine
+  // annotation : celle qui était choisie est quittée, jamais transformée (ses réglages sont dans le panneau).
+  // Renvoie { node, sync } : sync met à jour les boutons sans les refaire (le curseur du clavier y reste).
+  C.palette = () => {
+    const tools = [], saved = h('div', { class: 'antools' }), foot = h('div', { class: 'anfoot' });
+    let shown = null;
+    const tool = (kind, key, v, label, icon) => {
+      const b = h('button', { class: 'antool', type: 'button', title: label, 'aria-label': label, 'data-tool': key ? kind + ':' + v : kind, onclick: () => {
+        if (key) C[key] = v;
+        delete C.preset[kind]; C.setKind(kind);
+      } }, annotIcon(icon, o.sprite));
+      tools.push({ b, label, kind, on: () => C.kind === kind && !C.preset[kind] && (!key || C[key] === v) });
+      return b;
+    };
+    const group = (label, ...kids) => h('div', { class: 'angrp', role: 'group', 'aria-label': label }, h('div', { class: 'angrpt' }, label), h('div', { class: 'antools' }, ...kids));
+    const mine = h('div', { class: 'angrp', role: 'group', 'aria-label': tr('Styles enregistrés') }, h('div', { class: 'angrpt' }, tr('Styles enregistrés')), saved);
+    const node = h('div', { class: 'anpalette' }, h('div', { class: 'angrps' },
+      group(tr('Chemins'), ...ANNOT_STYLES.map(([v, l]) => tool('path', 'style', v, l, { kind: 'path', style: v }))),
+      group(tr('Texte et zones'), tool('text', null, null, tr('Texte'), { kind: 'text' }),
+        ...ANNOT_FILLS.map(([v, l]) => tool('zone', 'fill', v, tr('Zone') + ' : ' + l.toLowerCase(), { kind: 'zone', fill: v === 'hachures' ? null : v }))),
+      group(tr('Pictogrammes'), ...ANNOT_PICTOS.map(([v, l]) => tool('picto', 'picto', v, l, { kind: 'picto', picto: v }))),
+      group(tr('Relais hors voie'), ...ANNOT_BELAYS.map(([v, l]) => tool('belay', 'belay', v, l, { kind: 'belay', belay: v }))), mine), foot);
+    const sync = () => {
+      if (shown !== C.saved) {
+        shown = C.saved;
+        saved.replaceChildren(...shown.map(s => h('button', { class: 'antool wide', type: 'button', title: s.name, 'data-kind': s.kind, 'data-name': s.name, onclick: () => { C.preset[s.kind] = s.name; C.setKind(s.kind); } },
+          annotIcon(annotSavedApply({ kind: s.kind }, s), o.sprite), h('span', null, s.name))));
+        mine.hidden = !shown.length;
+      }
+      const p = savedOf(C.kind).find(s => s.name === C.preset[C.kind]);
+      if (!p) delete C.preset[C.kind];
+      for (const t of tools) t.b.setAttribute('aria-pressed', String(t.on()));
+      for (const b of saved.children) b.setAttribute('aria-pressed', String(!!p && b.dataset.kind === p.kind && b.dataset.name === p.name));
+      const cur = p ? p.name : tools.find(t => t.on()).label;
+      foot.replaceChildren(h('strong', null, cur), h('span', null, C.draft != null ? tr('Cliquez la suite.')
+        : C.kind === 'path' ? tr('Cliquez les points, puis Terminer.') : C.kind === 'zone' ? tr('Cliquez les coins, puis Terminer.') : tr('Cliquez sur la photo où le poser.')),
+      C.draft != null ? h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, tr('Terminer')) : p ? forgetBtn(p.kind, p.name) : '');
+    };
+    sync();
+    return { node, sync };
+  };
+
   // barre d'outils : les types, et le réglage de ce que le prochain clic pose
   C.toolbar = () => {
     const box = h('div', { class: 'annotbar' });
@@ -520,9 +566,7 @@ function annotController(o) {
       const kind = C.kind;
       box.append(annotSelect([['', tr('Sans style enregistré')], ...mine.map(s => [s.name, '★ ' + s.name])], C.preset[kind] || '', v => { if (v) C.preset[kind] = v; else delete C.preset[kind]; o.changed(true); }, tr('Style enregistré de la prochaine annotation')));
       const cur = C.preset[kind];
-      if (cur) box.append(h('button', { class: 'btn small', type: 'button', title: tr('Oublier ce style pour tout le topo (les annotations déjà posées gardent leurs réglages)'), onclick: async () => {
-        try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === cur))); delete C.preset[kind]; toast(tr('Style « {0} » oublié', cur)); } catch (e) { toast(e.message, 'error'); }
-      } }, tr('Oublier')));
+      if (cur) box.append(forgetBtn(kind, cur));
     }
     if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, tr('Terminer')));
     return box;
@@ -539,7 +583,7 @@ function annotController(o) {
     }
     box.append(head);
     if (!L.length) {
-      box.append(h('p', { class: 'note' }, tr('Choisissez un type dans la barre (Chemin, Texte, Picto, Zone), puis cliquez sur la photo.')));
+      box.append(h('p', { class: 'note' }, tr('Choisissez ce que vous voulez poser (boîte à outils ou barre au-dessus de la photo), puis cliquez sur la photo.')));
       return box;
     }
     const ol = h('ol', { class: 'anlist', 'aria-label': tr('Annotations, de la plus haute à la plus basse') });
@@ -665,7 +709,9 @@ function annotIcon(a, sprite) {
   if (a.kind === 'text') return sv('svg', box, sv('text', { x: 12, y: 18, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: annotColor(a) === '#ffffff' ? 'currentColor' : annotColor(a) }, 'T'));
   if (a.kind === 'zone') return sv('svg', box, sv('path', { d: 'M4 6L18 3L21 17L7 21Z', fill: a.fill === 'teinte' ? annotColor(a) : 'none', 'fill-opacity': 0.3, stroke: annotColor(a), 'stroke-width': 2, 'stroke-dasharray': '3 2' }), a.fill ? null : sv('path', { d: 'M8 17L16 7M11 18L18 10', stroke: annotColor(a), 'stroke-width': 1.5 }));
   const st = a.style || 'sentier';
-  return sv('svg', box, sv('path', { d: 'M3 18C8 18 9 7 14 7S19 12 21 6', fill: 'none', stroke: annotColor(a), 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-dasharray': st === 'sentier' ? '4 3' : st === 'limite' ? '6 3' : st === 'rappel' ? '6 2 1.5 2' : null }));
+  const tip = d => sv('path', { d, fill: 'none', stroke: annotColor(a), 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  return sv('svg', box, sv('path', { d: 'M3 18C8 18 9 7 14 7S19 12 21 6', fill: 'none', stroke: annotColor(a), 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-dasharray': st === 'sentier' ? '4 3' : st === 'limite' ? '6 3' : st === 'rappel' ? '6 2 1.5 2' : null }),
+    st === 'fleche' || st === 'double' || st === 'rappel' ? tip('M16.5 8L21 5L23 10') : null, st === 'double' ? tip('M7 14L3 18L7.5 21.5') : null);
 }
 // petites icônes des boutons de la liste
 function annotGlyph(name) {

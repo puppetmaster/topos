@@ -430,6 +430,10 @@ function initDom() {
     title: tr('À la chaîne : après chaque tracé, l\'outil Tracer passe à la voie suivante sans tracé (ou en crée une) ; Échap pour arrêter'), onclick: () => toggleChain() },
     svgIco([sv('path', { d: 'M6.5 9.5l3-3' }), sv('path', { d: 'M7 4.5l1.5-1.5a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5L7.5 13a2.5 2.5 0 0 1-3.5-3.5L5.5 8' })]), h('span', { class: 'lb' }, tr('À la chaîne')));
   el.toolExtra = h('div', { class: 'toolextra' });
+  el.annotBoxBtn = h('button', { class: 'btn small', type: 'button', id: 'f-annotbox', title: tr('Boîte à outils flottante : tout ce qui se pose sur la photo'), onclick: () => toggleAnnotBox(!annotBoxOpen()) }, tr('Boîte à outils'));
+  el.annotBox = h('div', { class: 'annotbox', role: 'region', 'aria-label': tr('Boîte à outils'), hidden: true },
+    h('div', { class: 'annotboxhead', title: tr('Glisser pour déplacer') }, h('strong', null, tr('Boîte à outils')),
+      h('button', { class: 'btn small', type: 'button', title: tr('Fermer la boîte à outils'), 'aria-label': tr('Fermer la boîte à outils'), onclick: () => { toggleAnnotBox(false); el.annotBoxBtn.focus(); } }, '×')), h('div'));
   // calage d'une image de référence (barre bleue) : ce qu'on fait et comment en sortir, en vue (pas seulement Échap)
   el.calTitle = h('span', { class: 'caltitle' });
   el.calDone = h('button', { class: 'btn sm', type: 'button', id: 'f-cal-done', onclick: () => leaveModes() });
@@ -707,7 +711,7 @@ function initDom() {
 
   // zones du secteur (onglets, syncZoneBar) : au-dessus des outils, elles changent la photo et la liste
   el.zoneBar = h('div', { class: 'zonebar', id: 'f-zones', hidden: true });
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.zoneBar, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.zoneBar, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.annotBox, el.fsBtn, el.photosPanel), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * 0.42) || 300, true);
