@@ -1,0 +1,34 @@
+# Variante « Affiche » : posée sur le thème par défaut, l'allure des affiches de voyage des années 30 :
+# photos en deux tons (bleu nuit et crème), aplats de couleur, grand bandeau de titre et son soleil,
+# cotations dans de grands disques ; police géométrique Jost.
+name: affiche
+label: Affiche
+description: Photos en deux tons, grand bandeau de titre et son soleil, cotations dans de grands disques.
+fonts:
+  title: Jost Affiche
+  body: Jost
+pdf:
+  corners: 0
+  titles: poster
+colors:
+  text: "#1b2f4a"
+  muted: "#5c6b7d"
+  accent: "#1b2f4a"
+  badge: "#f2c14e"
+  bands:
+    "2": { bg: "#9ec5d9", text: "#000000" }   # ciel
+    "3": { bg: "#f2c14e", text: "#000000" }   # soleil
+    "4": { bg: "#e9a03b", text: "#000000" }   # ocre
+    "5": { bg: "#2f8a63", text: "#ffffff" }   # sapin
+    "6": { bg: "#d24a22", text: "#ffffff" }   # brique
+    "7": { bg: "#1b2f4a", text: "#ffffff" }   # nuit
+    "8": { bg: "#8a3b8f", text: "#ffffff" }   # prune
+    "9": { bg: "#3d1a40", text: "#ffffff" }
+    "?": { bg: "#c9c6bb", text: "#000000" }
+lines:
+  halo: "#f3efe4"
+routes:
+  layout: poster
+look:
+  badge: disc
+  duotone: ["#1b2f4a", "#f3efe4"]

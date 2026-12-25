@@ -2,6 +2,7 @@ package pdf_test
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -16,24 +17,51 @@ import (
 )
 
 const layoutSector = `name: Mur
+photos:
+  - { id: main, file: ../images/p.jpg }
 routes:
-  - { num: "1", name: Alpha, grade: 6a, length: 20, description: Belle dalle. }
-  - { num: "2", name: Bravo, grade: 4c, length: 10, choice: { draws: 3 } }
-  - { num: "3", name: Charlie, pitches: [{ grade: 5b, length: 30 }, { grade: 6b, length: 25, bolts: 9 }] }
+  - { num: "1", name: Alpha, grade: 6a, description: Belle dalle., line: { photo: main, points: [[0.2, 0.9], [0.25, 0.2]] } }
+  - { num: "2", name: Bravo, grade: 4c, line: { photo: main, points: [[0.5, 0.9], [0.5, 0.3]] } }
+  - { num: "3", name: Charlie, pitches: [{ grade: 5b, length: 30 }, { grade: 7a, length: 25 }], line: { photo: main, points: [[0.8, 0.9], [0.75, 0.1]] } }
   - { num: "4", name: Delta }
 `
 
-// Chaque disposition de la liste des voies (routes.layout) compile et montre toutes les voies ; data.json
-// porte la disposition, la longueur et la note ; « grouped » écrit un bandeau par niveau.
+func layoutTopo(t *testing.T, th string) string {
+	return writeSites(t, map[string]string{"topo.yaml": "title: T\ntheme: " + th + "\n", "sites/a/images/p.jpg": "",
+		"sites/a/site.yaml": "name: A\n", "sites/a/sectors/01-mur.yaml": layoutSector})
+}
+
+// Chaque style porte sa disposition et ses traits dans data.json : profil de la paroi pour « legend »
+// seulement (voies tracées, rangées de gauche à droite, plus hautes quand plus dures), photo en deux
+// tons pour Affiche (fichier dérivé, pas la photo d'origine).
 func TestRouteLayouts(t *testing.T) {
-	d, _, _, err := buildData(t, writeSites(t, map[string]string{"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\n",
-		"sites/a/sectors/01-mur.yaml": layoutSector}), "")
-	if err != nil {
-		t.Fatal(err)
+	photos := map[string]string{}
+	for th, lay := range map[string]string{"default": "classic", "balisage": "trail", "relief": "legend", "affiche": "poster"} {
+		d, _, out, err := buildData(t, layoutTopo(t, th), "")
+		if err != nil {
+			t.Fatalf("%s : %v", th, err)
+		}
+		if d.RouteLayout != lay {
+			t.Errorf("%s : disposition %q, attendu %q", th, d.RouteLayout, lay)
+		}
+		ph := d.Sectors[0].Photos[0]
+		if (len(ph.Profile) > 0) != (lay == "legend") {
+			t.Errorf("%s : profil %+v", th, ph.Profile)
+		}
+		if lay == "legend" {
+			p := ph.Profile
+			if len(p) != 3 || p[0].Num != "1" || p[2].Num != "3" || !(p[1].Level < p[0].Level && p[0].Level < p[2].Level) || p[1].Level != render.MinProfileLevel {
+				t.Errorf("profil : %+v", p)
+			}
+		}
+		raw, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(ph.File)))
+		if err != nil {
+			t.Fatalf("%s : %v", th, err)
+		}
+		photos[th] = string(raw)
 	}
-	rs := d.Sectors[0].Routes
-	if d.RouteLayout != "classic" || rs[0].Length != 20 || rs[1].Draws != 3 || rs[2].Length != 55 || rs[3].Length != 0 {
-		t.Errorf("data : %q, %+v", d.RouteLayout, rs)
+	if photos["default"] != photos["balisage"] || photos["default"] == photos["affiche"] {
+		t.Error("photo en deux tons attendue pour Affiche seulement")
 	}
 	if testing.Short() {
 		t.Skip("-short : PDF ignoré")
@@ -43,22 +71,32 @@ func TestRouteLayouts(t *testing.T) {
 			t.Skip(tool + " absent")
 		}
 	}
+	// chaque style et chaque disposition (sur le thème par défaut) compile et montre toutes les voies
+	cases := map[string]string{"balisage": "balisage", "relief": "relief", "affiche": "affiche"}
 	for _, lay := range theme.RouteLayouts {
-		t.Run(lay, func(t *testing.T) {
-			dir := writeSites(t, map[string]string{"topo.yaml": "title: T\ntheme: th\n", "th/theme.yaml": "routes:\n  layout: " + lay + "\n",
-				"sites/a/site.yaml": "name: A\n", "sites/a/sectors/01-mur.yaml": layoutSector})
+		cases["default/"+lay] = "th\nth/theme.yaml:routes:\n  layout: " + lay + "\n"
+	}
+	for name, spec := range cases {
+		t.Run(name, func(t *testing.T) {
+			th, local, _ := strings.Cut(spec, "\n")
+			dir := layoutTopo(t, th)
+			if local != "" {
+				f, body, _ := strings.Cut(local, ":")
+				dir = writeSites(t, map[string]string{"topo.yaml": "title: T\ntheme: th\n", "sites/a/images/p.jpg": "", f: body,
+					"sites/a/site.yaml": "name: A\n", "sites/a/sectors/01-mur.yaml": layoutSector})
+			}
 			topo, err := model.Load(dir)
 			if err != nil {
 				t.Fatal(err)
 			}
-			th, err := theme.Load(topo.Dir, topo.Theme, false)
+			tt, err := theme.Load(topo.Dir, topo.Theme, false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer func() { _ = th.Close() }()
+			defer func() { _ = tt.Close() }()
 			cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
 			defer func() { _ = cache.Close() }()
-			rc := &render.Context{Topo: topo, Theme: th, OutDir: filepath.Join(t.TempDir(), "pdf"), Cache: cache,
+			rc := &render.Context{Topo: topo, Theme: tt, OutDir: filepath.Join(t.TempDir(), "pdf"), Cache: cache,
 				Logf: func(string, ...any) {}, TypstTimeout: 120 * time.Second}
 			if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
 				t.Fatal(err)
@@ -71,17 +109,6 @@ func TestRouteLayouts(t *testing.T) {
 			for _, n := range []string{"Alpha", "Bravo", "Charlie", "Delta"} {
 				if !strings.Contains(words, n) {
 					t.Errorf("voie %s absente : %q", n, words)
-				}
-			}
-			if lay == "grouped" {
-				for _, b := range []string{"Niveau 4", "Niveau 6", "Cotation inconnue"} {
-					if !strings.Contains(words, b) {
-						t.Errorf("bandeau %q absent : %q", b, words)
-					}
-				}
-				// rangées par niveau : Bravo (4c) avant Alpha (6a), Delta (cotation inconnue) en dernier
-				if i, j, k := strings.Index(words, "Bravo"), strings.Index(words, "Alpha"), strings.LastIndex(words, "Delta"); i >= j || j >= k {
-					t.Errorf("ordre par niveau : %q", words)
 				}
 			}
 		})

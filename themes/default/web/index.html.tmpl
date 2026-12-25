@@ -3,7 +3,7 @@
 <head>
 {{template "head" .}}
 </head>
-<body class="home">
+<body class="home" data-layout="{{or .RouteLayout "classic"}}" data-badge="{{or .Badge "square"}}">
 {{template "header" .}}
 <main id="main">
   <section class="hero{{if .HeroArt}} hero-art{{if .Banner}} hero-banner{{end}}{{else if .Cover}} hero-cover{{else}} hero-plain{{end}}">

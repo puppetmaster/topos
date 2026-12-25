@@ -571,9 +571,26 @@ func (b *builder) publish(name string, v imgproc.Variant) (string, error) {
 }
 
 func (b *builder) images(src, name string) (*Image, error) {
+	return b.imagesWith(src, name, false)
+}
+
+// photoImages : images d'une photo de secteur, en deux tons si le style le demande (theme.Look.Duotone).
+func (b *builder) photoImages(src, name string) (*Image, error) {
+	return b.imagesWith(src, name, len(b.rc.Theme.Look.Duotone) == 2)
+}
+
+func (b *builder) imagesWith(src, name string, duo bool) (*Image, error) {
 	vs, err := b.rc.Cache.Variants(src, webWidths, webQuality)
 	if err != nil {
 		return nil, err
+	}
+	if duo {
+		d := b.rc.Theme.Look.Duotone
+		for i := range vs {
+			if vs[i], err = b.rc.Cache.Duotone(vs[i], d[0], d[1], webQuality); err != nil {
+				return nil, err
+			}
+		}
 	}
 	var parts []string
 	var def imgproc.Variant
@@ -802,11 +819,10 @@ func loadTemplates(th *theme.Theme) (*template.Template, error) {
 		"readmore": func(root string, pages []*PageView, label string) readMoreView {
 			return readMoreView{Root: root, Pages: pages, Label: label}
 		},
-		"photoctx":   func(page any, p *PhotoView, i int) photoCtx { return photoCtx{page, p, i} },
-		"routectx":   func(page any, r *RouteView, dup bool) routeCtx { return routeCtx{page, r, dup} },
-		"groupstart": groupStart,
-		"join":       strings.Join,
-		"rel":        func(root, p string) string { return root + p },
+		"photoctx": func(page any, p *PhotoView, i int) photoCtx { return photoCtx{page, p, i} },
+		"routectx": func(page any, r *RouteView, dup bool) routeCtx { return routeCtx{page, r, dup} },
+		"join":     strings.Join,
+		"rel":      func(root, p string) string { return root + p },
 		"relset": func(root, set string) string {
 			parts := strings.Split(set, ", ")
 			for i := range parts {

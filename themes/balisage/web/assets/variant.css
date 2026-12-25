@@ -1,0 +1,19 @@
+/* Variante « Balisage » : pierre claire, encre vert sombre, rouge des marques de sentier (ajoutée à
+   theme.css, après style.css). Titres précédés de la marque blanc et rouge des sentiers de grande randonnée. */
+:root {
+  --bg: #eceee9; --surface: #f6f7f3; --fg: #1f2a24; --muted: #5d6a60; --border: #cdd2c9;
+  --ocre: #d7362b; --ink-hero: #141c17; --radius: 3px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161a17; --surface: #1e231f; --fg: #e6e9e3; --muted: #a3ada5; --border: #2e3530; --ocre: #ef5a4c; }
+}
+h1 { letter-spacing: -.01em; }
+.sector-title h1, .sitepage main h1, .site main > h1 { display: flex; align-items: center; gap: .55em; }
+.sector-title h1::before, .sitepage main h1::before, .site main > h1::before {
+  content: ""; flex: none; width: 1.15em; height: .62em;
+  background: linear-gradient(#fff 0 44%, transparent 44% 56%, #d7362b 56%);
+  clip-path: polygon(0 4%, 50% 0, 100% 6%, 98% 48%, 100% 96%, 48% 100%, 2% 94%, 1% 50%);
+  filter: drop-shadow(0 0 .5px rgb(0 0 0 / .4));
+}
+main h2::after { background: #d7362b; border-radius: 0; height: 4px; }
+.grade { border-radius: 2px; }

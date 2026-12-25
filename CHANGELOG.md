@@ -10,15 +10,17 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
-- Liste des voies : six dispositions au choix, dans le PDF et sur la page web (onglet Apparence, ou `routes.layout`
-  dans le thème) : Classique, Tableau (une ligne par voie en colonnes), Fiches à bande (cotation en grand dans un pavé
-  de couleur), Par niveau (voies rangées sous un bandeau par niveau), Infographie (longueur en barre, note des voies
-  choisies) et Guide à l'ancienne (texte suivi, cotation dans la marge). Chaque style a la sienne : Tableau pour
-  Compact, Fiches à bande pour Contraste, Par niveau pour Montagne, Guide pour Vintage.
-- Trois nouveaux styles, pour le PDF et la page web : **Montagne** (vert sapin et terre de sienne, titres Arvo),
-  **Contraste** (Atkinson Hyperlegible, noir sur blanc, textes et tracés plus gros, pour le soleil au pied des voies)
-  et **Vintage** (encre sépia, Special Elite et Courier Prime, façon vieux topo tapé à la machine). Ils se choisissent
-  dans l'onglet Apparence ou par `theme:` dans topo.yaml.
+- Trois nouveaux styles, pour le PDF et la page web, à côté de Classique, Sobre et Compact (inchangés) :
+  **Balisage** (marques de sentier peintes : chaque voie a la sienne sur la photo et dans la liste, reliée à la
+  suivante par un pointillé ; titres précédés de la marque blanc et rouge des GR), **Relief** (carte en relief :
+  courbes de niveau en fond, couleurs du vert au brun, voies en légende de carte et profil de la paroi sous la photo)
+  et **Affiche** (affiche de voyage des années 30 : titre en grand bandeau avec son soleil, photo en deux tons bleu
+  nuit et crème, cotations dans de grands disques). Ils se choisissent dans l'onglet Apparence ou par `theme:` dans
+  topo.yaml.
+- Liste des voies : quatre dispositions au choix (onglet Apparence, ou `routes.layout` dans le thème) : Classique,
+  Sentier balisé, Légende de carte et Affiche ; chaque style a la sienne. Thème : `look` règle la forme des numéros
+  sur la photo (`badge` : `square`, `blaze`, `ring`, `disc`), le fond `contours` et la photo en deux tons
+  (`duotone`).
 - Thèmes : `web/assets/variant.css` s'ajoute à la feuille de style du site au lieu de la remplacer ; les licences des
   polices ajoutées (`fonts/OFL*.txt`, `LICENSE*.txt`) sont publiées avec elles.
 

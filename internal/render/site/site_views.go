@@ -41,7 +41,6 @@ type Page struct {
 	LicenseURL     string
 	MadeWith       string // outil et version (« croquis v1.2.3 ») pour le pied de page
 	MadeWithURL    string // adresse de la mention (render.MadeWithURL)
-	RouteLayout    string // disposition de la liste des voies (theme.RouteLayouts)
 	MapURL         string
 	Date           string
 	Sector         *SectorView // page de secteur
@@ -72,6 +71,9 @@ type Page struct {
 	// ThemeColor : couleur de la barre du navigateur (manifeste).
 	Offline    bool
 	ThemeColor string
+	// RouteLayout : disposition de la liste des voies (theme.RouteLayouts) ; Badge : forme des pastilles
+	// sur la photo (theme.BadgeShapes). Posés sur <body> (data-layout, data-badge) pour la feuille de style.
+	RouteLayout, Badge string
 	// Stats : chiffres clés de l'accueil ; HeroArt : images de l'en-tête sans
 	// image de couverture (panorama, sinon jusqu'à 4 vignettes de sites ou secteurs).
 	Stats   HomeStats
@@ -270,7 +272,9 @@ type PhotoView struct {
 	// cotations et des pastilles, exposés en variables CSS sur .photo-wrap. Le
 	// nom, lui, est dessiné dans le SVG : son corps tient déjà compte du facteur.
 	GradeScale, BadgeScale float64
-	Lines                  []*LineView
+	// Profile : profil de la paroi sous la photo (disposition legend), voir render.Profile.
+	Profile []render.ProfileBar
+	Lines   []*LineView
 	// HasLegend : la photo montre des symboles (tracés, annotations) : lien vers la page
 	// Légende, la seule du site (Page.Legend).
 	HasLegend bool
@@ -454,8 +458,6 @@ type RouteView struct {
 	Draws      int
 	DrawsLabel string
 	Choice     []ChoiceTextView
-	// LenPct : longueur en pour cent de la plus longue voie du secteur (barre de la disposition infographic).
-	LenPct int
 }
 
 // ChoiceTextView : un texte de la fiche d'une voie choisie (titre, HTML du Markdown).

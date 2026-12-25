@@ -1,0 +1,17 @@
+/* Variante « Affiche » : bleu nuit, crème et soleil, comme une affiche de voyage des années 30 (ajoutée à
+   theme.css, après style.css). Titre du secteur dans un grand bandeau bleu nuit, et son soleil. */
+:root {
+  --bg: #f1efe6; --surface: #f8f6ef; --fg: #1b2f4a; --muted: #5c6b7d; --border: #d9d5c6;
+  --ocre: #f2c14e; --link: #1f5d8f; --ink-hero: #12233a; --radius: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111c2c; --surface: #172438; --fg: #ece8da; --muted: #a8b3c2; --border: #26354d; --ocre: #f2c14e; --link: #9ec5d9; }
+}
+.sector-head { position: relative; overflow: hidden; background: #1b2f4a; color: #f1efe6; padding: 1.6rem 1.8rem 1.3rem; margin-bottom: 1.4rem; }
+.sector-head::before { content: ""; position: absolute; right: -4rem; top: -6rem; width: 15rem; height: 15rem; border-radius: 50%; background: #f2c14e; }
+.sector-head > * { position: relative; }
+.sector-head .meta { color: #9ec5d9; }
+.sector-head a, .sector-head .pager-top a { color: #f1efe6; background: rgb(27 47 74 / .55); border-color: rgb(241 239 230 / .45); }
+.sector-title h1 { font-size: clamp(2.4rem, 7vw, 4.2rem); letter-spacing: -.02em; }
+main h2::after { background: #f2c14e; height: 4px; border-radius: 0; }
+.photo-wrap { box-shadow: 0 0 0 10px var(--bg), 0 0 0 12px var(--fg); margin: 12px; }

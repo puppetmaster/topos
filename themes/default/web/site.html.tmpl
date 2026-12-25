@@ -12,7 +12,7 @@
 <head>
 {{template "head" .}}
 </head>
-<body class="site">
+<body class="site" data-layout="{{or .RouteLayout "classic"}}" data-badge="{{or .Badge "square"}}">
 {{template "header" .}}
 {{with .Site}}
 <main id="main">
@@ -93,7 +93,7 @@
 <head>
 {{template "head" .}}
 </head>
-<body class="sitepage">
+<body class="sitepage" data-layout="{{or .RouteLayout "classic"}}" data-badge="{{or .Badge "square"}}">
 {{template "header" .}}
 <main id="main" class="wrap">
   {{template "breadcrumb" .}}

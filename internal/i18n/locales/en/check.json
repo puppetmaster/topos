@@ -542,5 +542,9 @@
   "les arrivées communes (join) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "shared finishes (join) require “format: %d” (add the line at the top of the file; the editor writes it for you)",
   "thème : routes.layout %q inconnu (%s)": "theme: unknown routes.layout %q (%s)",
   "réglage de la liste des voies inconnu %q": "unknown route list setting %q",
-  "disposition de la liste des voies %q inconnue (%s)": "unknown route list layout %q (%s)"
+  "disposition de la liste des voies %q inconnue (%s)": "unknown route list layout %q (%s)",
+  "thème : look.badge %q inconnu (%s)": "theme: unknown look.badge %q (%s)",
+  "thème : look.pattern %q inconnu (%s)": "theme: unknown look.pattern %q (%s)",
+  "thème : look.duotone attend deux couleurs [foncée, claire]": "theme: look.duotone expects two colours [dark, light]",
+  "thème : look.duotone : couleur %q invalide (#rrggbb)": "theme: look.duotone: invalid colour %q (#rrggbb)"
 }

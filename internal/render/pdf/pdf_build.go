@@ -65,10 +65,17 @@ func BuildData(rc *render.Context) (*Data, error) {
 	// fichier PDF-prêt : plus grand côté ≤ pdfMaxSide, JPEG pdfQuality. name ne contient
 	// que des identifiants validés (slug de secteur, id de photo).
 	side, quality := imageSize(rc)
+	// name + photoMark : photo de secteur, en deux tons si le style le demande (theme.Look.Duotone)
 	prep := func(src, name string) (string, int, int, error) {
+		name, photo := strings.CutSuffix(name, photoMark)
 		v, err := rc.Cache.Resize(src, pdfWidth(src, side), quality)
 		if err != nil {
 			return "", 0, 0, err
+		}
+		if duo := rc.Theme.Look.Duotone; photo && len(duo) == 2 {
+			if v, err = rc.Cache.Duotone(v, duo[0], duo[1], quality); err != nil {
+				return "", 0, 0, err
+			}
 		}
 		if err := rc.Cache.CopyTo(root, "img/"+name+".jpg", v); err != nil {
 			return "", 0, 0, err
@@ -83,7 +90,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Scope:   kind,
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL, Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
-		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF, RouteLayout: rc.Theme.RouteLayout(),
+		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
+		RouteLayout: rc.Theme.RouteLayout(), Look: rc.Theme.Look,
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
@@ -290,7 +298,7 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 		if !model.ValidID(p.ID) {
 			return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
 		}
-		f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
+		f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID)+photoMark)
 		if err != nil {
 			return err
 		}
@@ -365,6 +373,9 @@ func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, 
 	return ds0, nil
 }
 
+// photoMark : ajouté au nom passé à prep, signale une photo de secteur (traitée selon theme.Look).
+const photoMark = "#photo"
+
 // pdfPhoto : une photo de secteur dans la forme de data.json : image préparée (f, w × h), annotations et leur
 // légende, tailles de texte, tracés des voies, légende des relais.
 func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
@@ -379,6 +390,9 @@ func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, 
 		dp.NumSize = render.NumSize * render.One(sc.Badge)
 	}
 
+	if rc.Theme.RouteLayout() == "legend" && dp.Overlay != model.OverlayNone {
+		dp.Profile = render.Profile(lvs)
+	}
 	var nb []string
 	for _, lv := range lvs {
 		dp.Lines = append(dp.Lines, pdfLine(lv))
@@ -410,10 +424,6 @@ func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Rout
 		Num: r.Num, Name: r.Name, Grade: g,
 		Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
 		Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
-		Length: r.EffLength(),
-	}
-	if r.Chosen() {
-		dr.Draws = r.Choice.Draws
 	}
 	for _, l := range r.AllLines() {
 		if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
@@ -532,16 +542,13 @@ var pdfLabels = map[string]string{
 	"parts":     i18n.K("Sous-secteurs"),
 	"photo":     i18n.K("Photo"),
 	"neighbors": i18n.K("Voies voisines"),
+	"profile":   i18n.K("Profil de la paroi : chaque voie à son pied, plus haute quand elle est plus dure."),
 	"legend":    i18n.K("Légende"),
 	"preview":   i18n.K("aperçu"),
-	// liste des voies : bandeaux de la disposition « grouped », en-tête de « table »
-	"level":         i18n.K("Niveau {0}"),
-	"level_unknown": i18n.K("Cotation inconnue"),
-	"route_length":  i18n.K("Long."),
-	"published":     i18n.K("Parution"),
-	"routes":        i18n.K("voies"),
-	"sectors":       i18n.K("Secteurs"),
-	"topo_of":       i18n.K("Topo de"),
+	"published": i18n.K("Parution"),
+	"routes":    i18n.K("voies"),
+	"sectors":   i18n.K("Secteurs"),
+	"topo_of":   i18n.K("Topo de"),
 }
 
 func labels(lang string) map[string]string {

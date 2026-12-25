@@ -67,13 +67,13 @@ func TestApplyThemeOverridesAllSections(t *testing.T) {
 		Text:    map[string]*float64{"badge": f64p(0.8), "grade": f64p(1)},
 		Fonts:   map[string]*string{"title": strp("Kalam")},
 		Belay:   map[string]*string{"default": strp("chaine")},
-		Routes:  map[string]*string{"layout": strp("grouped")},
+		Routes:  map[string]*string{"layout": strp("legend")},
 		Pitches: map[string]*bool{"labels": boolp(false)},
 		PDF:     map[string]any{"scale": 0.9, "titles": "band", "portrait": []string{"cover", "stats"}},
 		Base:    strp("sobre"),
 	})
 	out := encodeTheme(t, doc)
-	for _, want := range []string{"# thème local", "base: sobre", "title: Kalam", "default: chaine", "layout: grouped", "labels: false",
+	for _, want := range []string{"# thème local", "base: sobre", "title: Kalam", "default: chaine", "layout: legend", "labels: false",
 		"badge: 0.8", "grade: 1.0", "accent: \"#00ff00\"", "\"6\": \"#0055d4\"", "\"5\": {bg: \"#123456\", text: \"#fefefe\"}",
 		"scale: 0.9", "titles: band", "portrait: [cover, stats]"} {
 		if !strings.Contains(out, want) {

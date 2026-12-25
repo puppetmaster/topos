@@ -24,11 +24,16 @@ lines:
 belay:
   default: relais
 # Liste des voies d'un secteur, dans le PDF et sur le site :
-# classic (nom et cotation sur une ligne, description dessous) | table (tableau serré) |
-# bands (fiches, cotation en grand dans un pavé de couleur) | grouped (rangées par niveau) |
-# infographic (longueur en barre, note des voies choisies) | guide (texte suivi, cotation en marge).
+# classic (nom et cotation sur une ligne, description dessous) | trail (marques peintes reliées
+# par un pointillé, comme un sentier) | legend (légende de carte, profil de la paroi sous la photo) |
+# poster (cotation en grand dans un disque de couleur).
 routes:
   layout: classic
+# Traits du style : numéros sur la photo, square (carré blanc) | blaze (marque peinte) | ring
+# (anneau de la couleur du niveau) | disc (disque plein) ; pattern: contours (courbes de niveau en
+# fond du PDF) ; duotone: ["#foncé", "#clair"] (photos des secteurs en deux tons).
+look:
+  badge: square
 # Grandes voies : étiquettes « L1 », « L2 »… sur la photo, au milieu de chaque
 # longueur ; false les masque (le tableau des longueurs reste affiché).
 pitches:
@@ -48,6 +53,7 @@ pdf:
   corners: 4.5    # rayon des coins des photos, en mm (0 : coins carrés ; 8 au plus)
   illustration_corners: 0   # rayon des coins des illustrations, en mm (0 : coins carrés ; 8 au plus)
   titles: rule    # titres : rule (filets de part et d'autre) | plain (texte seul) | band (bandeau d'accent)
+                  # | trail (marque blanc et rouge des GR) | map (filet de carte) | poster (bandeau et soleil)
   footer: pages   # pied de page : pages (« 6 / 37 ») | number (« 6 ») | none
   portrait: [cover, intro, site, pages, stats, index]    # document paysage : pages en portrait (cover | intro | site | pages | stats | index) ; [] : tout en paysage
 colors:

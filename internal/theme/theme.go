@@ -49,6 +49,8 @@ type Theme struct {
 	Belay Belay           `yaml:"belay"`
 	// Routes : présentation de la liste des voies (PDF et site).
 	Routes Routes `yaml:"routes"`
+	// Look : traits propres à un style (pastilles, photos en deux tons, motif de fond), PDF et site.
+	Look Look `yaml:"look"`
 	// Pitches : réglages des grandes voies.
 	Pitches Pitches `yaml:"pitches"`
 	// PDF : allure du PDF (le format papier et l'orientation sont des réglages du topo).
@@ -111,12 +113,36 @@ type Routes struct {
 
 // RouteLayouts : dispositions de la liste des voies.
 //   - classic : une entrée par voie, nom et cotation sur une ligne, description dessous, filet de couleur
-//   - table : tableau serré (numéro, voie, cotation, longueur), plus de voies par page
-//   - bands : fiches, la cotation en grand dans un pavé de couleur à gauche
-//   - grouped : voies rangées par niveau, un bandeau de couleur par niveau
-//   - infographic : longueur en barre, note des voies choisies en dégaines
-//   - guide : texte suivi, cotation dans la marge, à la manière des vieux topos
-var RouteLayouts = []string{"classic", "table", "bands", "grouped", "infographic", "guide"}
+//   - trail : parcours balisé, chaque voie marquée d'une marque peinte reliée par un pointillé (Balisage)
+//   - legend : légende de carte, pavé numéroté, points de conduite jusqu'à la cotation ; profil de la
+//     paroi sous la photo (Relief)
+//   - poster : grande pastille ronde portant la cotation (Affiche)
+var RouteLayouts = []string{"classic", "trail", "legend", "poster"}
+
+// Look : traits propres à un style, dans le PDF et sur le site.
+//   - Badge : forme des pastilles numérotées sur la photo (BadgeShapes ; vide : square)
+//   - Duotone : photos des secteurs en deux tons, [foncé, clair] (vide : en couleurs)
+//   - Pattern : motif de fond des pages (Patterns ; vide : aucun)
+type Look struct {
+	Badge   string   `yaml:"badge" json:"badge"`
+	Duotone []string `yaml:"duotone,omitempty" json:"duotone,omitempty"`
+	Pattern string   `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+}
+
+// BadgeShapes : square (carré arrondi, liseré de couleur), blaze (marque peinte), ring (anneau),
+// disc (disque plein). Patterns : contours (courbes de niveau).
+var (
+	BadgeShapes = []string{"square", "blaze", "ring", "disc"}
+	Patterns    = []string{"contours"}
+)
+
+// BadgeShape renvoie la forme des pastilles (square si vide).
+func (t *Theme) BadgeShape() string {
+	if t.Look.Badge == "" {
+		return "square"
+	}
+	return t.Look.Badge
+}
 
 // RouteLayout renvoie la disposition de la liste des voies (classic si vide).
 func (t *Theme) RouteLayout() string {
@@ -188,9 +214,10 @@ const (
 )
 
 // PDFTitleStyles : rule (filets de part et d'autre), plain (texte seul), band (bandeau de la
-// couleur d'accent). PDFFooters : pages (« 6 / 37 »), number (« 6 »), none.
+// couleur d'accent), trail (marque blanche et rouge des sentiers, titre à gauche), map (titre à gauche
+// sur un filet, comme une carte), poster (grand bandeau foncé, disque de l'accent). PDFFooters : pages (« 6 / 37 »), number (« 6 »), none.
 var (
-	PDFTitleStyles = []string{"rule", "plain", "band"}
+	PDFTitleStyles = []string{"rule", "plain", "band", "trail", "map", "poster"}
 	PDFFooters     = []string{"pages", "number", "none"}
 )
 
@@ -412,6 +439,9 @@ func (t *Theme) validate() error {
 	if t.Routes.Layout != "" && !slices.Contains(RouteLayouts, t.Routes.Layout) {
 		return i18n.Errorf("thème : routes.layout %q inconnu (%s)", t.Routes.Layout, strings.Join(RouteLayouts, "|"))
 	}
+	if err := t.Look.validate(); err != nil {
+		return err
+	}
 	if !belay.Valid(t.Belay.Default) {
 		return i18n.Errorf("thème : belay.default %q inconnu (%s)", t.Belay.Default, strings.Join(belay.IDs(), "|"))
 	}
@@ -603,4 +633,26 @@ func parseHex(h string) (r, g, b float64) {
 		return 0, 0, 0
 	}
 	return float64(v >> 16 & 255), float64(v >> 8 & 255), float64(v & 255)
+}
+
+func (l *Look) validate() error {
+	if l.Badge != "" && !slices.Contains(BadgeShapes, l.Badge) {
+		return i18n.Errorf("thème : look.badge %q inconnu (%s)", l.Badge, strings.Join(BadgeShapes, "|"))
+	}
+	if l.Pattern != "" && !slices.Contains(Patterns, l.Pattern) {
+		return i18n.Errorf("thème : look.pattern %q inconnu (%s)", l.Pattern, strings.Join(Patterns, "|"))
+	}
+	if len(l.Duotone) == 0 {
+		return nil
+	}
+	if len(l.Duotone) != 2 {
+		return i18n.Errorf("thème : look.duotone attend deux couleurs [foncée, claire]")
+	}
+	for i, c := range l.Duotone {
+		l.Duotone[i] = NormalizeHex(c)
+		if !colorRe.MatchString(l.Duotone[i]) || len(l.Duotone[i]) != 7 {
+			return i18n.Errorf("thème : look.duotone : couleur %q invalide (#rrggbb)", c)
+		}
+	}
+	return nil
 }

@@ -69,7 +69,8 @@ PAGES['topo-theme'] = async function themePage(key) {
   // portrait : liste écrite « cover,stats » dans F (comparable par valeur), envoyée en tableau
   const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer', 'portrait'];
   const PDF_PORTRAITS = { cover: tr('Couverture'), intro: tr('Présentation et crédits'), site: tr('Ouverture des sites'), pages: tr('Pages des sites (histoire…)'), stats: tr('Table des secteurs'), index: tr('Index des voies') };
-  const PDF_TITLES = { rule: tr('Filets de part et d\'autre'), plain: tr('Texte seul'), band: tr('Bandeau de couleur') };
+  const PDF_TITLES = { rule: tr('Filets de part et d\'autre'), plain: tr('Texte seul'), band: tr('Bandeau de couleur'),
+    trail: tr('Marque de sentier'), map: tr('Titre de carte'), poster: tr('Bandeau et soleil') };
   const PDF_FOOTERS = { pages: tr('Numéro et total (6 / 37)'), number: tr('Numéro seul (6)'), none: tr('Aucun') };
   const SAMPLE_TEXT = tr('Le grimpeur vise la dalle 6a+');
 
@@ -433,11 +434,9 @@ PAGES['topo-theme'] = async function themePage(key) {
   // liste des voies d'un secteur, dans le PDF et sur la page web (thème : routes.layout)
   const ROUTE_LAYOUTS = {
     classic: [tr('Classique'), tr('Nom et cotation sur une ligne, description dessous.')],
-    table: [tr('Tableau'), tr('Une ligne par voie, en colonnes : plus de voies par page.')],
-    bands: [tr('Fiches à bande'), tr('La cotation en grand dans un pavé de couleur.')],
-    grouped: [tr('Par niveau'), tr('Les voies rangées par niveau, un bandeau par niveau.')],
-    infographic: [tr('Infographie'), tr('Longueur en barre, note des voies choisies.')],
-    guide: [tr('Guide à l\'ancienne'), tr('Texte suivi, cotation dans la marge.')],
+    trail: [tr('Sentier balisé'), tr('Chaque voie a sa marque peinte, reliée à la suivante par un pointillé.')],
+    legend: [tr('Légende de carte'), tr('Pavé de couleur, points jusqu\'à la cotation, profil de la paroi sous la photo.')],
+    poster: [tr('Affiche'), tr('La cotation en grand dans un disque de couleur.')],
   };
   function routesCard() {
     const btns = (meta.route_layouts || Object.keys(ROUTE_LAYOUTS)).map(k => {

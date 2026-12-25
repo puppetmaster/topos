@@ -38,8 +38,10 @@ type Data struct {
 	Fonts       theme.Fonts       `json:"fonts"`
 	// Style : allure du PDF (échelle, marges, coins des photos, titres, pied de page, pages portrait).
 	Style theme.PDFStyle `json:"style"`
-	// RouteLayout : disposition de la liste des voies (theme.RouteLayouts).
-	RouteLayout string `json:"route_layout"`
+	// RouteLayout : disposition de la liste des voies (theme.RouteLayouts) ; Look : pastilles, motif de
+	// fond (theme.Look ; les photos en deux tons sont déjà préparées).
+	RouteLayout string     `json:"route_layout"`
+	Look        theme.Look `json:"look"`
 	// PitchHalo : halo des grandes voies (absent : aucun).
 	PitchHalo  *theme.Halo       `json:"pitch_halo,omitempty"`
 	Colors     map[string]string `json:"colors"`
@@ -334,6 +336,8 @@ type Photo struct {
 	// facteur après les bornes min/max de la taille de base.
 	TextScale TextScale `json:"text_scale"`
 	Lines     []Line    `json:"lines"`
+	// Profile : profil de la paroi sous la photo (disposition legend), voir render.Profile.
+	Profile []render.ProfileBar `json:"profile,omitempty"`
 	// Annots : annotations libres de la photo (leur légende est dans Data.Legend).
 	Annots []Annot `json:"annots"`
 	// Zones : sous-secteurs zoomés sur cette photo de la vue d'ensemble (cadre et nom).
@@ -453,10 +457,6 @@ type Route struct {
 	Openers string `json:"openers"`
 	Meta    string `json:"meta"`
 	Status  string `json:"status"`
-	// Length : longueur en mètres (0 : inconnue) ; Draws : note d'une voie choisie, 1 à 3 dégaines (0 sinon).
-	// Lus par les dispositions table et infographic de la liste.
-	Length int `json:"length,omitempty"`
-	Draws  int `json:"draws,omitempty"`
 	// Warn : la voie porte son propre avertissement (symbole) ; WarnText : son avertissement propre (balisage Typst). Absents sinon.
 	Warn     bool   `json:"warn,omitempty"`
 	WarnText string `json:"warn_text,omitempty"`
