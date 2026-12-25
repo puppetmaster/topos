@@ -496,14 +496,17 @@ rafraîchit tout seul moins d'une seconde après une modification. Il faut que T
 
 ### Apparence
 
-L'onglet **Apparence** d'un topo propose d'abord l'essentiel :
+L'onglet **Apparence** d'un topo propose d'abord l'essentiel, en quatre étapes (allure d'ensemble, couleurs et
+écriture, sur les photos, pages du PDF) :
 
+- un **style** (Classique, Sobre, Compact, Balisage, Relief, Affiche), chacun avec sa vignette ; il donne aussi sa
+  liste des voies ;
 - une **palette** (Classique, Contrasté, Daltonisme, Doux, Dégradé), toutes vérifiées pour la lisibilité ;
 - la **taille du texte** (Petit, Normal, Grand) et l'**écriture** (Manuscrite ou Sobre) ;
 - la **liste des voies** de chaque secteur (Classique, Sentier balisé, Légende de carte, Affiche), sur la page web
   comme dans le PDF ; chaque style a la sienne par défaut ;
 - le type de relais par défaut et les étiquettes L1, L2… des grandes voies ;
-- un **grand aperçu**, une vraie page du PDF.
+- un **grand aperçu** : les pages d'un secteur dans le PDF, photo et liste des voies, le secteur au choix.
 
 « **Réglages détaillés** » donne accès à tout : couleur de chaque bande de cotation (avec son contraste vérifié et
 un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accent, tailles, polices, allure du PDF

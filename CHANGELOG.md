@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur, onglet Apparence : réglages rangés en quatre étapes (allure d'ensemble, couleurs et écriture, sur les
+  photos, pages du PDF) ; chaque style et chaque liste des voies a sa vignette dessinée (titre, photo et ses numéros,
+  liste), aux couleurs en cours ; noms et descriptions des styles traduits. L'aperçu montre toutes les pages du
+  secteur, la liste des voies comprise, et on y choisit le secteur à montrer. Choisir un style reprend aussi sa liste
+  des voies.
+
 ## [0.26.0] - 2026-12-25
 
 ### Ajouté

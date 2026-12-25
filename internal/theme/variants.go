@@ -23,9 +23,47 @@ import (
 
 // Variant : une variante embarquée, pour l'éditeur.
 type Variant struct {
-	Name        string `json:"name"`
-	Label       string `json:"label"`
-	Description string `json:"description"`
+	Name        string      `json:"name"`
+	Label       string      `json:"label"`
+	Description string      `json:"description"`
+	Look        VariantLook `json:"look"`
+}
+
+// VariantLook : de quoi dessiner une vignette de la variante dans l'éditeur (couleurs résolues sur le
+// thème par défaut, disposition de la liste, forme des pastilles, style des titres).
+type VariantLook struct {
+	Text       string      `json:"text"`
+	Muted      string      `json:"muted"`
+	Background string      `json:"background"`
+	Accent     string      `json:"accent"`
+	Badge      string      `json:"badge"`
+	Bands      [][2]string `json:"bands"` // [fond, texte] des niveaux 3 à 8
+	Layout     string      `json:"layout"`
+	BadgeShape string      `json:"badge_shape"`
+	Titles     string      `json:"titles"`
+	Corners    float64     `json:"corners"`
+	Duotone    bool        `json:"duotone,omitempty"`
+	Pattern    string      `json:"pattern,omitempty"`
+}
+
+// variantOrder : ordre de présentation dans l'éditeur (les styles sobres d'abord) ; les autres suivent par nom.
+var variantOrder = []string{"default", "sobre", "compact", "balisage", "relief", "affiche"}
+
+func variantLook(name string) VariantLook {
+	th, err := FromYAML([]byte("base: " + name + "\n"))
+	if err != nil {
+		return VariantLook{}
+	}
+	c := th.Colors
+	l := VariantLook{Text: c.Text, Muted: c.Muted, Background: c.Background, Accent: c.Accent, Badge: c.Badge,
+		Layout: th.RouteLayout(), BadgeShape: th.BadgeShape(), Titles: th.PDF.Titles, Corners: th.PDF.Corners,
+		Duotone: len(th.Look.Duotone) == 2, Pattern: th.Look.Pattern}
+	for _, k := range []string{"3", "4", "5", "6", "7", "8"} {
+		if b, ok := c.Bands[k]; ok {
+			l.Bands = append(l.Bands, [2]string{b.BG, b.Text})
+		}
+	}
+	return l
 }
 
 // Variants renvoie les variantes embarquées, « default » d'abord puis par nom.
@@ -45,17 +83,15 @@ func Variants() []Variant {
 			Description string `yaml:"description"`
 		}
 		_ = yaml.Unmarshal(b, &d)
-		out = append(out, Variant{e.Name(), d.Label, d.Description})
+		out = append(out, Variant{e.Name(), d.Label, d.Description, variantLook(e.Name())})
 	}
-	slices.SortStableFunc(out, func(a, b Variant) int {
-		if (a.Name == "default") != (b.Name == "default") {
-			if a.Name == "default" {
-				return -1
-			}
-			return 1
+	rank := func(n string) int {
+		if i := slices.Index(variantOrder, n); i >= 0 {
+			return i
 		}
-		return 0
-	})
+		return len(variantOrder)
+	}
+	slices.SortStableFunc(out, func(a, b Variant) int { return rank(a.Name) - rank(b.Name) })
 	return out
 }
 

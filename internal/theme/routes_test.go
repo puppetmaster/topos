@@ -50,3 +50,25 @@ func TestRouteLayout(t *testing.T) {
 	}
 	_ = th.Close()
 }
+
+// Variantes pour l'éditeur : styles sobres d'abord, puis les nouveaux ; de quoi dessiner leur vignette.
+func TestVariantsOrderAndLook(t *testing.T) {
+	var names []string
+	for _, v := range Variants() {
+		names = append(names, v.Name)
+		if len(v.Look.Bands) != 6 || v.Look.Accent == "" || v.Look.Background == "" || v.Look.Layout == "" || v.Look.BadgeShape == "" {
+			t.Errorf("%s : vignette incomplète %+v", v.Name, v.Look)
+		}
+	}
+	if got := strings.Join(names, " "); got != "default sobre compact balisage relief affiche" {
+		t.Errorf("ordre : %q", got)
+	}
+	for _, v := range Variants() {
+		if v.Name == "affiche" && (!v.Look.Duotone || v.Look.Layout != "poster" || v.Look.Titles != "poster") {
+			t.Errorf("affiche : %+v", v.Look)
+		}
+		if v.Name == "relief" && v.Look.Pattern != "contours" {
+			t.Errorf("relief : %+v", v.Look)
+		}
+	}
+}

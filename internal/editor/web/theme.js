@@ -431,6 +431,108 @@ PAGES['topo-theme'] = async function themePage(key) {
       swatches);
   }
 
+  // ----- vignettes : une page de secteur en miniature (titre, photo et ses numéros, liste des voies) -----
+  // o : { bg, text, muted, accent, badge, bands: [[fond, texte]…], layout, badgeShape, titles, corners, duotone, pattern }
+  function miniPage(o) {
+    const W = 160, H = 100;
+    const s = sv('svg', { class: 'mini', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', focusable: 'false' });
+    const B = i => o.bands[i % o.bands.length] || ['#888888', '#ffffff'];
+    const bar = (x, y, w, hgt, fill, extra) => sv('rect', { x, y, width: w, height: hgt, rx: hgt / 2, fill, ...(extra || {}) });
+    s.append(sv('rect', { width: W, height: H, fill: o.bg }));
+    if (o.pattern === 'contours') {
+      for (let i = 0; i < 6; i++) {
+        const y = 8 + i * 17;
+        s.append(sv('path', { d: `M -5 ${y} C 40 ${y + 12} 80 ${y - 10} 120 ${y + 4} S 160 ${y + 2} 170 ${y + 8}`, fill: 'none', stroke: o.badge, 'stroke-opacity': i % 3 ? .18 : .32, 'stroke-width': i % 3 ? .5 : .9 }));
+      }
+    }
+    // titre de la page
+    const tw = 34;
+    switch (o.titles) {
+      case 'band':
+        s.append(sv('rect', { x: 6, y: 5, width: W - 12, height: 11, fill: o.accent }), bar(W / 2 - tw / 2, 9, tw, 3.4, '#ffffff'));
+        break;
+      case 'poster':
+        s.append(sv('rect', { x: 6, y: 4, width: W - 12, height: 13, fill: o.accent }),
+          sv('circle', { cx: W - 15, cy: 10.5, r: 6.5, fill: o.badge }), bar(11, 8.8, tw + 6, 4, '#ffffff'));
+        break;
+      case 'trail':
+        s.append(sv('rect', { x: 6, y: 6, width: 9, height: 3, fill: '#ffffff', stroke: '#00000022', 'stroke-width': .3 }), sv('rect', { x: 6, y: 9.4, width: 9, height: 3, fill: '#d7362b' }),
+          bar(18, 7.5, tw, 3.6, o.text));
+        break;
+      case 'map':
+        s.append(bar(6, 7, tw, 3.6, o.text), sv('rect', { x: 6, y: 14, width: W - 12, height: .7, fill: o.text }));
+        break;
+      case 'plain':
+        s.append(bar(6, 7.5, tw, 3.6, o.text));
+        break;
+      default: // rule
+        s.append(sv('rect', { x: 6, y: 9, width: W / 2 - tw / 2 - 10, height: .7, fill: o.accent }), sv('rect', { x: W / 2 + tw / 2 + 4, y: 9, width: W / 2 - tw / 2 - 10, height: .7, fill: o.accent }),
+          bar(W / 2 - tw / 2, 7.5, tw, 3.6, o.text));
+    }
+    // photo et ses tracés
+    const px = 6, py = 22, pw = 82, ph = 70;
+    const rx = o.corners > 0 ? 3 : 0;
+    const rock = o.duotone ? ['#33465f', '#9aa3ad', '#d9d6cc'] : ['#8f877a', '#b1a998', '#6f685d'];
+    s.append(sv('rect', { x: px, y: py, width: pw, height: ph, rx, fill: rock[0] }),
+      sv('path', { d: `M ${px} ${py + 18} L ${px + 30} ${py + 8} L ${px + 52} ${py + 22} L ${px + pw} ${py + 6} L ${px + pw} ${py + 46} L ${px} ${py + 52} Z`, fill: rock[1] }),
+      sv('path', { d: `M ${px + 40} ${py} L ${px + 58} ${py} L ${px + 62} ${py + ph} L ${px + 44} ${py + ph} Z`, fill: rock[2], opacity: .5 }));
+    for (let i = 0; i < 4; i++) {
+      const x = px + 14 + i * 18, [c] = B(i);
+      const d = `M ${x} ${py + ph - 12} C ${x + 5} ${py + 44} ${x - 5} ${py + 26} ${x + 2} ${py + 8}`;
+      s.append(sv('path', { d, fill: 'none', stroke: '#ffffff', 'stroke-width': 2.6, 'stroke-linecap': 'round' }), sv('path', { d, fill: 'none', stroke: c, 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
+      const by = py + ph - 8, n = String(i + 1);
+      let mark;
+      switch (o.badgeShape) {
+        case 'blaze': mark = [sv('path', { d: `M ${x - 4} ${by - 3} L ${x + 4.2} ${by - 3.4} L ${x + 4} ${by + 3.2} L ${x - 4.2} ${by + 3} Z`, fill: c }), '#ffffff']; break;
+        case 'ring': mark = [sv('circle', { cx: x, cy: by, r: 3.6, fill: '#ffffff', stroke: c, 'stroke-width': 1.2 }), '#000000']; break;
+        case 'disc': mark = [sv('circle', { cx: x, cy: by, r: 3.8, fill: c, stroke: '#ffffff', 'stroke-width': .8 }), B(i)[1]]; break;
+        default: mark = [sv('rect', { x: x - 3.5, y: by - 3.5, width: 7, height: 7, rx: 1, fill: '#ffffff', stroke: c, 'stroke-width': .9 }), '#000000'];
+      }
+      s.append(mark[0], sv('text', { x, y: by + 1.9, 'text-anchor': 'middle', 'font-size': 5, 'font-weight': 700, fill: mark[1], 'font-family': 'sans-serif' }, n));
+    }
+    // liste des voies
+    const lx = 94, lw = W - 6 - lx;
+    let y0 = 24;
+    if (o.layout === 'legend') { // profil de la paroi : une barre par voie, plus haute quand plus dure
+      [0.45, 0.8, 1, 0.65].forEach((lv, i) => s.append(sv('rect', { x: lx + 6 + i * 13, y: 36 - 12 * lv, width: 6, height: 12 * lv, fill: B(i)[0] })));
+      s.append(sv('rect', { x: lx, y: 36, width: lw, height: .6, fill: o.text }));
+      y0 = 42;
+    }
+    const rows = 4, gap = o.layout === 'legend' ? 12.5 : 17;
+    for (let i = 0; i < rows; i++) {
+      const y = y0 + i * gap, [c, t] = B(i);
+      switch (o.layout) {
+        case 'trail':
+          if (i < rows - 1) s.append(sv('line', { x1: lx + 4, y1: y + 5, x2: lx + 4, y2: y + gap - 1, stroke: o.muted, 'stroke-width': .7, 'stroke-dasharray': '1 1.2' }));
+          s.append(sv('path', { d: `M ${lx} ${y - 1} L ${lx + 8.4} ${y - 1.5} L ${lx + 8} ${y + 4.6} L ${lx - .2} ${y + 4.3} Z`, fill: c }),
+            bar(lx + 12, y, 24, 2.8, o.text), sv('rect', { x: lw + lx - 9, y: y + 3.6, width: 9, height: .9, fill: c }), bar(lw + lx - 9, y, 9, 2.6, o.text),
+            bar(lx + 12, y + 5, lw - 22, 1.6, o.muted), bar(lx + 12, y + 8, lw - 34, 1.6, o.muted));
+          break;
+        case 'legend':
+          s.append(sv('rect', { x: lx, y: y - 1, width: 6, height: 6, fill: c }), bar(lx + 9, y, 18, 2.6, o.text),
+            sv('line', { x1: lx + 29, y1: y + 2, x2: lx + lw - 10, y2: y + 2, stroke: o.muted, 'stroke-width': .6, 'stroke-dasharray': '.6 1' }), bar(lx + lw - 8, y, 8, 2.6, o.text),
+            bar(lx + 9, y + 5, lw - 16, 1.5, o.muted));
+          break;
+        case 'poster':
+          s.append(sv('circle', { cx: lx + 6, cy: y + 4, r: 6, fill: c }), bar(lx + 2.6, y + 3, 6.8, 2.2, t),
+            bar(lx + 16, y, 26, 3, o.text), bar(lx + 16, y + 5, lw - 18, 1.6, o.muted), bar(lx + 16, y + 8, lw - 30, 1.6, o.muted));
+          break;
+        default: // classic
+          s.append(bar(lx, y, 30, 2.8, o.text), sv('rect', { x: lx + lw - 10, y: y - 1, width: 10, height: 5, rx: 1.4, fill: c }),
+            bar(lx, y + 5, lw - 14, 1.6, o.muted), bar(lx, y + 8, lw - 24, 1.6, o.muted), sv('rect', { x: lx, y: y + 12, width: lw, height: .7, fill: c }));
+      }
+    }
+    return s;
+  }
+  // couleurs et traits en cours (pour les vignettes des dispositions)
+  function currentLook(layout) {
+    const C = k => ThemeColor.valid(ThemeColor.norm(F.colors[k])) ? ThemeColor.norm(F.colors[k]) : '#000000';
+    const base = (meta.variants.find(v => v.name === (F.base || 'default')) || {}).look || {};
+    const bands = meta.bands.filter(b => /^[3-8]$/.test(b.key)).map(b => { const e = bandEff(b.key); return [e.bg, e.text]; });
+    return { bg: C('background'), text: C('text'), muted: C('muted'), accent: C('accent'), badge: C('badge'), bands, layout,
+      badgeShape: base.badge_shape || 'square', titles: F.pdf.titles, corners: F.pdf.corners, duotone: base.duotone, pattern: base.pattern };
+  }
+
   // liste des voies d'un secteur, dans le PDF et sur la page web (thème : routes.layout)
   const ROUTE_LAYOUTS = {
     classic: [tr('Classique'), tr('Nom et cotation sur une ligne, description dessous.')],
@@ -441,11 +543,15 @@ PAGES['topo-theme'] = async function themePage(key) {
   function routesCard() {
     const btns = (meta.route_layouts || Object.keys(ROUTE_LAYOUTS)).map(k => {
       const [name, desc] = ROUTE_LAYOUTS[k] || [k, ''];
-      return choiceBtn([h('strong', null, name), h('span', { class: 'note' }, desc)],
+      const thumb = h('span', { class: 'minibox' });
+      const upd = () => thumb.replaceChildren(miniPage(currentLook(k)));
+      upd(); syncers.push(upd);
+      return choiceBtn([thumb, h('strong', null, name), h('span', { class: 'note' }, desc)],
         { id: 'routes-' + k, cls: 'basechoice', on: () => F.routes.layout === k, onclick: () => { if (F.routes.layout !== k) { F.routes.layout = k; changed(true); } } });
     });
-    return card(tr('Liste des voies'), h('div', { class: 'choices bases' }, ...btns),
-      h('p', { class: 'note' }, tr('Présentation des voies de chaque secteur, sur la page web et dans le PDF ; chaque style propose la sienne.')),
+    return card(tr('Liste des voies'),
+      h('p', { class: 'note lead' }, tr('Comment les voies de chaque secteur sont présentées à côté de la photo, sur la page web et dans le PDF. Chaque style propose la sienne ; vous pouvez en choisir une autre.')),
+      h('div', { class: 'choices bases' }, ...btns),
       h('div', { class: 'cfield' }, resetBtn(tr('la liste des voies'), () => F.routes.layout === D.routes.layout, () => { F.routes.layout = D.routes.layout; })));
   }
 
@@ -477,7 +583,11 @@ PAGES['topo-theme'] = async function themePage(key) {
   // celles du nouveau style ; vos réglages personnels restent appliqués par-dessus.
   async function chooseBase(name) {
     if (readOnly() || F.base === name) return;
-    commit(); F.base = name; changed(true);
+    commit(); F.base = name;
+    // la liste des voies suit le style choisi (chacun a la sienne) ; on peut la changer ensuite
+    const lay = ((meta.variants.find(v => v.name === name) || {}).look || {}).layout;
+    if (lay) F.routes.layout = lay;
+    changed(true);
     if (!await AS.flush()) { toast(tr('Pas enregistré : ') + (AS.reason() || tr('voir le bandeau')), 'warn'); return; }
     try {
       const m = await api('/api/theme');
@@ -485,11 +595,26 @@ PAGES['topo-theme'] = async function themePage(key) {
       el.banner2.replaceChildren(modeBanner()); buildBody();
     } catch (e) { toast(tr('Relecture du thème impossible : ') + e.message, 'err'); }
   }
+  // noms et descriptions des styles embarqués, traduits (themes/<nom>/theme.yaml : label, description, en français)
+  const VARIANT_TEXT = {
+    default: [tr('Classique'), tr('Titres manuscrits, couleurs vives, photos aux coins arrondis.')],
+    sobre: [tr('Sobre'), tr('Une seule police, gris foncé au lieu des couleurs, photos à coins carrés ; pensé pour l\'impression.')],
+    compact: [tr('Compact'), tr('Textes et marges resserrés, titres en bandeau ; plus de voies par page. Pour un topo de poche, choisissez aussi le format A5 (onglet Informations du topo).')],
+    balisage: [tr('Balisage'), tr('Numéros peints comme des marques de sentier, liste des voies en parcours balisé, couleurs des circuits de blocs.')],
+    relief: [tr('Relief'), tr('Courbes de niveau, teintes d\'altitude pour les niveaux, profil de la paroi et liste en légende de carte.')],
+    affiche: [tr('Affiche'), tr('Photos en deux tons, grand bandeau de titre et son soleil, cotations dans de grands disques.')],
+  };
   function styleCard() {
-    const btns = meta.variants.map(v => choiceBtn([h('strong', null, v.label || v.name), h('span', { class: 'note' }, v.description || '')],
-      { id: 'base-' + v.name, cls: 'basechoice', on: () => F.base === v.name, onclick: () => chooseBase(v.name) }));
-    return card(tr('Style du PDF'), h('div', { class: 'choices bases' }, ...btns),
-      h('p', { class: 'note' }, tr('Point de départ de l\'apparence : vos réglages personnels restent appliqués par-dessus. Le format du papier (A4, A5) et l\'orientation se choisissent dans l\'onglet '),
+    const btns = meta.variants.map(v => {
+      const [label, desc] = VARIANT_TEXT[v.name] || [v.label || v.name, v.description || ''];
+      const thumb = v.look && v.look.bands ? h('span', { class: 'minibox' }, miniPage({ ...v.look, bg: v.look.background, badgeShape: v.look.badge_shape })) : null;
+      return choiceBtn([thumb, h('strong', null, label), h('span', { class: 'note' }, desc)].filter(Boolean),
+        { id: 'base-' + v.name, cls: 'basechoice', on: () => F.base === v.name, onclick: () => chooseBase(v.name) });
+    });
+    return card(tr('Style'),
+      h('p', { class: 'note lead' }, tr('L\'allure de tout le topo, PDF et page web : polices, couleurs, titres, forme des numéros sur les photos et liste des voies. Vos réglages ci-dessous s\'appliquent par-dessus.')),
+      h('div', { class: 'choices bases' }, ...btns),
+      h('p', { class: 'note' }, tr('Le format du papier (A4, A5) et l\'orientation se choisissent dans l\'onglet '),
         CTX.topo ? h('a', { href: topoURL(CTX.topo, '_infos') + '#card-pdf' }, tr('Informations, carte « Format du PDF »')) : tr('Informations, carte « Format du PDF »'), '.'));
   }
   function pdfCard() {
@@ -595,7 +720,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     clearTimeout(pvTimer);
     pvTimer = setTimeout(async () => {
       if (Object.keys(errs).length) return;
-      const body = JSON.stringify({ scope: 'sample', ppi: 130, theme: overrides() });
+      const body = JSON.stringify({ scope: pvScope(), ppi: 110, theme: overrides() });
       if (!force && body === pvKey) return;
       pvKey = body;
       if (pvCtrl) pvCtrl.abort();
@@ -603,10 +728,16 @@ PAGES['topo-theme'] = async function themePage(key) {
       el.realBusy.hidden = false;
       try {
         const res = await api('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: pvCtrl.signal });
-        const im = h('img', { alt: tr('Aperçu d\'une page du PDF avec ces réglages'), draggable: false });
-        await new Promise((ok, ko) => { im.onload = ok; im.onerror = () => ko(new Error('image illisible')); im.src = res.pages[0]; });
+        // toutes les pages du secteur : la photo et la liste des voies sont souvent sur deux pages
+        const pages = res.pages.slice(0, 4);
+        const figs = await Promise.all(pages.map((u, i) => new Promise((ok, ko) => {
+          const im = h('img', { alt: tr('Page {0} du secteur dans le PDF, avec ces réglages', i + 1), draggable: false });
+          im.onload = () => ok(h('figure', { class: 'pvpage' }, im, pages.length > 1 ? h('figcaption', null, tr('Page {0} sur {1}', i + 1, pages.length)) : null));
+          im.onerror = () => ko(new Error('image illisible'));
+          im.src = u;
+        })));
         if (my !== pvSeq) return;
-        el.realBox.replaceChildren(im); el.realErr.hidden = true;
+        el.realBox.replaceChildren(...figs); el.realErr.hidden = true;
       } catch (e) {
         if (my !== pvSeq || e.name === 'AbortError') return;
         pvKey = '';
@@ -614,6 +745,31 @@ PAGES['topo-theme'] = async function themePage(key) {
         el.realErr.textContent = tr('Aperçu de la page indisponible pour l\'instant (') + e.message + tr('). Les tracés ci-dessus restent exacts.'); el.realErr.hidden = false;
       } finally { if (my === pvSeq) el.realBusy.hidden = true; }
     }, 700);
+  }
+
+  // secteur de l'aperçu : choisi par l'utilisateur (gardé pour la session) ou, par défaut, le plus représentatif
+  let pvSector = '';
+  try { pvSector = sessionStorage.getItem('topo.theme.pvsector') || ''; } catch (e) { /* stockage indisponible */ }
+  const pvScope = () => pvSector ? 'sector:' + pvSector : 'sample';
+  function sectorPicker() {
+    const sel = h('select', { id: 'pv-sector', 'aria-label': tr('Secteur montré dans l\'aperçu') },
+      h('option', { value: '' }, tr('Choisi pour vous (le plus coloré)')));
+    sel.value = '';
+    api('/api/topo').then(t => {
+      for (const st of t.sites || []) {
+        const g = h('optgroup', { label: st.name });
+        for (const sc of st.sectors || []) g.append(h('option', { value: st.slug + '/' + sc.slug }, sc.name));
+        if (g.children.length) sel.append(g);
+      }
+      sel.value = pvSector;
+      if (sel.value !== pvSector) { pvSector = ''; sel.value = ''; }
+    }, () => {});
+    sel.addEventListener('change', () => {
+      pvSector = sel.value;
+      try { sessionStorage.setItem('topo.theme.pvsector', pvSector); } catch (e) { /* ignoré */ }
+      realPreview(true);
+    });
+    return h('label', { class: 'fld pvpick' }, h('span', { class: 'lbl' }, tr('Secteur montré')), sel);
   }
 
   // ----- aperçu : bande de photo fictive et page d'exemple, avec les valeurs en cours -----
@@ -705,8 +861,9 @@ PAGES['topo-theme'] = async function themePage(key) {
     el.realErr = h('p', { class: 'note warn', role: 'alert', hidden: true });
     el.real = true;
     const previewWrap = h('div', { class: 'tcol previewcol' },
-      h('section', { class: 'tcard' }, h('h2', null, tr('Aperçu '), el.realBusy), el.realBox, el.realErr,
-        h('p', { class: 'note' }, tr('Une page du PDF avec vos réglages.'))));
+      h('section', { class: 'tcard' }, h('h2', null, tr('Aperçu '), el.realBusy),
+        h('p', { class: 'note' }, tr('Un secteur de votre topo dans le PDF, photo et liste des voies, avec vos réglages. La page web prend le même style.')),
+        sectorPicker(), el.realBox, el.realErr));
     const detail = h('details', { class: 'moredetail', id: 'detail-settings' },
       h('summary', null, tr('Réglages détaillés')),
       h('p', { class: 'note' }, tr('Chaque couleur, chaque taille et chaque police, une par une.')),
@@ -714,8 +871,13 @@ PAGES['topo-theme'] = async function themePage(key) {
       h('div', { class: 'tcol' }, bandsCard(), colorsCard(), textCard(), fontsCard()));
     try { detail.open = sessionStorage.getItem('topo.theme.detail') === '1'; } catch (e) { /* stockage indisponible */ }
     detail.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.theme.detail', detail.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
+    const group = (title, note) => h('div', { class: 'tgroup' }, h('h2', null, title), note ? h('p', { class: 'note' }, note) : null);
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, styleCard(), routesCard(), pdfCard(), paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), linesCard(), detail),
+      h('div', { class: 'tcol' },
+        group(tr('1. Allure d\'ensemble'), tr('Choisissez un style, puis ajustez-le si besoin : l\'aperçu à droite suit chaque changement.')), styleCard(), routesCard(),
+        group(tr('2. Couleurs et écriture')), paletteCard(), fontChoiceCard(),
+        group(tr('3. Sur les photos'), tr('Tracés, numéros et cotations dessinés sur les photos des secteurs.')), sizeCard(), linesCard(), belayCard(), pitchesCard(),
+        group(tr('4. Pages du PDF')), pdfCard(), detail),
       previewWrap);
     sync();
     realPreview(true);
