@@ -28,6 +28,9 @@ func TestSectorAnnotMarkup(t *testing.T) {
 	s.Photos[0].Annotations = []model.Annotation{
 		{Kind: model.AnnotPath, Style: model.StyleBoth, Color: "#2e7d32", Size: 2, Points: [][2]float64{{0.1, 0.5}, {0.3, 0.5}}},
 		{Kind: model.AnnotPath, Style: model.StyleAbsei, Points: [][2]float64{{0.1, 0.2}, {0.1, 0.6}}},
+		{Kind: model.AnnotPath, Style: model.StyleLink, Points: [][2]float64{{0.2, 0.2}, {0.4, 0.3}}},
+		{Kind: model.AnnotPath, Style: model.StylePlain, Points: [][2]float64{{0.2, 0.6}, {0.4, 0.7}}, Text: "Vire"},
+		{Kind: model.AnnotPicto, Picto: "sapin", At: &at},
 		{Kind: model.AnnotBelay, Belay: "rappel", At: &at, Text: "2 × 30 m"},
 		{Kind: model.AnnotZone, Points: z, Fill: model.FillTint, Color: "#1565c0", Text: "Pied glissant"},
 		{Kind: model.AnnotZone, Points: z, Color: "#ff9800"},
@@ -58,6 +61,7 @@ func TestSectorAnnotMarkup(t *testing.T) {
 		`class="annot-path s-rappel" style="--c:#1565c0;--s:1"`,
 		`<use href="#anbel-rappel"/>`, `id="anbel-rappel"`, `aria-label="Rappel — 2 × 30 m"`,
 		`fill="#1565c0" fill-opacity=".28"`,
+		`class="annot-path s-linkup" style="--c:#8e24aa;--s:1"`, `<use href="#pic-sapin"/>`, `id="pic-sapin"`,
 		`fill="url(#annot-hatch-ff9800)"`, `<pattern id="annot-hatch-ff9800"`,
 		`--c:#d40000">Sortie</span>`,
 		`class="annot-text bg-contour al-left rg it"`, `--r:-12deg;font-family:&#34;Kalam&#34;,var(--font-title)">Descente` + "\n" + `par le sentier</span>`,
@@ -72,16 +76,16 @@ func TestSectorAnnotMarkup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`<use href="#bel-rappel"/></svg><span>Rappel</span>`, `<span>Zone</span>`, `<pattern id="annot-hatch-ff9800"`} {
+	for _, want := range []string{`<use href="#bel-rappel"/></svg><span>Rappel</span>`, `<span>Zone</span>`, `<span>Linkup possible</span>`, `<span>Vire</span>`, `<pattern id="annot-hatch-ff9800"`} {
 		if !strings.Contains(string(lg), want) {
 			t.Errorf("legende.html sans %q", want)
 		}
 	}
-	if strings.Contains(string(lg), "Pied glissant") || strings.Contains(page, "annot-legend") {
+	if strings.Contains(string(lg), "<span>Sapin</span>") || strings.Contains(string(lg), "Pied glissant") || strings.Contains(page, "annot-legend") {
 		t.Error("précision de la photo dans la légende, ou légende sous la photo")
 	}
-	if n := strings.Count(page, `class="ap-arrow"`); n != 3 {
-		t.Errorf("%d pointes, attendu 3 (double : 2, rappel : 1)", n)
+	if n := strings.Count(page, `class="ap-arrow"`); n != 4 {
+		t.Errorf("%d pointes, attendu 4 (double : 2, rappel : 1, linkup : 1)", n)
 	}
 	// police du thème : rien à publier ; police introuvable : signalée, texte dans la police des titres
 	if !slices.ContainsFunc(logs, func(l string) bool { return strings.Contains(l, `"Police Introuvable Zz" introuvable`) }) {

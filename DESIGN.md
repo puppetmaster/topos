@@ -798,7 +798,7 @@ annotations:
 ```
 
 - Styles de tracé : `sentier` (défaut), `fleche`, `double` (pointe à chaque bout), `rappel` (trait mixte, pointe au
-  bout), `limite`. `size` règle l'épaisseur d'un tracé, la taille d'un texte, d'un pictogramme ou d'un relais.
+  bout), `linkup` (liaison entre deux voies : points ronds, pointe au bout), `limite`, `trait` (sans pointe). `size` règle l'épaisseur d'un tracé, la taille d'un texte, d'un pictogramme ou d'un relais.
 - `color` (`#rrggbb`, tracé, zone, texte ; vide = couleur du style, `annotDefaultColor`). `fill` (zone) : `hachures`
   (défaut, non écrit), `teinte`, `contour`. Seule une zone rouge hachurée (la zone par défaut) est une zone interdite
   (`AnnotLegendItem.NoClimb`) : libellé « Zone interdite » et avertissement du secteur ; les autres sont des « Zone ».
@@ -820,13 +820,15 @@ annotations:
   style n'est qu'un raccourci de l'éditeur : appliqué, il copie ses réglages dans l'annotation ; le rendu ne le lit
   jamais. Clés retenues par type : `ANNOT_SAVED_KEYS` (annot.js). Contrôle : celui d'une annotation du même type.
 - Entrées de légende d'une image (`AnnotLegend`, reprises par la légende unique) : pictogrammes, relais, puis chaque chemin qui porte un libellé (`text`) ou une descente en
-  rappel, une fois par style, couleur et libellé, avec son trait, puis les zones.
+  rappel ou un linkup, une fois par style, couleur et libellé, avec son trait, puis les zones.
 
 Au plus 500 annotations par image (`MaxAnnotations`).
 
 - Tracés lissés comme les voies (Catmull-Rom centripète, `geom.SmoothAspect`) ; une flèche reçoit une pointe orientée
   selon la tangente finale. Zone : polygone fermé, hachuré rouge, contour en tirets.
-- Pictogrammes : `internal/picto` (identifiants, libellés fr/en, SVG 24 × 24 dessinés pour le projet). Le site les pose
+- Pictogrammes : `internal/picto` (identifiants, libellés fr/en, SVG 24 × 24 dessinés pour le projet, `art.go`) :
+  panneaux (rouge : interdit ; jaune : danger ; bleu : service ; vert : nature et accès) et dessins du terrain (`Land`).
+  Ceux qui se comprennent seuls (`Plain` : arbre, bloc…) n'entrent pas dans la légende. Le site les pose
   par `<use href="#pic-…">`, l'éditeur par `/_edit/pictos.svg`, le PDF lit le SVG de chacun dans `data.json` (`pictos`).
 - Géométrie et légende communes : `internal/render/annot.go` (`AnnotLayout`, `AnnotLegend`). Leurs entrées vont
   dans la légende unique du document (`TopoLegend`) ; les précisions restent au survol sur la page web.

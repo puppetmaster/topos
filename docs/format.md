@@ -4,7 +4,7 @@ Référence du modèle de données : chaque fichier, chaque clé, son type, sa v
 guides expliquent l'usage : [l'éditeur](guide/editeur.md), et [le PDF et la page web](guide/contenu.md) pour ce que
 font les réglages, avec des exemples commentés. Ce document dit ce qu'un fichier peut contenir.
 
-**Format actuel : 6.** `croquis version` affiche la version de croquis et celle du format qu'il lit.
+**Format actuel : 8.** `croquis version` affiche la version de croquis et celle du format qu'il lit.
 
 ## Principes
 
@@ -65,6 +65,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 5 | 0.22 | Langues publiées en plus de la langue principale (`langs:` de `topo.yaml`, voir [Traductions](#traductions)). Les fichiers de traduction eux-mêmes ne demandent aucun format : une version plus ancienne les ignore. |
 | 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |
 | 7 | 0.25 | Arrivée commune d'un [tracé](#tracé) (`join:`) : un départ variant qui rejoint une autre voie. L'éditeur écrit `format: 7` dès qu'un secteur enregistré en a une. |
+| 8 | 0.27 | Annotations : traits `linkup` et `trait` (`style`), panneaux `passage_interdit`, `secours`, `bivouac`, `soleil` et dessins du terrain, de `sapin` à `grimpeur` (`picto`), voir [Annotation](#annotation). L'éditeur écrit `format: 8` dès qu'un secteur ou un panorama enregistré en emploie un. |
 
 ## Organisation des dossiers
 
@@ -521,10 +522,10 @@ la police des titres, avec un avertissement.
 |---|---|---|---|
 | `kind` | `path` \| `text` \| `picto` \| `zone` \| `belay` | tous | **Obligatoire.** `belay` : relais posé hors des voies. |
 | `points` | liste de `[x, y]` | `path` (2 au moins), `zone` (3 au moins) | Tracé lissé, ou polygone fermé. 500 points au plus. |
-| `style` | `sentier` \| `fleche` \| `double` \| `rappel` \| `limite` | `path` | Pointillés (défaut), trait terminé par une pointe, trait avec une pointe à chaque bout, descente en rappel (trait mixte, pointe au bout), ou tirets rouges. |
+| `style` | `sentier` \| `fleche` \| `double` \| `rappel` \| `linkup` \| `limite` \| `trait` | `path` | Pointillés (défaut), trait terminé par une pointe, trait avec une pointe à chaque bout, descente en rappel (trait mixte, pointe au bout), linkup possible entre deux voies (points ronds, pointe au bout), tirets rouges, ou trait plein sans pointe. |
 | `at` | `[x, y]` | `text`, `picto`, `belay` | Position. |
 | `text` | texte (200 caractères au plus ; 8 lignes au plus pour un `text`) | tous | Texte, précision du pictogramme ou du relais, libellé du tracé, ou motif de la zone. |
-| `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` \| `acces` \| `descente` \| `instable` \| `abri` \| `vue` | `picto` | Pictogramme. |
+| `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` \| `acces` \| `descente` \| `instable` \| `abri` \| `vue` \| `passage_interdit` \| `secours` \| `bivouac` \| `soleil` \| `sapin` \| `feuillu` \| `arbre_mort` \| `buisson` \| `herbe` \| `bloc` \| `eboulis` \| `grotte` \| `cairn` \| `echelle` \| `corde_fixe` \| `grimpeur` | `picto` | Panneau, ou dessin du terrain (à partir de `sapin`). |
 | `belay` | `relais` \| `moulinette` \| `rappel` \| `chaine` \| `non_relie` \| `arbre` \| `sommet` \| `a_equiper` \| `aucun` | `belay` | Type de relais. |
 | `period` | texte | `zone` | Période (« du 15/02 au 15/06 »). |
 | `size` | nombre de 0,25 à 4 | `text`, `picto`, `belay` | Taille (défaut 1). |

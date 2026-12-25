@@ -528,13 +528,16 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .annot-path path, .annot-zone path { stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .annot-path path:not(.ap-arrow), .annot-zone .az-halo { fill: none; }
 .annot-path { --w: calc(3.5px * var(--s, 1)); }
-.annot-path:is(.s-fleche, .s-double, .s-limite, .s-rappel) { --w: calc(4px * var(--s, 1)); }
+.annot-path:is(.s-fleche, .s-double, .s-limite, .s-rappel, .s-trait) { --w: calc(4px * var(--s, 1)); }
 .annot-path .ap-halo { stroke: #fff; stroke-width: calc(var(--w) * 2.05); stroke-opacity: .85; }
 .annot-path .ap { stroke: var(--c, #7a4a12); stroke-width: var(--w); }
 .annot-path.s-sentier .ap { stroke-dasharray: calc(var(--w) * 2.6) calc(var(--w) * 2); }
 .annot-path .ap-arrow { fill: var(--c, #111); stroke: #fff; stroke-width: 2.5px; paint-order: stroke fill; }
 .annot-path.s-limite .ap { stroke-dasharray: calc(var(--w) * 3.5) calc(var(--w) * 2); }
 .annot-path.s-rappel .ap { stroke-dasharray: calc(var(--w) * 4) calc(var(--w) * 1.6) calc(var(--w) * .6) calc(var(--w) * 1.6); }
+/* linkup possible : points ronds (tirets de longueur nulle à bouts ronds) */
+.annot-path.s-linkup { --w: calc(5.2px * var(--s, 1)); }
+.annot-path.s-linkup .ap { stroke-dasharray: .1px calc(var(--w) * 2.1); }
 .annot-zone .az-halo { stroke: #fff; stroke-width: 6px; stroke-opacity: .8; }
 .annot-zone .az { stroke: var(--c, #d40000); stroke-width: 3px; stroke-dasharray: 10 6; }
 .annot-picto { position: absolute; width: calc(max(18px, 4.5cqw) * var(--s, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); pointer-events: auto; }

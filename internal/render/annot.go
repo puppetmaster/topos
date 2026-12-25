@@ -83,7 +83,7 @@ func AnnotLayout(list []model.Annotation, aspect float64) []AnnotGeom {
 				continue
 			}
 			switch g.Style {
-			case model.StyleArrow, model.StyleAbsei:
+			case model.StyleArrow, model.StyleAbsei, model.StyleLink:
 				g.Arrow = arrowHead(g.Segs[len(g.Segs)-1], aspect)
 			case model.StyleBoth:
 				g.Arrow = arrowHead(g.Segs[len(g.Segs)-1], aspect)
@@ -149,9 +149,9 @@ type AnnotLegendItem struct {
 }
 
 // AnnotLegend renvoie les entrées de légende des annotations : un pictogramme
-// par type utilisé (ordre canonique ; la précision du premier qui en porte une),
-// un relais par type, chaque chemin qui porte un libellé (ou une descente en
-// rappel), une fois par style, couleur et libellé, puis chaque zone (motif,
+// par type utilisé (ordre canonique ; la précision du premier qui en porte une ;
+// pas ceux qui se comprennent seuls, picto.Plain), un relais par type, chaque
+// chemin qui porte un libellé (ou une descente en rappel, ou un linkup), une fois par style, couleur et libellé, puis chaque zone (motif,
 // période). Une zone rouge hachurée (celle par défaut) est une zone interdite ;
 // les autres, une zone.
 func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
@@ -165,6 +165,9 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 	for _, g := range gs {
 		switch g.Kind {
 		case model.AnnotPicto:
+			if picto.Plain(g.Picto) {
+				continue // un arbre se comprend sans légende
+			}
 			used[g.Picto] = true
 			if detail[g.Picto] == "" {
 				detail[g.Picto] = g.Text
@@ -173,6 +176,9 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 			label := g.Text
 			if label == "" && g.Style == model.StyleAbsei {
 				label = i18n.T(lang, "Descente en rappel")
+			}
+			if label == "" && g.Style == model.StyleLink {
+				label = i18n.T(lang, "Linkup possible")
 			}
 			if k := g.Style + "\x00" + g.Color + "\x00" + label; label != "" && !pathSeen[k] {
 				pathSeen[k] = true

@@ -1,8 +1,9 @@
 // Package picto définit les pictogrammes que l'on pose librement sur une photo
 // de secteur ou un panorama (escalade interdite, faune protégée, chute de
-// pierres…) : identifiants, libellés de légende et dessins vectoriels (boîte
-// 24 × 24). Dessins propres au projet, dans l'esprit des panneaux routiers,
-// sans reprendre de panneau officiel. Le site les pose par <use href="#pic-…"> ;
+// pierres…) et les petits dessins du terrain (arbres, blocs, échelle…) :
+// identifiants, libellés de légende et dessins vectoriels (boîte 24 × 24,
+// art.go). Dessins propres au projet, dans l'esprit des panneaux, sans en
+// reprendre d'officiel. Le site les pose par <use href="#pic-…"> ;
 // le PDF reçoit le SVG autonome de chacun (Typst lit le SVG).
 package picto
 
@@ -27,27 +28,64 @@ const (
 	Instable     = "instable"
 	Abri         = "abri"
 	Vue          = "vue"
+	Passage      = "passage_interdit"
+	Secours      = "secours"
+	Bivouac      = "bivouac"
+	Soleil       = "soleil"
+	// terrain
+	Sapin     = "sapin"
+	Feuillu   = "feuillu"
+	ArbreMort = "arbre_mort"
+	Buisson   = "buisson"
+	Herbe     = "herbe"
+	Bloc      = "bloc"
+	Eboulis   = "eboulis"
+	Grotte    = "grotte"
+	Cairn     = "cairn"
+	Echelle   = "echelle"
+	Corde     = "corde_fixe"
+	Grimpeur  = "grimpeur"
 )
 
 // Type : un pictogramme et ses libellés de légende.
 type Type struct {
 	ID string
 	FR string // libellé de légende (clé du catalogue)
+	// Land : dessin du terrain (arbre, bloc, échelle…), pas un panneau.
+	Land bool
+	// Plain : se comprend sans légende (un arbre est un arbre) : il n'y entre pas.
+	Plain bool
 }
 
 var types = []Type{
-	{Interdit, i18n.K("Escalade interdite")},
-	{Faune, i18n.K("Faune protégée")},
-	{ChutePierres, i18n.K("Chute de pierres")},
-	{Danger, i18n.K("Danger")},
-	{Info, i18n.K("Information")},
-	{Eau, i18n.K("Point d'eau")},
-	{Parking, i18n.K("Parking")},
-	{Acces, i18n.K("Accès")},
-	{Descente, i18n.K("Descente")},
-	{Instable, i18n.K("Rocher instable")},
-	{Abri, i18n.K("Abri")},
-	{Vue, i18n.K("Point de vue")},
+	{ID: Interdit, FR: i18n.K("Escalade interdite")},
+	{ID: Faune, FR: i18n.K("Faune protégée")},
+	{ID: ChutePierres, FR: i18n.K("Chute de pierres")},
+	{ID: Danger, FR: i18n.K("Danger")},
+	{ID: Info, FR: i18n.K("Information")},
+	{ID: Eau, FR: i18n.K("Point d'eau")},
+	{ID: Parking, FR: i18n.K("Parking")},
+	{ID: Acces, FR: i18n.K("Accès")},
+	{ID: Descente, FR: i18n.K("Descente")},
+	{ID: Instable, FR: i18n.K("Rocher instable")},
+	{ID: Abri, FR: i18n.K("Abri")},
+	{ID: Vue, FR: i18n.K("Point de vue")},
+	{ID: Passage, FR: i18n.K("Passage interdit")},
+	{ID: Secours, FR: i18n.K("Point de secours")},
+	{ID: Bivouac, FR: i18n.K("Bivouac")},
+	{ID: Soleil, FR: i18n.K("Plein soleil")},
+	{ID: Sapin, FR: i18n.K("Sapin"), Land: true, Plain: true},
+	{ID: Feuillu, FR: i18n.K("Arbre"), Land: true, Plain: true},
+	{ID: ArbreMort, FR: i18n.K("Arbre mort"), Land: true, Plain: true},
+	{ID: Buisson, FR: i18n.K("Buisson"), Land: true, Plain: true},
+	{ID: Herbe, FR: i18n.K("Herbe"), Land: true, Plain: true},
+	{ID: Bloc, FR: i18n.K("Bloc"), Land: true, Plain: true},
+	{ID: Eboulis, FR: i18n.K("Éboulis"), Land: true, Plain: true},
+	{ID: Grotte, FR: i18n.K("Grotte"), Land: true},
+	{ID: Cairn, FR: i18n.K("Cairn"), Land: true},
+	{ID: Echelle, FR: i18n.K("Échelle"), Land: true},
+	{ID: Corde, FR: i18n.K("Corde fixe"), Land: true},
+	{ID: Grimpeur, FR: i18n.K("Grimpeur"), Land: true, Plain: true},
 }
 
 // Types renvoie les pictogrammes dans l'ordre canonique.
@@ -67,6 +105,11 @@ func Valid(id string) bool {
 	return slices.ContainsFunc(types, func(t Type) bool { return t.ID == id })
 }
 
+// Plain indique un dessin qui se comprend seul et n'entre pas dans la légende.
+func Plain(id string) bool {
+	return slices.ContainsFunc(types, func(t Type) bool { return t.ID == id && t.Plain })
+}
+
 // Label renvoie le libellé de légende de id dans lang.
 func Label(id, lang string) string {
 	for _, t := range types {
@@ -75,51 +118,6 @@ func Label(id, lang string) string {
 		}
 	}
 	return id
-}
-
-const (
-	red   = "#d40000"
-	blue  = "#1565c0"
-	green = "#2e7d32"
-	ink   = "#111111"
-	white = "#ffffff"
-)
-
-const triangle = `<path d="M12 2.2L22.6 20.6H1.4Z" fill="` + white + `" stroke="` + red + `" stroke-width="2.4" stroke-linejoin="round"/>`
-
-// inner : contenu SVG de chaque pictogramme (attributs de présentation seulement).
-var inner = map[string]string{
-	Interdit: `<circle cx="12" cy="12" r="10.4" fill="` + white + `" stroke="` + red + `" stroke-width="2.8"/>` +
-		`<circle cx="13" cy="6.4" r="1.7" fill="` + ink + `"/>` +
-		`<path d="M12.4 9L11.2 14.2M12.2 10L9 7.2M12.2 10L15.8 8.6M11.2 14.2L8.4 17.6M11.2 14.2L14.4 16.6" fill="none" stroke="` + ink +
-		`" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>` +
-		`<path d="M4.8 4.8L19.2 19.2" stroke="` + red + `" stroke-width="2.8"/>`,
-	Faune: `<circle cx="12" cy="12" r="10.6" fill="` + green + `"/>` +
-		`<path d="M3.8 10.4C6.6 8.6 9.2 9 12 12C14.8 9 17.4 8.6 20.2 10.4C17.6 10.6 15 12 12 15.6C9 12 6.4 10.6 3.8 10.4Z" fill="` + white + `"/>`,
-	ChutePierres: triangle +
-		`<path d="M6.2 18.6L8.6 8.4" stroke="` + ink + `" stroke-width="1.8" stroke-linecap="round"/>` +
-		`<circle cx="12" cy="10.2" r="1.6" fill="` + ink + `"/><circle cx="14.4" cy="14" r="1.9" fill="` + ink + `"/><circle cx="11.2" cy="17.4" r="1.5" fill="` + ink + `"/>`,
-	Danger: triangle +
-		`<path d="M12 8.2V14.2" stroke="` + ink + `" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.4" fill="` + ink + `"/>`,
-	Info: `<circle cx="12" cy="12" r="10.6" fill="` + blue + `"/>` +
-		`<circle cx="12" cy="6.8" r="1.6" fill="` + white + `"/><path d="M12 10.4V17.6" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round"/>`,
-	Eau: `<circle cx="12" cy="12" r="10.6" fill="` + blue + `"/>` +
-		`<path d="M12 4.6C14.8 8.4 17 10.8 17 13.6A5 5 0 0 1 7 13.6C7 10.8 9.2 8.4 12 4.6Z" fill="` + white + `"/>`,
-	Acces: `<circle cx="12" cy="12" r="10.6" fill="` + green + `"/>` +
-		`<path d="M6 12H17M12.6 7.2L17.4 12L12.6 16.8" fill="none" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`,
-	Descente: `<circle cx="12" cy="12" r="10.6" fill="` + blue + `"/>` +
-		`<path d="M12 5.6V17.2M7.4 12.8L12 17.4L16.6 12.8" fill="none" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
-		`<path d="M5.4 19.4H18.6" stroke="` + white + `" stroke-width="1.6" stroke-linecap="round"/>`,
-	Instable: triangle +
-		`<path d="M6.4 18.2L8.6 13.6L12.2 12.4L15.8 14.2L17.6 18.2Z" fill="` + ink + `"/>` +
-		`<path d="M11.4 12.6L12.6 15.2L11.6 18" fill="none" stroke="` + white + `" stroke-width="1.2" stroke-linejoin="round"/>`,
-	Abri: `<rect x="1.6" y="1.6" width="20.8" height="20.8" rx="3.4" fill="` + blue + `"/>` +
-		`<path d="M4.6 12.4L12 5.4L19.4 12.4M7 10.6V18.4H17V10.6" fill="none" stroke="` + white + `" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-	Vue: `<circle cx="12" cy="12" r="10.6" fill="` + blue + `"/>` +
-		`<path d="M3.8 12C6 8.2 8.8 6.6 12 6.6S18 8.2 20.2 12C18 15.8 15.2 17.4 12 17.4S6 15.8 3.8 12Z" fill="` + white + `"/>` +
-		`<circle cx="12" cy="12" r="3" fill="` + blue + `"/>`,
-	Parking: `<rect x="1.6" y="1.6" width="20.8" height="20.8" rx="3.4" fill="` + blue + `"/>` +
-		`<path d="M9 18.4V5.6H13.2A3.7 3.7 0 0 1 13.2 13H9" fill="none" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`,
 }
 
 // SymbolID est l'identifiant du <symbol> de id dans un sprite.

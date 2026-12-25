@@ -1175,6 +1175,28 @@ details.sect details.sect { border-top-style: dashed; }
 #ov .annots .an-hit, .anstage .annots .an-hit { pointer-events: stroke; }
 #ov .annots text[data-an] { pointer-events: all; }
 #ov .an-pt, .anstage .an-pt { pointer-events: all; cursor: move; }
+/* boîte à outils flottante de l'outil Annoter : au-dessus de la photo, sous le bouton plein écran et le panneau Photos */
+.annotbox { position: absolute; z-index: 5; left: 8px; top: 8px; width: 18.5rem; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: var(--surface);
+  border: 1px solid var(--input-border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.annotboxhead { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 2px var(--s3); background: var(--surface2); border-bottom: 1px solid var(--border); cursor: move; touch-action: none; user-select: none; }
+.annotboxhead .btn { border-color: transparent; background: none; font-size: 1.1rem; min-width: var(--ctl-h-sm); padding: 0; }
+.anpalette { display: flex; flex-direction: column; min-height: 0; }
+.angrps { overflow: auto; min-height: 0; padding: var(--s1) var(--s2) var(--s2); }
+.angrpt { font-size: 11px; font-weight: 600; color: var(--muted); margin: var(--s1) 0 2px; }
+.antools { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.antool { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 0; min-height: 34px; padding: 2px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; cursor: pointer; }
+.antool .anico { flex: none; width: 24px; height: 24px; border-radius: 3px; }
+/* dessins noirs ou bruns : lisibles aussi en thème sombre */
+@media (prefers-color-scheme: dark) { .antool .anico { background: #e9e6dd; } }
+.antool:hover { background: var(--surface2); border-color: var(--border); }
+.antool[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.antool.wide { grid-column: span 4; justify-content: flex-start; font-size: 12px; }
+.antool.wide span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anfoot { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s2); min-height: 3.1rem; padding: var(--s1) var(--s2) var(--s1) var(--s3); border-top: 1px solid var(--border); font-size: 12px; }
+.anfoot strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; grid-column: 1; }
+.anfoot span { grid-column: 1; color: var(--muted); }
+.anfoot .btn { grid-column: 2; grid-row: 1 / span 2; }
+@media (pointer: coarse) { .annotbox { width: 22rem; } .antool { min-height: 40px; } .annotboxhead .btn { min-width: 40px; min-height: 40px; } }
 .annotbar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .annotbar .seg { display: inline-flex; }
 .annotbar .seg .btn { border-radius: 0; }

@@ -15,8 +15,61 @@ function syncMode() {
   if (S.mode !== 'draw') el.magnetSlot.replaceChildren(el.magnetBtn);
   el.magnetBtn.setAttribute('aria-pressed', String(!!S.magnetOn));
   el.chainBtn.setAttribute('aria-pressed', String(!!S.chain));
-  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotC().toolbar()] : []).filter(Boolean));
+  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : []).filter(Boolean));
+  syncAnnotBox();
   updateHint();
+}
+
+// ----- boîte à outils flottante de l'outil Annoter (contenu : C.palette, annot.js) -----
+// Ouverte, elle remplace les choix de la barre. Ouverte ou fermée et sa place sont retenues sur cet appareil ; sans
+// choix fait, elle s'ouvre. Petit écran, où elle cacherait la photo : elle ne s'ouvre qu'à la demande et se referme dès
+// qu'un outil est choisi (rien n'est retenu).
+const annotBoxSmall = () => el.stage.clientWidth < 640 || el.stage.clientHeight < 420;
+function annotBoxOpen() {
+  let v = null;
+  try { v = localStorage.getItem('topo.edit.annotbox'); } catch (e) { /* stockage indisponible : selon la place */ }
+  if (S.annotBox != null) return S.annotBox;
+  return !annotBoxSmall() && v !== '0';
+}
+function toggleAnnotBox(on) { S.annotBox = on; if (!annotBoxSmall()) pref('annotbox', on); syncMode(); }
+function syncAnnotBox() {
+  const mode = S.mode === 'annot' && !!photo(), on = mode && annotBoxOpen();
+  el.annotBoxBtn.setAttribute('aria-pressed', String(on));
+  el.annotBox.hidden = !on;
+  if (!on) return;
+  const C = annotC();
+  if (el.annotBox.ctl !== C) { el.annotBox.ctl = C; el.annotBox.pal = C.palette(); el.annotBox.lastElementChild.replaceWith(el.annotBox.pal.node); } else el.annotBox.pal.sync();
+  placeAnnotBox();
+}
+// place (pixels, dans le cadre de la photo) : toujours entière à l'écran, quelle que soit la taille de la fenêtre
+function placeAnnotBox(p) {
+  const b = el.annotBox, w = b.parentElement;
+  if (b.hidden || !w) return;
+  if (p) b.pos = p;
+  if (!b.pos) {
+    try { b.pos = JSON.parse(localStorage.getItem('topo.edit.annotboxpos') || 'null'); } catch (e) { /* place par défaut */ }
+    if (!Array.isArray(b.pos) || !b.pos.every(Number.isFinite)) b.pos = [8, 8];
+  }
+  b.style.left = Math.max(0, Math.min(b.pos[0], w.clientWidth - b.offsetWidth)) + 'px';
+  b.style.top = Math.max(0, Math.min(b.pos[1], w.clientHeight - b.offsetHeight)) + 'px';
+}
+function initAnnotBox() {
+  const head = el.annotBox.firstElementChild;
+  el.annotBox.addEventListener('click', ev => { if (annotBoxSmall() && ev.target.closest('.antool')) { S.annotBox = false; syncMode(); } });
+  let d = null;
+  head.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || ev.target.closest('button')) return;
+    ev.preventDefault(); head.setPointerCapture(ev.pointerId);
+    d = [ev.clientX - el.annotBox.offsetLeft, ev.clientY - el.annotBox.offsetTop];
+  });
+  head.addEventListener('pointermove', ev => { if (d) placeAnnotBox([ev.clientX - d[0], ev.clientY - d[1]]); });
+  const end = () => {
+    if (!d) return;
+    d = null; el.annotBox.pos = [el.annotBox.offsetLeft, el.annotBox.offsetTop];
+    try { localStorage.setItem('topo.edit.annotboxpos', JSON.stringify(el.annotBox.pos)); } catch (e) { /* ignoré */ }
+  };
+  head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+  new ResizeObserver(() => placeAnnotBox()).observe(el.annotBox.parentElement);
 }
 
 // Un seul point posé est un tracé en cours : quand on quitte l'outil Tracer, il est retiré (annulable) ; une voie
