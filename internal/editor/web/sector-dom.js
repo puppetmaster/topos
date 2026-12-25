@@ -589,7 +589,9 @@ function initDom() {
   el.routeMenu = kebab(tr('Actions de la voie'), () => routeMenuItems(), { id: 'f-routemenu', title: tr('Actions de la voie : ajouter après, variante, monter, descendre, renuméroter ; simplifier, départ commun, effacer le tracé ; supprimer') });
   el.listMenu = kebab(tr('Autres actions sur la liste des voies'), () => [
     { label: tr('Renuméroter dans l\'ordre de la liste…'), disabled: S.routes.length < 2, note: tr('toute la liste, avec un aperçu'), onclick: () => renumberInOrder() },
-  ], { id: 'f-listmenu', title: tr('Renuméroter dans l\'ordre de la liste') });
+    // découper le secteur en zones : sans zone, c'est la seule entrée (la barre des zones n'apparaît qu'avec une zone)
+    ...(!sectorParts().length && zoneSource() ? ['-', { label: tr('Découper en zones…'), note: tr('une vue zoomée par zone, tirée sur la photo'), onclick: () => newZone() }] : []),
+  ], { id: 'f-listmenu', title: tr('Renuméroter, découper en zones') });
   // saisie rapide : bascule sous les outils de la liste (état mémorisé)
   el.quickBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-quick', 'aria-pressed': String(!!S.quick), onclick: () => toggleQuick(),
     title: tr('Nom et cotation de chaque voie directement dans la liste. Entrée : voie suivante ; sur la dernière, nouvelle voie.') }, tr('✎ Saisie rapide'));
@@ -599,10 +601,7 @@ function initDom() {
   // « ◆ Voies choisies (n) » : n'affiche que les voies à fiche détaillée (bouton absent sans voie choisie)
   el.chosenBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-chosen', hidden: true, 'aria-pressed': 'false', onclick: () => toggleChosen(),
     title: tr('Ne montrer que les voies choisies (fiche détaillée dans le PDF)') }, tr('◆ Voies choisies'));
-  // « Sous-secteur » : ne montre que les voies d'une zone (photos nommées, voir sectorParts) ; absent sans zone
-  el.partSel = h('select', { id: 'f-part', 'aria-label': tr('Sous-secteur'), title: tr('Ne montrer que les voies d\'un sous-secteur, ou en créer un (+ Nouvelle zone…)'), onchange: ev => choosePart(ev.target.value) });
-  el.partBox = h('span', { class: 'partbox', hidden: true }, el.partSel);
-  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, tr('Entrée : voie suivante')), el.todoBtn, el.chosenBtn, el.partBox);
+  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, tr('Entrée : voie suivante')), el.todoBtn, el.chosenBtn);
   el.listView = h('div', { id: 'listview' },
     h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn accent', id: 'f-addroute', onclick: addRoute, title: tr('Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)') }, tr('+ Voie')), h('span', { class: 'kebabbox' }, el.listMenu)),
     el.quickBar,
@@ -706,7 +705,9 @@ function initDom() {
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': tr('Sections du secteur') }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
+  // zones du secteur (onglets, syncZoneBar) : au-dessus des outils, elles changent la photo et la liste
+  el.zoneBar = h('div', { class: 'zonebar', id: 'f-zones', hidden: true });
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.zoneBar, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * 0.42) || 300, true);

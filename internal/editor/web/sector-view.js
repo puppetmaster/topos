@@ -180,6 +180,7 @@ function renderPhotoSel() {
 
 function loadPhoto() {
   const p = photo();
+  followPhotoZone(); // l'onglet de zone suit la photo affichée
   el.empty.hidden = !!p;
   el.zoomGrp.hidden = !p; // sans photo, rien à zoomer
   renderPhotoSel();
