@@ -326,7 +326,8 @@ func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
 		p.PDFHref, p.PDFSize = up+pub.href, humanSize(pub.size, p.Lang)
 		d := &DownloadView{Title: p.Topo.Title, Href: p.PDFHref, Size: p.PDFSize, Caption: p.Labels["pdf_full"], Cover: cover("")}
 		if p.Multi {
-			d.Caption = fmt.Sprintf("%s · %d %s · %d %s", p.Labels["pdf_full"], len(p.Sites), p.Labels["sites_lc"], p.Stats.Routes, p.Labels["routes"])
+			d.Caption = fmt.Sprintf("%s · %d %s · %d %s", p.Labels["pdf_full"], len(p.Sites), p.Plural(len(p.Sites), "sites_one", "sites_lc"),
+				p.Stats.Routes, p.Plural(p.Stats.Routes, "routes_one", "routes"))
 		}
 		p.Downloads = append(p.Downloads, d)
 		for _, sv := range p.Sites {
@@ -334,7 +335,8 @@ func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
 				continue
 			}
 			p.Downloads = append(p.Downloads, &DownloadView{Title: sv.Name, Href: sv.PDFHref, Size: sv.PDFSize, Cover: cover(sv.Slug),
-				Caption: fmt.Sprintf("%s · %d %s · %d %s", p.Labels["pdf_site"], sv.NumSectors, p.Labels["sectors_lc"], sv.NumRoutes, p.Labels["routes"])})
+				Caption: fmt.Sprintf("%s · %d %s · %d %s", p.Labels["pdf_site"], sv.NumSectors, p.Plural(sv.NumSectors, "sectors_one", "sectors_lc"),
+					sv.NumRoutes, p.Plural(sv.NumRoutes, "routes_one", "routes"))})
 		}
 		// fascicules des voies choisies, site par site
 		for _, st := range p.Topo.Sites {

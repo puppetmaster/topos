@@ -64,11 +64,10 @@ intro: intro.md
 pdf: { paper: a4, orientation: landscape }
 # sites: [%s]          # ordre des sites (sinon : ordre alphabétique des dossiers de sites/)
 `, t, time.Now().Format("2006-01"), i18n.Lang(), slug),
-		"intro.md": i18n.S("Présentation du topo : accès, conseils.\n"),
+		"intro.md": "", // vide : un texte factice serait publié tel quel
 		path.Join(site, SiteFile): i18n.S(`name: %s
-description: |
-  Présentation du site (Markdown).
-approach: Accès depuis le parking
+# description: l'ambiance, le rocher, la saison (Markdown)
+# approach: accès depuis le parking
 # location: { lat: 45.0, lon: 5.0 }
 # panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }
 `, t),

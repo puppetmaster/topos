@@ -15,9 +15,9 @@
         {{if .Topo.Subtitle}}<p class="subtitle">{{.Topo.Subtitle}}</p>{{end}}
       </div>
       {{with .Stats}}{{if .Routes}}<ul class="hero-stats" aria-label="{{$.Labels.key_figures}}">
-        {{if $.Multi}}<li><strong>{{.Sites}}</strong> {{$.Labels.sites_lc}}</li>{{end}}
-        <li><strong>{{.Sectors}}</strong> {{$.Labels.sectors_lc}}</li>
-        <li><strong>{{.Routes}}</strong> {{$.Labels.routes}}</li>
+        {{if $.Multi}}<li><strong>{{.Sites}}</strong> {{$.Plural .Sites "sites_one" "sites_lc"}}</li>{{end}}
+        <li><strong>{{.Sectors}}</strong> {{$.Plural .Sectors "sectors_one" "sectors_lc"}}</li>
+        <li><strong>{{.Routes}}</strong> {{$.Plural .Routes "routes_one" "routes"}}</li>
         {{if .GradeMin}}<li>{{$.Labels.grades_lc}} <strong>{{.GradeMin}}</strong> {{$.Labels.grades_to}} <strong>{{.GradeMax}}</strong></li>{{end}}
       </ul>{{end}}{{end}}
       <p class="hero-actions"><a class="button" href="#{{if .Multi}}sites{{else}}sectors{{end}}-title">{{if .Multi}}{{.Labels.explore_sites}}{{else}}{{.Labels.explore_sectors}}{{end}}</a>{{if gt (len .Downloads) 1}}
@@ -54,7 +54,7 @@
             <span class="card-media">{{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
               <span class="card-title">{{.Name}}</span>{{if .GradeRange}}<span class="card-grades">{{.GradeRange}}</span>{{end}}</span>
             <span class="card-body">
-              <span class="card-meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
+              <span class="card-meta">{{.NumSectors}} {{$.Plural .NumSectors "sectors_one" "sectors_lc"}} · {{.NumRoutes}} {{$.Plural .NumRoutes "routes_one" "routes"}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
               <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}}{{$.Labels.colon}} {{.Count}}"></span>{{end}}</span>
               {{if .Draft}}<span class="card-draft-tag">{{$.Labels.draft}}</span>{{end}}
             </span>
@@ -78,7 +78,7 @@
             <span class="card-media">{{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
               <span class="card-title">{{.Name}}</span>{{if .GradeRange}}<span class="card-grades">{{.GradeRange}}</span>{{end}}</span>
             <span class="card-body">
-              <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
+              <span class="card-meta">{{.NumRoutes}} {{$.Plural .NumRoutes "routes_one" "routes"}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
               <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}}{{$.Labels.colon}} {{.Count}}"></span>{{end}}</span>
             </span>
           </a>

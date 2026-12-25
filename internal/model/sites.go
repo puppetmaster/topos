@@ -266,7 +266,7 @@ func SiteTemplate(name string) string {
 	if err != nil {
 		n = fmt.Sprintf("%q", name)
 	}
-	return "name: " + n + "\ndescription: |\n  Description du site (Markdown).\n"
+	return "name: " + n + "\n"
 }
 
 // CreateSite crée sites/<slug>/site.yaml (slug = identifiant du nom) et un

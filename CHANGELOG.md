@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Nouveau topo, nouveau site : plus de texte factice (« Présentation du topo : accès, conseils. », « Présentation du
+  site (Markdown). », « Accès depuis le parking »), qui était publié tel quel si on ne l'effaçait pas.
+- Page web : « 1 secteur », « 1 voie » au singulier (accueil, menu, cartes, index, téléchargements).
+
 ## [0.25.1] - 2026-12-24
 
 ### Ajouté
