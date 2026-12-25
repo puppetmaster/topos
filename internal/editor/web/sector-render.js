@@ -438,6 +438,7 @@ function syncShared() {
   const txt = (S.selPts.length > 1 ? tr('Partagés avec ') : tr('Partagé avec ')) + nums.join(', ');
   el.sharedTxt.textContent = txt; el.sharedTxt.title = txt;
   el.togetherBtn.setAttribute('aria-pressed', String(S.moveTogether));
+  el.togetherBtn.title = txt + '. ' + el.togetherBtn.title.slice(el.togetherBtn.title.indexOf(tr('Déplacer ensemble')));
 }
 
 function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toast(S.moveTogether ? tr('Déplacer ensemble : actif') : tr('Déplacer ensemble : cette voie seulement')); }

@@ -9,6 +9,21 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Éditeur : après avoir changé un numéro de voie, puis annulé une autre modification (Ctrl+Z), le bouton « Annuler » du
+  message pouvait donner le même numéro à deux voies.
+- Éditeur : le bouton « Annuler » du message « Voie retirée des voies choisies » ne défait plus que ce retrait, même si
+  la voie a été modifiée depuis ; « Garder les numéros » et « Ajouter le relais » agissent aussi après un Ctrl+Z.
+- Informations du topo : annuler un changement de langue rend en une fois la langue et les langues publiées en plus, au
+  lieu de laisser la page « Non enregistré ».
+- Éditeur, barre de la voie : sur un écran courant (jusqu'à 1600 px de large), des boutons étaient rognés ou hors de vue,
+  dont le menu ⋯ qui contient « Effacer le tracé ». Ils sont tous visibles.
+- Éditeur, outil Annoter, « Texte » : le curseur est dans le champ dès que la fenêtre s'ouvre ; ce qu'on tapait aussitôt
+  était perdu.
+- Historique : on peut revenir à la dernière version enregistrée quand le secteur a changé depuis ; le bouton manquait sur
+  la première ligne de la liste.
+- Guide de l'éditeur : ajouter un point à une voie déjà tracée, ou la prolonger, se fait avec l'outil Sélection.
+
 ## [0.26.1] - 2026-12-25
 
 ### Modifié

@@ -136,12 +136,12 @@ function finishDraw(force) {
   focusField($('#f-name'));
   const sug = placeNum(r);
   toast(tr('Voie {0} créée : donnez-lui un nom (Échap pour passer, Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => {
-    const s2 = S.routes.includes(r) ? placeNum(r) : null;
+    const v = liveRoute(r), s2 = v ? placeNum(v) : null;
     if (!s2) return toast(tr('Le numéro de cette voie n\'est plus à changer.'), 'warn');
-    const avant = r.num;
+    const avant = v.num;
     pushHistory(); S.typing = false; // une étape à part : Ctrl+Z rend les numéros, le tracé reste
-    applyNums(s2.changes); r.num = s2.num; refreshNums();
-    toast(withCheck(tr('Voie {0} passée en {1} : {2} (Ctrl+Z pour revenir).', avant, r.num, Renum.describe(s2.changes)), s2.changes));
+    applyNums(s2.changes); v.num = s2.num; refreshNums();
+    toast(withCheck(tr('Voie {0} passée en {1} : {2} (Ctrl+Z pour revenir).', avant, v.num, Renum.describe(s2.changes)), s2.changes));
   } });
 }
 
@@ -265,9 +265,14 @@ function chooseRoute(r) {
 function unchooseRoute(r) {
   if (!r || !r.choice) return;
   pushHistory();
+  const choice = r.choice;
   r.choice = null;
+  const tok = histTop();
   renderList(); renderForm(); renderSvg(); updateStatus();
-  toast(tr('Voie {0} retirée des voies choisies.', r.num || r.name || ''), '', { label: tr('Annuler'), onclick: () => undo() });
+  toast(tr('Voie {0} retirée des voies choisies.', r.num || r.name || ''), '', { label: tr('Annuler'), onclick: () => {
+    const v = liveRoute(r);
+    if (v && !v.choice) undoOp(tok, () => { v.choice = choice; }); // autre chose a pu être fait depuis : on ne défait que ce retrait
+  } });
 }
 
 
@@ -395,6 +400,10 @@ function applyNums(changes, revert) {
   }
 }
 
+// La voie r telle qu'elle est maintenant : annuler, rétablir et recharger recréent les voies (mêmes id). À utiliser dans
+// tout ce qui agit plus tard (bouton d'un message) ; null si la voie n'existe plus.
+const liveRoute = r => S.routes.find(x => x.id === r.id) || null;
+
 const refreshNums = () => { renderList(); renderForm(); renderSvg(); updateStatus(); };
 
 // Étape d'historique que l'opération vient d'ajouter (pour savoir si rien n'a changé depuis).
@@ -445,13 +454,14 @@ function addRoute(keepMode) {
   if (!changes.length) return;
   const alt = plan.alt;
   toast(withCheck(tr('Voie {0} insérée : {1}.', nr.num, Renum.describe(changes)), changes), '', !alt ? null : { label: tr('Plutôt ') + alt, onclick: () => {
-    if (!S.routes.includes(nr)) return toast(tr('La voie insérée n\'existe plus.'), 'warn');
+    const v = liveRoute(nr);
+    if (!v) return toast(tr('La voie insérée n\'existe plus.'), 'warn');
     amend(tok, () => {
       applyNums(changes, true);
-      const b = Renum.parse(alt).base, s = Renum.freeVariant(S.routes.filter(r => r !== nr), b);
-      nr.num = s == null ? nr.num : Renum.fmt(b, s);
+      const b = Renum.parse(alt).base, s = Renum.freeVariant(S.routes.filter(r => r !== v), b);
+      v.num = s == null ? v.num : Renum.fmt(b, s);
     });
-    toast(tr('Voie {0} insérée, les autres numéros sont inchangés.', nr.num));
+    toast(tr('Voie {0} insérée, les autres numéros sont inchangés.', v.num));
   } });
 }
 
@@ -508,7 +518,7 @@ function numTyped(r, avant) {
   const tok = histTop(), now = r.num;
   renderList(); renderSvg(); updateStatus();
   toast(withCheck(tr('Voie {0} passée en {1} : {2}.', avant, now, Renum.describe(changes)), changes), '', { label: tr('Annuler'), onclick: () => undoOp(tok, () => {
-    applyNums(changes, true); if (r.num === now) r.num = avant;
+    applyNums(changes, true); const v = liveRoute(r); if (v && v.num === now) v.num = avant;
   }) });
 }
 
@@ -552,8 +562,8 @@ function moveRouteTo(from, to) {
   if (!plan) return;
   const tok = histTop(), now = r.num, changes = plan.changes;
   toast(withCheck(tr('Voie {0} devenue {1} : {2}.', avant, now, Renum.describe(changes)), changes), '', { label: tr('Garder les numéros'), onclick: () => {
-    if (!S.routes.includes(r)) return;
-    amend(tok, () => { applyNums(changes, true); if (r.num === now) r.num = avant; });
+    const v = liveRoute(r);
+    if (v) amend(tok, () => { applyNums(changes, true); if (v.num === now) v.num = avant; });
   } });
 }
 

@@ -268,6 +268,12 @@ try {
   await desel();
   await pickBar('rappel'); await sleep(200);
   ok('sans sélection : seul le prochain relais change', await P.ev(`${AL}[${nb}]?.belay`) === 'arbre' && await P.ev('AN.belay') === 'rappel');
+  // Texte : la fenêtre s'ouvre pendant l'appui sur la photo ; le curseur doit rester dans son champ
+  await desel(); await P.click('.annotbar .seg button:nth-child(2)'); await sleep(150);
+  const nText = await P.ev(`${AL}.length`);
+  await at(0.8, 0.5); await sleep(300);
+  await P.send('Input.insertText', { text: 'Casque !' }); await P.press('Enter', 0, 'Enter'); await sleep(300);
+  ok('Texte : on tape dès l\'ouverture de la fenêtre, Entrée pose', await P.ev(`${AL}[${nText}]?.text`) === 'Casque !', await P.ev(`document.activeElement.tagName + ' ' + ${AL}.length`));
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

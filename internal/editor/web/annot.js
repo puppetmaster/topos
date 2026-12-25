@@ -404,6 +404,7 @@ function annotController(o) {
     } else if (C.kind === 'belay') {
       o.commit(); L.push(born({ kind: 'belay', belay: C.belay, at: q, size: 1 })); C.sel = L.length - 1; o.changed(true);
     } else if (C.kind === 'text') {
+      await new Promise(r => setTimeout(r, 0)); // appelé pendant l'appui : la fin de l'appui ôterait le curseur du champ de la fenêtre
       const s = await o.ask(tr('Texte d\'indication'), '');
       if (s && s.trim()) { o.commit(); list().push(born({ kind: 'text', at: q, text: s.trim().slice(0, ANNOT_TEXT_MAX), size: 1 })); C.sel = list().length - 1; o.changed(true); }
     }

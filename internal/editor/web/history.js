@@ -124,7 +124,8 @@ async function histDialog() {
             if (!det.hidden) { det.hidden = true; return; }
             try { const d = await api('/api/history/diff?path=' + encodeURIComponent(path) + '&hash=' + v.hash); det.replaceChildren(histDiffList(d.diff)); det.hidden = false; } catch (e) { toast(e.message, 'err'); }
           } }, tr('Détails')),
-          i > 0 ? h('button', { class: 'btn sm', onclick: async () => {
+          // la dernière version aussi, si le secteur a changé depuis (l'état actuel est versionné avant le retour)
+          i > 0 || st.changes.some(c => c.path === path) ? h('button', { class: 'btn sm', onclick: async () => {
             const ok = await dialog({ title: tr('Revenir à cette version ?'), confirm: tr('Revenir'), danger: true, body: [
               h('p', null, tr('Le secteur reprend son contenu du {0} (« {1} »).', histDate(v.time), v.subject)),
               h('p', { class: 'note' }, tr('Rien n\'est perdu : l\'état actuel est d\'abord versionné, et ce retour devient lui-même une version (annulable de la même façon).'))] });

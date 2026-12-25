@@ -823,6 +823,48 @@ try {
     `(() => { const i = ${topoTitle}; i.value += ' bis'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, `${topoTitle}.value`);
   await undoRedo('apparence', '/edit/topo/' + topo + '/_apparence', `!!document.querySelector('#pitch-labels')`,
     `document.querySelector('#pitch-labels').click()`, `document.querySelector('#pitch-labels').checked`);
+  // Changer la langue principale (retirée des langues publiées en plus) : une seule étape, un Annuler rend les deux
+  await P.goto(BASE + '/edit/topo/' + topo + '/_infos'); await P.waitFor(`!!document.querySelector('#open-intro')`); await P.settle();
+  const langVal = `(() => { const s = [...document.querySelectorAll('label.fld')].find(l => l.querySelector('.lbl').textContent === 'Langue').querySelector('select'); return s.value + '+' + [...document.querySelectorAll('#fld-langs input')].filter(i => i.checked).length; })()`;
+  if (await P.ev(langVal) === 'fr+0') { await P.click('#fld-langs input'); await sleep(300); }
+  const l0 = await P.ev(langVal);
+  await P.ev(`(() => { const s = [...document.querySelectorAll('label.fld')].find(l => l.querySelector('.lbl').textContent === 'Langue').querySelector('select'); s.value = 'en'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(300);
+  const l1 = await P.ev(langVal);
+  await P.ev(`document.querySelector('button[title="Annuler (Ctrl+Z)"]').click()`); await sleep(300);
+  ok('langue principale : un seul Annuler rend la langue et les langues publiées', l0 === 'fr+1' && l1 === 'en+0' && await P.ev(langVal) === l0, JSON.stringify([l0, l1, await P.ev(langVal)]));
+  await P.settle();
+
+  // Boutons des messages, après une autre modification annulée (l'annulation recrée les voies) : ils agissent sur la
+  // voie affichée, et seulement sur ce qu'ils annoncent
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
+  const nums = `S.routes.map(r => r.num).join()`, nums0 = await P.ev(nums), undos0 = await P.ev(`S.undo.length`);
+  const toastBtn = async t => { await P.ev(`[...document.querySelectorAll('.toast .toastbtn')].filter(b => b.textContent === ${JSON.stringify(t)}).pop().click()`); await sleep(300); };
+  const rename = async v => { await P.ev(`(() => { const i = document.querySelector('#f-name'); i.focus(); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); S.typing = false; })()`); await sleep(200); };
+  const undoAll = async () => { for (let i = 0; i < 20 && await P.ev(`S.undo.length`) > undos0; i++) await undo(); await P.ev(`document.querySelectorAll('.toast').forEach(t => t.remove())`); };
+  await P.ev(`selectRoute(S.routes[3].id)`); await sleep(200);
+  await P.ev(`(() => { const i = document.querySelector('#f-num'); i.focus(); i.value = '2'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); i.blur(); })()`); await sleep(300);
+  const nums1 = await P.ev(nums);
+  await rename('Autre nom'); await undo(); await toastBtn('Annuler');
+  ok('message « Voie 4 passée en 2 » : Annuler rend tous les numéros', nums1 !== nums0 && await P.ev(nums) === nums0, [nums0, nums1, await P.ev(nums)].join(' / '));
+  await undoAll();
+  await P.ev(`selectRoute(S.routes[3].id); moveRoute(-1)`); await sleep(300);
+  await rename('Autre nom'); await undo(); await toastBtn('Garder les numéros');
+  ok('message « Voie 4 devenue 3 » : Garder les numéros agit encore', await P.ev(`[...S.routes].map(r => r.num).slice(0, 4).join()`) === '1,2,4,3', await P.ev(nums));
+  await undoAll();
+  await P.ev(`selectRoute(S.routes[0].id); chooseRoute(selRoute())`); await sleep(200);
+  await P.ev(`selRoute().choice.why = 'Pour la vue'; unchooseRoute(selRoute())`); await sleep(200);
+  await rename('Autre nom'); await toastBtn('Annuler');
+  ok('message « retirée des voies choisies » : Annuler ne défait que ce retrait', await P.ev(`S.routes[0].choice?.why === 'Pour la vue' && S.routes[0].name === 'Autre nom'`), await P.ev(`JSON.stringify([S.routes[0].choice, S.routes[0].name])`));
+  await undoAll();
+  await P.ev(`selectRoute(S.routes[0].id); addPitch(selRoute()); addPitch(selRoute())`); await sleep(300);
+  const nBelays = await P.ev(`selRoute().line.belays.length`);
+  await rename('Autre nom'); await undo(); await toastBtn('Ajouter le relais'); await sleep(500);
+  ok('message « placez son relais » : Ajouter le relais agit encore', await P.ev(`selRoute().line.belays.length`) === nBelays + 1);
+  await undoAll();
+  ok('messages : tout annulé', await P.ev(nums) === nums0);
+  await P.ev(`AS.flush()`); await P.settle();
+
   // Erreur de champ (Autosave.fieldErrors) : titre du topo vidé, message et champ marqué ; Annuler les retire
   await P.goto(BASE + '/edit/topo/' + topo + '/_infos'); await P.waitFor(`!!document.querySelector('#open-intro')`); await P.settle();
   const titleErr = `(() => { const i = ${topoTitle}, e = i.closest('label').parentElement.querySelector('.fielderr'); return JSON.stringify([e.hidden, e.textContent, i.classList.contains('bad')]); })()`;

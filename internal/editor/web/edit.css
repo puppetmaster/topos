@@ -2116,6 +2116,29 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 @media (min-width: 601px) and (max-width: 1440px) {
   .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb, .toolbar:has(> .tracegrp:not([hidden])) .btn.tool .lb { display: none; }
 }
+/* Aucun bouton rogné ou poussé hors de vue : la consigne ne prend que la place qui reste, puis les libellés « Aimant »,
+   « Retirer » et « Relais de la voie » s'effacent (icône, infobulle et nom accessible gardés), puis le nom de la voie. */
+@media (min-width: 601px) {
+  .toolbar:has(> .ctxacts:not([hidden])) .toolhelp { flex: 1 1 0; }
+  .toolbar > .ctxroute { flex-shrink: 20; }
+  .toolbar:has(> .ctxacts:not([hidden])):has(> .sharedgrp:not([hidden])) .toolhelp { display: none; }
+  .toolbar > .sharedgrp .btn { flex: none; }
+}
+@container stagecol (min-width: 561px) and (max-width: 1240px) {
+  .toolbar > .ctxacts .magnetbtn .lb, .toolbar > .ctxacts #f-removept .lb, .toolbar > .tracegrp #f-relaymenu .lb, .toolbar > .sharedgrp .btn .lb { display: none; }
+  /* point partagé : « Partagé avec … » est dans l'infobulle du bouton, le nom de la voie dans le panneau */
+  .toolbar > .ctxacts:not([hidden]) ~ .sharedgrp .sharedtxt, .toolbar:has(> .sharedgrp:not([hidden])) > .ctxroute .ctxname { display: none; }
+  .toolbar:has(> .ctxacts:not([hidden])):has(> .sharedgrp:not([hidden])) > .ctxroute { min-width: 0; }
+}
+@container stagecol (min-width: 561px) and (max-width: 800px) {
+  .toolbar:has(> .ctxacts:not([hidden])) .toolhelp { display: none; }
+  .toolbar:has(> .ctxacts:not([hidden])):has(> .sharedgrp:not([hidden])) { flex-wrap: wrap; } /* point partagé, place très étroite : deux lignes */
+}
+@container stagecol (min-width: 561px) and (max-width: 960px) {
+  .toolbar:has(> .ctxacts:not([hidden])) { gap: var(--s1); }
+  .toolbar:has(> .ctxacts:not([hidden])) .ctxname { display: none; }
+  .toolbar:has(> .ctxacts:not([hidden])) > .ctxroute { min-width: 0; padding-left: var(--s2); }
+}
 /* messages éphémères : en bas à droite (au-dessus du panneau), ni sur la barre d'outils ni sur le fil d'Ariane ; sur
    téléphone, centrés en bas. Seuls ceux qui portent une action reçoivent le pointeur : les autres laissent passer
    les clics vers la photo. */

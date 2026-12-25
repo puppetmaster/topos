@@ -86,6 +86,15 @@ try {
   ok('1280 : tous les onglets du panneau reçoivent le clic', hit.length >= 2 && hit.every(h => h[1]), JSON.stringify(hit));
   const tb = await P.ev(`(()=>{const t=document.querySelector('.toolbar'), b=t.getBoundingClientRect(); return {right:b.right, kids:[...t.children].filter(c=>c.getClientRects().length).map(c=>c.getBoundingClientRect().right)};})()`);
   ok('1280 : rien de la barre ne dépasse son bord droit', tb.kids.every(r => r <= tb.right + 1), JSON.stringify(tb));
+  // chaque bouton de la voie choisie est en vue en entier (ni rogné ni poussé dehors), sommet choisi (le cas le plus large)
+  const cut = `(()=>{const R=document.querySelector('.toolbar').getBoundingClientRect(), out=[]; for (const g of document.querySelectorAll('.toolbar > .ctxacts, .toolbar > .tracegrp, .toolbar > .sharedgrp')) { const c=g.getBoundingClientRect(); for (const e of g.querySelectorAll('button')) { if (!e.offsetWidth) continue; const q=e.getBoundingClientRect(); if (q.left < c.left - 1 || q.right > Math.min(c.right, R.right) + 1) out.push(e.id || e.title); } } return out.join();})()`;
+  for (const w of [1100, 1280, 1440, 1600]) {
+    await P.send('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+    await P.ev(`${E}.S.selPts = [selRoute().line.points.length - 1]; renderSvg()`); await sleep(200);
+    const c = await P.ev(cut);
+    ok(w + ' : tous les boutons de la barre de la voie sont en vue', c === '' && await P.ev(`!document.querySelector('#f-extend').hidden && !!document.querySelector('#f-tracemore').offsetWidth`), c);
+  }
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(200);
   await P.ev(`document.querySelector('[role="tab"]:not([aria-selected="true"])').click()`); await sleep(200);
   // message « Non enregistré » : le fil d'Ariane garde sa largeur
   const crumbs = () => P.ev(`(()=>{const c=document.querySelector('.apphead > .crumbs'); return c ? c.getBoundingClientRect().width : -1;})()`);
@@ -98,6 +107,17 @@ try {
   await P.ev(`toast('Un message éphémère')`); await sleep(300);
   const tt = await P.ev(`(()=>{const t=document.querySelector('#toasts').getBoundingClientRect(), tb=document.querySelector('.toolbar').getBoundingClientRect(), hd=document.querySelector('.apphead').getBoundingClientRect(); return {tTop:t.top, tBottom:t.bottom, tbBottom:tb.bottom, hdBottom:hd.bottom, vh:innerHeight};})()`);
   ok('toast : sous la barre d\'outils, jamais sur elle', tt.tTop >= tt.tbBottom, JSON.stringify(tt));
+  // historique : après une version, une nouvelle modification rend « Revenir à cette version » sur la dernière version
+  await P.ev(`AS.flush()`);
+  await P.ev(`api('/api/history/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })`);
+  const back = async () => {
+    await P.ev(`histDialog()`); await P.waitFor(`document.querySelectorAll('.histlist .histacts').length > 0`);
+    const n = await P.ev(`[...document.querySelector('.histlist li').querySelectorAll('button')].filter(b => b.textContent === 'Revenir à cette version').length`);
+    await P.press('Escape', 0, 'Escape'); return n;
+  };
+  ok('historique : rien changé depuis la dernière version, pas de retour proposé', await back() === 0);
+  await P.ev(`(async () => { pushHistory(); ${E}.S.routes[0].name = 'Changé'; updateStatus(); await AS.flush(); })()`);
+  ok('historique : secteur changé depuis, retour à la dernière version proposé', await back() === 1);
   ok('aucune exception', P.errs.every(e => !/^exception/.test(e)), JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));
