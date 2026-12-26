@@ -287,7 +287,7 @@ function schedulePdfWidths(delay) {
   pdfWTimer = setTimeout(measurePdfWidths, delay == null ? 3000 : delay);
 }
 async function measurePdfWidths() {
-  if (!S.photos.length || !S.routes.length) return;
+  if (noBuild() || !S.photos.length || !S.routes.length) return;
   if (pdfWBusy) return schedulePdfWidths();
   const body = JSON.stringify({ scope: 'sector:' + site + '/' + slug, sector: snapshot().body });
   if (body === pdfWKey) return;

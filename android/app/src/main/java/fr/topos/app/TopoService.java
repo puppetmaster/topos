@@ -34,22 +34,7 @@ public class TopoService extends Service {
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
-        PendingIntent open = PendingIntent.getActivity(this, 0,
-                new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification n = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle(getString(R.string.notif_title))
-                .setContentText(getString(R.string.notif_text))
-                .setContentIntent(open)
-                .setOngoing(true)
-                .setShowWhen(false)
-                .build();
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(1, n);
-        }
+        foreground();
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         if (cm != null) {
             dns = new ConnectivityManager.NetworkCallback() {
@@ -67,8 +52,29 @@ public class TopoService extends Service {
         }
     }
 
+    /** Notification du service : à chaque démarrage (Android l'exige après startForegroundService). */
+    private void foreground() {
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle(getString(R.string.notif_title))
+                .setContentText(getString(R.string.notif_text))
+                .setContentIntent(open)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .build();
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(1, n);
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        foreground();
         return START_NOT_STICKY; // relancé seulement par l'application, avec l'éditeur
     }
 

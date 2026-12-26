@@ -859,15 +859,16 @@ PAGES['topo-theme'] = async function themePage(key) {
     el.realBox = h('div', { class: 'realbox' }, h('p', { class: 'note' }, tr('Préparation de l\'aperçu…')));
     el.realBusy = h('span', { class: 'pvspinline', role: 'status', hidden: true }, tr('mise à jour…'));
     el.realErr = h('p', { class: 'note warn', role: 'alert', hidden: true });
-    el.real = true;
+    el.real = !noBuild(); // sans construction : le dessin des tracés, à la place de la page du PDF
     const previewWrap = h('div', { class: 'tcol previewcol' },
+      noBuild() ? h('section', { class: 'tcard' }, h('h2', null, tr('Sur la photo, avec vos réglages')), el.preview) :
       h('section', { class: 'tcard' }, h('h2', null, tr('Aperçu '), el.realBusy),
         h('p', { class: 'note' }, tr('Un secteur de votre topo dans le PDF, photo et liste des voies, avec vos réglages. La page web prend le même style.')),
         sectorPicker(), el.realBox, el.realErr));
     const detail = h('details', { class: 'moredetail', id: 'detail-settings' },
       h('summary', null, tr('Réglages détaillés')),
       h('p', { class: 'note' }, tr('Chaque couleur, chaque taille et chaque police, une par une.')),
-      h('section', { class: 'tcard' }, h('h2', null, tr('Sur la photo, avec vos réglages')), el.preview),
+      noBuild() ? null : h('section', { class: 'tcard' }, h('h2', null, tr('Sur la photo, avec vos réglages')), el.preview),
       h('div', { class: 'tcol' }, bandsCard(), colorsCard(), textCard(), fontsCard()));
     try { detail.open = sessionStorage.getItem('topo.theme.detail') === '1'; } catch (e) { /* stockage indisponible */ }
     detail.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.theme.detail', detail.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
