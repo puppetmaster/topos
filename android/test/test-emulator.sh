@@ -103,6 +103,8 @@ adb shell "$back"
 wait_returns 2 120 || fail "retour non transmis après la fermeture de l'application"
 grep -q "croquis.*\(arrêt précédent\|previous stop\)" "$out/logcat.txt" || fail "raison de l'arrêt précédent absente du journal"
 grep "croquis.*\(arrêt précédent\|previous stop\)" "$out/logcat.txt"
+# raison 10 (REASON_USER_REQUESTED) : le « force-stop » ci-dessus, pas la fin du moteur de la page
+grep -q 'croquis.*\(arrêt précédent.*raison\|previous stop.*reason\) 10,' "$out/logcat.txt" || fail "raison de l'arrêt précédent inattendue"
 if grep -q "FATAL EXCEPTION" "$out/logcat.txt"; then fail "exception fatale dans le journal"; fi
 adb exec-out screencap -p > "$out/reprise.png"
 
