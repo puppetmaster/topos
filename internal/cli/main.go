@@ -710,7 +710,7 @@ func cmdServe(args []string) error {
 	first := true
 	opts := editor.Options{
 		Dir: startDir, Addr: *addr, PreviewAddr: *previewAddr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
-		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout, RequireToken: *app,
+		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout, RequireToken: *app, Remote: *app,
 		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(i18n.S(f, a...), "\n")) },
 		Ready: func(editorAddr, previewAddr, token string) {
 			if *app {
