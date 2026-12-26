@@ -69,6 +69,7 @@ type pubJob struct {
 	SiteRepo  string              `json:"site_repo,omitempty"`  // compte/dépôt du site
 	Live      bool                `json:"live,omitempty"`       // GitHub Pages a mis la nouvelle version en ligne
 	Forge     string              `json:"forge,omitempty"`      // hébergeur (GitHub, Codeberg…)
+	RunURL    string              `json:"run_url,omitempty"`    // construction par GitHub Actions (publish_remote.go)
 	NoSite    bool                `json:"no_site,omitempty"`    // l'hébergeur ne publie pas de site : données seulement
 	TopoMTime string              `json:"topo_mtime,omitempty"` // topo.yaml réécrit (réglages de publication)
 }
@@ -111,7 +112,7 @@ func (s *scope) publishInfo() (map[string]any, error) {
 		cfg = map[string]any{"git": t.Publish.Git, "branch": t.Publish.BranchName(), "pdf": t.Publish.PDF}
 	}
 	m := map[string]any{
-		"config": cfg, "pages_url": t.Publish.PagesURL(), "git": gitAvailable(), "typst": typstAvailable(),
+		"config": cfg, "pages_url": t.Publish.PagesURL(), "git": gitAvailable(), "typst": s.opts.Remote || typstAvailable(), "remote": s.opts.Remote,
 		"job": s.pub.get(s.v.key), "github": s.gh.info(), "title": t.Title, "auto": s.gh.cfg != nil && s.autoState(),
 	}
 	if s.gh.cfg != nil {
@@ -123,7 +124,7 @@ func (s *scope) publishInfo() (map[string]any, error) {
 		}
 		if a := s.gh.account(); a != nil {
 			f := s.gh.forge(a)
-			m["forge"], m["pages"] = f.Name(), f.PagesBranch() != ""
+			m["forge"], m["pages"] = f.Name(), f.PagesBranch() != "" && (!s.opts.Remote || s.remoteSite(a))
 			m["pages_preview"] = f.PagesURL(a.Login, repoBase(t.Title, "topo"))
 			if t.Publish != nil {
 				if o, n, ok := s.gh.repoOf(t.Publish.Git); ok {

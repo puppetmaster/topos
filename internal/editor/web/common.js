@@ -122,10 +122,9 @@ function showPresence(people) {
   el.title = names.join(', ');
 }
 function liveEvents(where, onChange) {
-  if (typeof EventSource === 'undefined') return null;
+  if (typeof EventSource === 'undefined') return;
   LIVE.where = where;
-  const es = new EventSource('/api/events?where=' + encodeURIComponent(where));
-  es.onmessage = e => {
+  const onmessage = e => {
     if (e.data === 'github:data') { if (typeof pubBadgeRefresh === 'function') pubBadgeRefresh(); return; } // récupération automatique
     let m;
     try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -133,7 +132,20 @@ function liveEvents(where, onChange) {
     else if (m.type === 'change') { if (onChange) onChange(); }
     else if (m.type === 'presence' && m.where === LIVE.where) showPresence(m.people);
   };
-  return es;
+  // Un navigateur n'ouvre que 6 connexions par adresse et garde le flux d'une page quittée (retour arrière instantané) :
+  // au bout de 6 pages, plus aucune requête ne partait, enregistrement compris. Le flux se ferme donc avec la page, ou
+  // quand son onglet reste caché, et se rouvre à son retour (en vérifiant ce qui a changé entre-temps).
+  let es = null, timer = 0;
+  const open = () => { if (!es) { es = new EventSource('/api/events?where=' + encodeURIComponent(where)); es.onmessage = onmessage; } };
+  const close = () => { if (es) { es.close(); es = null; } };
+  const back = () => { if (!es) { open(); if (onChange) onChange(); } };
+  window.addEventListener('pagehide', close);
+  window.addEventListener('pageshow', ev => { if (ev.persisted) back(); });
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(timer);
+    if (document.visibilityState === 'hidden') timer = setTimeout(close, 5000); else back();
+  });
+  open();
 }
 
 const previewURL = p => ((topo || WS).previewOrigin || location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort) + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;
@@ -395,6 +407,8 @@ const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5
 // previewItems (entrées ajoutées au menu Aperçu), crumbs, crumbExtra, tabs, tabsLabel }.
 // PDF complet du topo. Avec --pdf, le serveur le tient à jour : on l'ouvre. Sinon il est construit à la demande
 // (POST /api/pdf, 10 à 30 s) ; une seule construction à la fois, un deuxième clic attend la même.
+// application Android : rien ne se construit sur l'appareil, « Publier » le fait faire par GitHub (publish_remote.go)
+const noBuild = () => !!((topo && topo.remote) || (WS && WS.remote));
 const fullPDFAvailable = () => !!(topo && CTX.topo && (topo.pdf || topo.typst));
 // langues publiées du topo, la principale d'abord (une seule : topo monolingue)
 const topoLangs = () => (topo && topo.langs && topo.langs.length ? topo.langs : [topo && topo.lang || 'fr']);
@@ -529,7 +543,7 @@ async function printDialog() {
 // Site à télécharger, sans compte ni publication : construit comme « Publier » (POST /api/export-site), puis
 // téléchargé d'un coup (archive zip) ; on dépose son contenu chez l'hébergeur web de son choix.
 let exportRun = null;
-const siteExportAvailable = () => !!(topo && CTX.topo && !(WS && WS.hosted));
+const siteExportAvailable = () => !!(topo && CTX.topo && !(WS && WS.hosted) && !noBuild());
 async function siteExport() {
   if (exportRun) { toast(tr('Préparation du site déjà en cours…')); return; }
   const withPDF = h('input', { type: 'checkbox', checked: !!topo.typst, disabled: !topo.typst });
@@ -565,7 +579,10 @@ const bookletLangs = () => topoLangs().map((l, i) => i ? l : '');
 const bookletLabel = (st, l) => l ? tr('Fascicule (site {0}) en {1}', st.name, langName(l)) : tr('Fascicule (site {0})', st.name);
 const bookletItems = () => bookletSites().flatMap(st => bookletLangs().map(l => ({ label: bookletLabel(st, l), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug, l) })));
 function previewMenu(o, web) {
+  if (noBuild()) web = null;
+  const online = noBuild() && topo && CTX.topo ? topo.siteURL : '';
   const items = () => [
+    online ? { label: tr('Voir le site en ligne'), note: tr('dans le navigateur'), onclick: () => window.open(online, '_blank', 'noopener') } : null,
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
     o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? tr('Masquer l\'aperçu PDF') : tr('Aperçu PDF à côté de la page'), note: tr('raccourci : P'), onclick: () => PV.toggle() } : null,
     web == null ? null : { label: tr('Voir la page web'), note: tr('dans un nouvel onglet'), onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
@@ -782,7 +799,20 @@ function accountPaint() {
   }
 }
 function accountRefresh() {
-  return api('/api/github').then(gh => { ACCOUNT = gh; accountPaint(); return gh; }).catch(() => ACCOUNT);
+  return api('/api/github').then(gh => { ACCOUNT = gh; accountPaint(); accountWatch(); return gh; }).catch(() => ACCOUNT);
+}
+// Connexion en attente, reprise après la fermeture de l'application : le bouton Compte la suit, et dit sa fin (les
+// fenêtres Compte et Publier, ouvertes, la disent elles-mêmes).
+let accountTimer = 0;
+function accountWatch() {
+  if (accountTimer || !ACCOUNT || !ACCOUNT.login || ACCOUNT.login.state !== 'pending') return;
+  accountTimer = window.setTimeout(async () => {
+    accountTimer = 0;
+    const gh = await accountRefresh();
+    if (!gh || document.querySelector('.modal')) return;
+    if (gh.account) toast(tr('Compte ') + (gh.account.forge || 'GitHub') + tr(' connecté'));
+    else if (gh.login && gh.login.state === 'error') toast(tr('La connexion n\'a pas abouti (') + gh.login.error + ').', 'err');
+  }, 2500);
 }
 // Service hébergé : le compte connecté, « Vos espaces » et « Se déconnecter » (page du service, qui le demande)
 function hostedAccountButton(hs) {
