@@ -23,6 +23,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   d'un format plus récent.
 
 ### Modifié
+- Application Android, connexion à GitHub : plus de code à recopier. « Authorize » dans le navigateur rouvre Croquis,
+  connecté. Le code reste proposé en secours.
 - Annotations : tous les pictogrammes sont redessinés, avec une couleur par famille (interdit, danger, service, nature et
   accès) et un liseré blanc qui les détache du rocher. Les topos existants les reçoivent à leur prochaine création.
 
@@ -33,6 +35,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Zones : supprimer une zone pouvait déplacer le départ commun d'une voie, quand la voie de référence avait un autre
   tracé sur la vue d'ensemble. La voie garde sa forme.
 - Zones : annuler un renommage laisse choisi l'onglet de la photo affichée.
+- Application Android : si Android ferme l'application pendant qu'on donne son accord dans le navigateur, la connexion
+  reprend à la réouverture, au lieu d'être à refaire.
 - Connexion à GitHub ou Codeberg : une coupure du réseau pendant l'accord donné dans le navigateur l'abandonnait
   (« injoignable […] operation not permitted » sur Android, qui coupe le réseau de l'application passée en arrière-plan).
   Croquis réessaie, et la connexion se termine au retour du réseau.

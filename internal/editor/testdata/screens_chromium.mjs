@@ -359,6 +359,15 @@ try {
     await P.ev(`window.__gh = { available: true, login: { state: 'error', error: 'refus' } }`); await sleep(2500);
     ok('compte, Codeberg : l\'échec est dit, avec le choix de l\'hébergeur', await P.ev(`document.querySelector('.modal').textContent.includes('abouti (refus)') && document.querySelectorAll('.modal .orp-host').length === 3`));
     await P.ev(`window.__gh = { available: true }`);
+    // application Android : la page « Authorize » de GitHub, sans code ; le code reste proposé
+    await P.press('Escape'); await sleep(200);
+    await P.ev(`window.__gh = { available: true, login: { state: 'pending', web: true, verification_uri: 'https://github.com/login/oauth/authorize?x', expires: '2099-01-01T00:00:00Z' } }`);
+    await P.ev(`document.querySelector('.apphead .acctbtn').click()`);
+    await P.waitFor(`[...document.querySelectorAll('.modal button')].some(b => b.textContent === 'Rouvrir la page')`, 5000);
+    ok('compte, application Android : accord dans le navigateur, code en secours', await P.ev(`!document.querySelector('.modal .orp-code') && document.querySelector('.modal').textContent.includes('Se connecter avec un code')`));
+    await P.press('Escape'); await sleep(200);
+    await P.ev(`window.__gh = { available: true }; document.querySelector('.apphead .acctbtn').click()`);
+    await P.waitFor(`document.querySelectorAll('.modal .orp-host').length === 3`, 5000);
     await codeberg(); await P.ev(`window.__gh = { available: true, account: { login: 'grimpeuse', forge: 'Codeberg', kind: 'forgejo' } }`); await sleep(2500);
     ok('compte, Codeberg : le compte connecté s\'affiche seul', await P.ev(`/Connecté à Codeberg/.test(document.querySelector('.modal').textContent)`));
     await P.press('Escape'); await sleep(200);

@@ -7,6 +7,8 @@ Sans (copiées du thème par défaut), images en WebP.
 vitrine/
   index.html   la page, en français
   en/          la même en anglais (mêmes style, polices et images)
+  connexion/   page de retour des connexions de l'application Android : elle rouvre Croquis (ne pas la déplacer : son
+               adresse est enregistrée sur GitHub et dans l'application)
   style.css    le style « carnet de terrain »
   fonts/       Kalam, Open Sans et leurs licences
   img/         logo et captures

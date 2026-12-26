@@ -782,7 +782,20 @@ function accountPaint() {
   }
 }
 function accountRefresh() {
-  return api('/api/github').then(gh => { ACCOUNT = gh; accountPaint(); return gh; }).catch(() => ACCOUNT);
+  return api('/api/github').then(gh => { ACCOUNT = gh; accountPaint(); accountWatch(); return gh; }).catch(() => ACCOUNT);
+}
+// Connexion en attente, reprise après la fermeture de l'application : le bouton Compte la suit, et dit sa fin (les
+// fenêtres Compte et Publier, ouvertes, la disent elles-mêmes).
+let accountTimer = 0;
+function accountWatch() {
+  if (accountTimer || !ACCOUNT || !ACCOUNT.login || ACCOUNT.login.state !== 'pending') return;
+  accountTimer = window.setTimeout(async () => {
+    accountTimer = 0;
+    const gh = await accountRefresh();
+    if (!gh || document.querySelector('.modal')) return;
+    if (gh.account) toast(tr('Compte ') + (gh.account.forge || 'GitHub') + tr(' connecté'));
+    else if (gh.login && gh.login.state === 'error') toast(tr('La connexion n\'a pas abouti (') + gh.login.error + ').', 'err');
+  }, 2500);
 }
 // Service hébergé : le compte connecté, « Vos espaces » et « Se déconnecter » (page du service, qui le demande)
 function hostedAccountButton(hs) {

@@ -67,9 +67,13 @@ function topoOpenRepo(o) {
     paint();
   }
   // GitHub : connexion par code ; on attend le compte
-  async function githubLogin() {
+  // (application Android : pas de code, la page de GitHub rouvre l'application ; code : demander quand même un code)
+  async function githubLogin(code) {
     error = '';
-    try { gh = await call('POST', '/github/login', {}); } catch (e) { error = e.message; }
+    try {
+      gh = await call('POST', '/github/login', { code: code === true });
+      if (gh.login && gh.login.web) window.open(gh.login.verification_uri, '_blank', 'noopener');
+    } catch (e) { error = e.message; }
     paint(); follow();
   }
   function follow() {
@@ -132,6 +136,15 @@ function topoOpenRepo(o) {
   }
   function connect() {
     const l = gh && gh.login;
+    const cancel = () => link(tr('Annuler'), async () => { try { gh = await call('POST', '/github/login/cancel', {}); } catch (e) { /* déjà fini */ } paint(); });
+    if (l && l.state === 'pending' && l.web) {
+      const name = l.forge || 'GitHub';
+      return [
+        orpEl('p', null, tr('Dans le navigateur, sur la page de '), orpEl('strong', null, name), tr(', donnez votre accord : croquis se rouvre, connecté.')),
+        orpEl('p', { class: 'orp-acts' }, btn(tr('Rouvrir la page'), () => window.open(l.verification_uri, '_blank', 'noopener'), true)),
+        note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), tr(' En attente…'), ' ', cancel()),
+        l.forge ? null : note(tr('Ça ne marche pas ? '), link(tr('Se connecter avec un code'), () => githubLogin(true)))];
+    }
     if (l && l.state === 'pending') {
       return [
         orpEl('p', null, tr('Sur la page de GitHub qui s\'ouvre, collez ce code puis cliquez sur '), orpEl('strong', null, tr('Authorize')), ' :'),
@@ -141,12 +154,12 @@ function topoOpenRepo(o) {
           window.open(l.verification_uri, '_blank', 'noopener');
         }, true)),
         note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), tr(' En attente de votre accord sur GitHub : cette fenêtre continue toute seule. '),
-          link(tr('Annuler'), async () => { try { gh = await call('POST', '/github/login/cancel', {}); } catch (e) { /* déjà fini */ } paint(); }))];
+          cancel())];
     }
     return [
       l && l.state === 'error' ? orpEl('p', { class: cls.err }, tr('La connexion n\'a pas abouti (') + l.error + ').') : null,
       orpEl('p', null, o.account ? tr('Connectez le compte où croquis sauvegarde vos topos et publie leur page web :') : tr('Connectez le compte où vos topos sont sauvegardés : croquis y retrouve vos topos.')),
-      orpHostChoice({ github: githubLogin, codeberg: () => probe('codeberg.org'), other: () => { other = { url: '' }; mode = 'other'; paint(); } }),
+      orpHostChoice({ github: () => githubLogin(), codeberg: () => probe('codeberg.org'), other: () => { other = { url: '' }; mode = 'other'; paint(); } }),
       o.onClone && !o.account ? note(link(tr('Copier un topo par son adresse'), () => { mode = 'url'; paint(); })) : null];
   }
   function connectOther() {

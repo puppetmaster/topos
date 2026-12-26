@@ -37,6 +37,7 @@ jobs:
       - name: "Programmes embarqués : topo (arm64, sans cgo), typst et git statiques"
         env:
           VERSION: ${{ steps.v.outputs.version }}
+          CROQUIS_GITHUB_CLIENT_SECRET: ${{ secrets.CROQUIS_GITHUB_CLIENT_SECRET }}
         run: android/native-libs.sh arm64-v8a "$VERSION"
       - name: Gradle ${{ env.GRADLE_VERSION }}
         run: |

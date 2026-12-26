@@ -46,4 +46,9 @@
     <string name="log_low_memory">manque de mémoire</string>
     <string name="log_not_written">%1$s : %2$s non écrit</string>
     <string name="log_certificates">certificats</string>
+    <string name="signed_in">Compte connecté</string>
+    <string name="sign_in_failed">La connexion n\'a pas abouti : recommencez</string>
+    <string name="log_sign_in">retour de connexion : réponse %1$d</string>
+    <string name="log_last_exit">arrêt précédent de l\'application : %1$s, raison %2$d, état %3$d, importance %4$d, %5$s</string>
+    <string name="log_background_restricted">Android limite l\'application en arrière-plan (réglages de batterie)</string>
 </resources>

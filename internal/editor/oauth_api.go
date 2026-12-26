@@ -13,6 +13,7 @@ import (
 
 	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
+	"github.com/puppetmaster/topos/internal/i18n"
 )
 
 // Connexion OAuth à Codeberg (Forgejo), sans jeton à coller (voir internal/forge/oauth.go) :
@@ -24,11 +25,17 @@ import (
 // l'éditeur) : il est exempté du jeton d'accès et n'est accepté qu'avec le state tiré au
 // départ (une seule fois, 10 minutes). L'éditeur doit écouter sur 127.0.0.1 : c'est l'adresse
 // de retour enregistrée sur l'hébergeur (port quelconque).
+//
+// Application Android (AppReturn) : l'hébergeur, GitHub compris, renvoie à une page du site de croquis
+// (vitrine/connexion), qui rouvre l'application ; MainActivity passe alors l'adresse de retour à /oauth/callback. Une
+// page https, car les hébergeurs n'acceptent pas tous l'adresse propre à une application, et le port de l'éditeur
+// change à chaque lancement. Android peut avoir fermé l'application entre-temps : voir pendingLogin (github_api.go).
 
 // ghOAuth : connexion OAuth en cours.
 type ghOAuth struct {
-	state, verifier, clientID, redirect, base string
-	until                                     time.Time
+	State, Verifier, ClientID, Redirect, Base string // Base : adresse de l'instance (Forgejo)
+	GitHub                                    bool
+	Until                                     time.Time
 }
 
 // oauthCallbackPath : adresse de retour (enregistrée sur l'hébergeur avec http://127.0.0.1).
@@ -48,12 +55,15 @@ func oauthRedirect(r *http.Request) string {
 }
 
 // oauthOf : la forge sait se connecter par OAuth ici (identifiant client, adresse de retour).
-func oauthOf(f forge.Forge, r *http.Request) (forge.OAuthLogin, string, string, bool) {
+func (s *Server) oauthOf(f forge.Forge, r *http.Request) (forge.OAuthLogin, string, string, bool) {
 	o, ok := f.(forge.OAuthLogin)
 	if !ok || o.OAuthClientID() == "" {
 		return nil, "", "", false
 	}
-	red := oauthRedirect(r)
+	red := s.gh.cfg.AppReturn
+	if red == "" {
+		red = oauthRedirect(r)
+	}
 	return o, o.OAuthClientID(), red, red != ""
 }
 
@@ -62,35 +72,56 @@ func (s *Server) handleOAuthStart(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	o, clientID, redirect, ok := oauthOf(f, r)
+	o, clientID, redirect, ok := s.oauthOf(f, r)
 	if !ok {
 		apiError(w, 400, "%s : connexion directe indisponible ici, utilisez un jeton", f.Name())
 		return
 	}
-	verifier, challenge, err := forge.PKCE()
+	u, err := s.startOAuth(&ghOAuth{ClientID: clientID, Redirect: redirect, Base: base}, o.AuthorizeURL, f.Name())
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
+	writeJSON(w, 200, map[string]any{"url": u})
+}
+
+// startOAuth commence la connexion st et rend la page « Autoriser » de l'hébergeur (name : vide pour GitHub).
+func (s *Server) startOAuth(st *ghOAuth, authorize func(clientID, redirect, state, challenge string) string, name string) (string, error) {
+	verifier, challenge, err := forge.PKCE()
+	if err != nil {
+		return "", err
+	}
 	var b [24]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		apiError(w, 500, "%v", err)
-		return
+		return "", err
 	}
-	st := &ghOAuth{state: base64.RawURLEncoding.EncodeToString(b[:]), verifier: verifier, clientID: clientID,
-		redirect: redirect, base: base, until: time.Now().Add(10 * time.Minute)}
-	s.gh.mu.Lock()
-	s.gh.oauth = st
-	s.gh.stopOAuth()
-	if l := s.gh.login; l != nil && l.State == "error" {
-		s.gh.login = nil // échec d'un essai précédent
+	st.State, st.Verifier, st.Until = base64.RawURLEncoding.EncodeToString(b[:]), verifier, time.Now().Add(10*time.Minute)
+	u := authorize(st.ClientID, st.Redirect, st.State, challenge)
+	g := &s.gh
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.oauth = st
+	g.stopOAuth()
+	if g.cfg.AppReturn != "" {
+		if l := g.login; l != nil && l.cancel != nil {
+			l.cancel()
+		}
+		g.login = &ghLogin{URI: u, Expires: st.Until, State: "pending", Web: true, Forge: name}
+		g.keep(pendingLogin{OAuth: st, URI: u, Forge: name, Expires: st.Until})
+	} else if l := g.login; l != nil && l.State == "error" {
+		g.login = nil // échec d'un essai précédent
 	}
-	s.gh.mu.Unlock()
-	writeJSON(w, 200, map[string]any{"url": o.AuthorizeURL(clientID, redirect, st.state, challenge)})
+	return u, nil
 }
 
 func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	page := func(code int, title, msg string) {
+		if r.Header.Get("Accept") == "text/plain" { // application Android : le titre, en bref message
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte(title))
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
@@ -102,31 +133,47 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	s.gh.mu.Lock()
 	st := s.gh.oauth
-	valid := st != nil && time.Now().Before(st.until) && q.Get("state") != "" &&
-		subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(st.state)) == 1
+	valid := st != nil && time.Now().Before(st.Until) && q.Get("state") != "" &&
+		subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(st.State)) == 1
 	if valid {
 		s.gh.oauth = nil // une seule fois
+		s.gh.forget()
 	}
 	s.gh.mu.Unlock()
 	if !valid {
 		page(400, "Lien expiré", "Cette connexion n'est plus valable. Revenez à croquis et cliquez à nouveau sur « Se connecter ».")
 		return
 	}
+	// l'application n'a pas d'onglet où lire l'échec : l'éditeur le dit
+	failed := func(msg string) {
+		if s.gh.cfg.AppReturn == "" {
+			return
+		}
+		s.gh.mu.Lock()
+		s.gh.login = &ghLogin{State: "error", Error: msg}
+		s.gh.mu.Unlock()
+		s.broadcast("github")
+	}
 	if e := q.Get("error"); e != "" || q.Get("code") == "" {
+		failed(i18n.T(i18n.WriterLang(w), "l'autorisation n'a pas été donnée"))
 		page(400, "Connexion annulée", "L'autorisation n'a pas été donnée. Revenez à croquis pour réessayer.")
 		return
 	}
-	f := forge.NewForgejo(st.base, s.gh.cfg.HTTP)
+	f := forge.NewForgejo(st.Base, s.gh.cfg.HTTP)
+	if st.GitHub {
+		f = forge.NewGitHub(s.gh.cfg.Client)
+	}
 	var tok forge.OAuthToken
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	login, err := s.finishOAuth(ctx, st, f, q.Get("code"), &tok)
 	if err != nil && noNetwork(err) {
 		s.retryOAuth(st, f, q.Get("code"), tok, err)
-		page(200, "Presque fini", "Revenez à croquis : la connexion à "+f.Name()+" s'y termine toute seule, dès que le réseau répond.")
+		page(202, "Presque fini", "Revenez à croquis : la connexion à "+f.Name()+" s'y termine toute seule, dès que le réseau répond.")
 		return
 	}
 	if err != nil {
+		failed(err.Error())
 		page(502, "Connexion impossible", err.Error())
 		return
 	}
@@ -137,7 +184,13 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 // code ne sert qu'une fois.
 func (s *Server) finishOAuth(ctx context.Context, st *ghOAuth, f forge.Forge, code string, tok *forge.OAuthToken) (string, error) {
 	if tok.Access == "" {
-		t, err := f.(forge.OAuthLogin).ExchangeCode(ctx, st.clientID, code, st.redirect, st.verifier)
+		var t forge.OAuthToken
+		var err error
+		if st.GitHub {
+			t.Access, err = s.gh.cfg.Client.ExchangeCode(ctx, st.ClientID, s.gh.cfg.Secret, code, st.Redirect, st.Verifier)
+		} else {
+			t, err = f.(forge.OAuthLogin).ExchangeCode(ctx, st.ClientID, code, st.Redirect, st.Verifier)
+		}
 		if err != nil {
 			return "", err
 		}
@@ -147,10 +200,13 @@ func (s *Server) finishOAuth(ctx context.Context, st *ghOAuth, f forge.Forge, co
 	if err != nil {
 		return "", err
 	}
-	a := github.Account{Forge: forge.KindForgejo, URL: st.base, Login: u.Login, Name: u.Name, Token: tok.Access,
-		Refresh: tok.Refresh, ClientID: st.clientID}
+	a := github.Account{Forge: forge.KindForgejo, URL: st.Base, Login: u.Login, Name: u.Name, Token: tok.Access,
+		Refresh: tok.Refresh, ClientID: st.ClientID}
 	if !tok.Expires.IsZero() {
 		a.Expires = tok.Expires.Unix()
+	}
+	if st.GitHub {
+		a = github.Account{Login: u.Login, Name: u.Name, Token: tok.Access}
 	}
 	s.gh.mu.Lock()
 	if err = ctx.Err(); err == nil { // sinon, remplacée entre-temps par une autre connexion
@@ -184,7 +240,7 @@ func (s *Server) retryOAuth(st *ghOAuth, f forge.Forge, code string, tok forge.O
 	if bg == nil {
 		bg = context.Background()
 	}
-	ctx, cancel := context.WithDeadline(bg, st.until)
+	ctx, cancel := context.WithDeadline(bg, st.Until)
 	s.gh.mu.Lock()
 	s.gh.stopOAuth()
 	s.gh.oauthStop = cancel

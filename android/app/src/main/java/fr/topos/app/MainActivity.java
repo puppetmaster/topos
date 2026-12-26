@@ -88,6 +88,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> fileCallback;
     private AlertDialog dialog;
+    // retour d'une connexion (GitHub, Codeberg) à transmettre à l'éditeur dès qu'il est prêt : requête « code=…&state=… »
+    private static String authReturn;
     private final Runnable pauseTimers = () -> web.pauseTimers();
 
     @Override
@@ -106,6 +108,7 @@ public class MainActivity extends Activity {
             return insets;
         });
 
+        if (state == null) takeAuth(getIntent());
         newWeb();
         hideBars();
         String crash = CrashLog.take(this);
@@ -116,6 +119,50 @@ public class MainActivity extends Activity {
         } else {
             showMessage("Croquis", getString(R.string.starting));
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        takeAuth(i);
+        deliverAuth();
+    }
+
+    /** La page de retour (vitrine/connexion) rouvre l'application par fr.topos.app://oauth?code=…&state=… */
+    private static void takeAuth(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !"fr.topos.app".equals(u.getScheme()) || !"oauth".equals(u.getHost())) return;
+        synchronized (log) {
+            authReturn = u.getEncodedQuery();
+        }
+    }
+
+    /** Transmet le retour à l'éditeur, qui vérifie qu'il répond à sa demande (state) et termine la connexion. */
+    private void deliverAuth() {
+        final String ready = readyURL, query;
+        synchronized (log) {
+            if (ready == null || authReturn == null) return; // pas encore prêt : rappelé à TOPO_READY
+            query = authReturn;
+            authReturn = null;
+        }
+        new Thread(() -> {
+            try {
+                Uri r = Uri.parse(ready);
+                HttpURLConnection c = (HttpURLConnection) new URL("http://" + r.getEncodedAuthority() + "/oauth/callback?" + query).openConnection();
+                c.setRequestProperty("Accept", "text/plain");
+                c.setConnectTimeout(10_000);
+                c.setReadTimeout(60_000);
+                int code = c.getResponseCode();
+                c.disconnect();
+                addLog(getString(R.string.log_sign_in, code));
+                // 202 : réseau pas encore revenu, l'éditeur termine seul ; autres échecs : l'éditeur les dit
+                if (code == 200) toast(getString(R.string.signed_in));
+                else if (code == 400) toast(getString(R.string.sign_in_failed));
+            } catch (Exception e) {
+                addLog(getString(R.string.log_sign_in, -1) + " " + e.getClass().getSimpleName());
+                toast(getString(R.string.sign_in_failed));
+            }
+        }, "topo-auth").start();
     }
 
     /** Crée la WebView et la met dans la fenêtre (au démarrage, et quand son moteur est tombé). */
@@ -145,6 +192,7 @@ public class MainActivity extends Activity {
                 if (!sc.equals("http") && !sc.equals("https") && !sc.equals("mailto") && !sc.equals("geo") && !sc.equals("tel")) {
                     return true;
                 }
+                keepAlive(MainActivity.this); // le navigateur passe devant
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (Exception ignored) {
@@ -434,6 +482,8 @@ public class MainActivity extends Activity {
         env.put("TOPO_CACHE_DIR", new File(getCacheDir(), "img").getPath());
         // langue de l'éditeur : celle du téléphone (le français si elle n'est pas traduite)
         env.put("CROQUIS_LANG", java.util.Locale.getDefault().getLanguage());
+        // connexion à GitHub ou Codeberg : page qui rouvre l'application (vitrine/connexion, onNewIntent)
+        env.put("CROQUIS_APP_RETURN", "https://puppetmaster.github.io/topos/connexion/");
         // mémoire de l'éditeur : limite douce (le ramasse-miettes travaille plus près d'elle) d'un quart de la
         // mémoire de l'appareil, entre 256 Mo et 1 Go ; réduire de grosses photos ne fait plus grossir le processus
         // jusqu'à ce qu'Android le tue
@@ -454,11 +504,8 @@ public class MainActivity extends Activity {
             return;
         }
         server = p;
-        try {
-            startForegroundService(new Intent(this, TopoService.class)); // garde l'application en vie
-        } catch (Exception e) {
-            addLog("service : " + e);
-        }
+        keepAlive(this);
+        logLastExit();
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             boolean ready = false;
@@ -479,6 +526,7 @@ public class MainActivity extends Activity {
                         if (a != null) a.runOnUiThread(() -> {
                             a.web.clearHistory();
                             a.web.loadUrl(url);
+                            a.deliverAuth();
                         });
                         continue;
                     }
@@ -496,6 +544,31 @@ public class MainActivity extends Activity {
                 addLog(e.toString());
             }
         }, "topo-serve").start();
+    }
+
+    /** Service au premier plan, démarré (ou redémarré, si le système l'a arrêté) tant que la fenêtre est visible. */
+    static void keepAlive(android.content.Context c) {
+        if (server == null) return;
+        try {
+            c.startForegroundService(new Intent(c, TopoService.class));
+        } catch (Exception e) {
+            addLog("service : " + e);
+        }
+    }
+
+    /** Pourquoi l'application s'était arrêtée la fois précédente (Android la ferme parfois en arrière-plan) : au journal. */
+    private void logLastExit() {
+        try {
+            android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+            java.util.List<android.app.ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(getPackageName(), 0, 1);
+            if (l.isEmpty()) return;
+            android.app.ApplicationExitInfo x = l.get(0);
+            addLog(getString(R.string.log_last_exit, android.text.format.DateFormat.format("yyyy-MM-dd HH:mm:ss", x.getTimestamp()),
+                    x.getReason(), x.getStatus(), x.getImportance(), String.valueOf(x.getDescription())));
+            if (am.isBackgroundRestricted()) addLog(getString(R.string.log_background_restricted));
+        } catch (Exception e) {
+            addLog("ApplicationExitInfo : " + e);
+        }
     }
 
     /** Arrête l'éditeur (SIGTERM : arrêt propre) et le service qui garde l'application en vie. */
