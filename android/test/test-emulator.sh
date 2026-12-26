@@ -6,8 +6,7 @@
 #   1. démarrage : l'éditeur (libtopo.so serve --app) annonce TOPO_READY et sa page s'affiche dans la WebView ;
 #   2. reprise : le moteur de la page plante (Page.crash par DevTools) ; MainActivity.onRenderProcessGone
 #      recrée la WebView et rouvre la page, sans redémarrer l'application ni l'éditeur ;
-#   3. arrière-plan (navigateur devant) : l'application, l'éditeur et leur service au premier plan restent en vie, sans
-#      dépendre des services Google Play (polices) ;
+#   3. arrière-plan (navigateur devant) : l'application, l'éditeur et leur service au premier plan restent en vie ;
 #   4. retour d'une connexion (fr.topos.app://oauth) : transmis à l'éditeur, application ouverte ou fermée (ici un
 #      retour inconnu, que l'éditeur refuse : réponse 400).
 # Prérequis : adb, node 22 ; l'appareil n'a pas de données de fr.topos.app à garder (réinstallée).
@@ -43,32 +42,6 @@ wait_log() {
   return 1
 }
 server_pid() { adb shell ps -A -o PID,ARGS | awk '/libtopo\.so serve/ {print $1; exit}'; }
-
-# TEMPORAIRE : quelle page fait dépendre une WebView des polices de Google Play ?
-essai_polices() {
-  local sh=org.chromium.webview_shell html
-  adb shell pm path "$sh" || { echo "essai : pas de $sh"; adb shell pm list packages | grep -i -E "webview|browser|chrome"; return 0; }
-  adb shell cmd package query-activities --brief -p "$sh" 2>/dev/null | head || true
-  while IFS='|' read -r nom html; do
-    adb shell am force-stop "$sh"; sleep 1
-    adb shell am start -W -n "$sh/.WebViewBrowserActivity" -a android.intent.action.VIEW -d "'data:text/html;charset=utf-8;base64,$(printf '<meta charset=utf-8><body>%s' "$html" | base64 -w0)'" </dev/null | grep -iE "error|status" || true
-    sleep 5
-    echo "essai $nom : $(adb shell dumpsys activity processes "$sh" </dev/null | grep -cE 'FontsProvider->[0-9]+:'"$sh" || true) lien(s) ; pid $(adb shell pidof "$sh" </dev/null || true)"
-    adb exec-out screencap -p > "$out/essai-$nom.png" </dev/null || true
-  done <<'FIN'
-vide|
-texte|bonjour
-coche|bonjour ✓
-fleche|bonjour ↗
-attention|bonjour ⚠
-crayon|bonjour ✎
-drapeau|bonjour 🧗
-local|<style>@font-face{font-family:A;src:local("Open Sans")}</style><p style="font-family:A">bonjour
-vide2|
-FIN
-}
-step "essai polices"
-essai_polices
 
 step "installation"
 adb uninstall "$pkg" >/dev/null 2>&1 || true
@@ -116,13 +89,6 @@ sleep 15
 [ "$(server_pid)" = "$srv" ] || fail "l'éditeur ne survit pas à l'arrière-plan"
 adb shell dumpsys activity services "$pkg" > "$out/services.txt"
 grep -q "isForeground=true" "$out/services.txt" || fail "pas de service au premier plan (voir $out/services.txt)"
-
-# Android arrête aussi l'application quand s'arrête un autre processus dont elle utilise un fournisseur de contenu
-# (« depends on provider … in dying proc »). Une police cherchée par local() dans une feuille de style suffit : la WebView
-# la demande aux services Google Play, qui s'arrêtent à chacune de leurs mises à jour.
-adb shell dumpsys activity processes "$pkg" > "$out/processus.txt"
-grep -n "ProcessRecord{\|Provider" "$out/processus.txt" | head -40 || true # quel processus, quels fournisseurs
-if grep -q "FontsProvider" "$out/processus.txt"; then fail "l'application dépend des polices des services Google Play"; fi
 
 step "retour d'une connexion"
 back="am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'fr.topos.app://oauth?code=x&state=y'"

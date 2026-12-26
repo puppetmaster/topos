@@ -1267,8 +1267,7 @@ Polices copiées : 2,85 Mo → 65 Ko ; précache du service worker : 124 fichier
 - **Polices** : `style.css` ne déclare que 6 graisses ; `tools/fonts/subset.sh` (fonttools via `uvx`) en tire des WOFF2
   latin (≈ 9-14 Ko chacun, 65 Ko au total contre 2,85 Mo de TTF), versionnés dans `themes/default/web/assets/fonts/`.
   `@font-face` : `unicode-range` (la même plage que le script : Latin de base et Latin-1, Œ/œ, ponctuation typographique
-  U+2000–206F dont guillemets, espaces fines, €, ™, −, flèches ←→↑↓), `font-display: swap`, sans
-  `local()` : la WebView d'Android demanderait la police aux services Google Play et l'application s'arrêterait avec eux. Les TTF du
+  U+2000–206F dont guillemets, espaces fines, €, ™, −, flèches ←→↑↓), `font-display: swap`, `local()` d'abord. Les TTF du
   thème embarqué ne sont plus copiés dans le site (`copyAssets` saute les `FontFace.Builtin`) ; ceux d'un thème
   utilisateur le sont toujours, déclarés par `Theme.FontFaceCSS` (inchangé). L'éditeur lit `/assets/fonts/*.ttf` du
   thème (`edit.css`) : inchangé. Les trois polices du premier écran (Open Sans Regular et Bold, Kalam Bold) sont

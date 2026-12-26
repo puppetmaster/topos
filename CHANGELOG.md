@@ -29,8 +29,6 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   accès) et un liseré blanc qui les détache du rocher. Les topos existants les reçoivent à leur prochaine création.
 
 ### Corrigé
-- Application Android : elle pouvait être fermée en arrière-plan quand les services Google Play s'arrêtaient ou se
-  mettaient à jour, parce que les pages leur demandaient des polices que croquis fournit déjà.
 - Éditeur : après six pages ouvertes d'affilée, l'enregistrement pouvait rester bloqué sur « Enregistrement… ».
 - Éditeur, tablette en portrait et fenêtres de 760 à 850 px : « Compte » et le menu ⋯ sortaient de l'en-tête.
 - Éditeur, téléphone : la barre de l'outil Annoter débordait de l'écran. Un seul bouton la remplace : il montre le dessin
