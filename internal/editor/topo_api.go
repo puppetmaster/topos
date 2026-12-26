@@ -54,6 +54,13 @@ func (o optLoc) model() *model.Location {
 	return &model.Location{Lat: o.Loc.Lat, Lon: o.Loc.Lon}
 }
 
+func locView(l *model.Location) *locJSON {
+	if l == nil {
+		return nil
+	}
+	return &locJSON{Lat: l.Lat, Lon: l.Lon}
+}
+
 type panoJSON struct {
 	Image   string `json:"image"`
 	Caption string `json:"caption"`

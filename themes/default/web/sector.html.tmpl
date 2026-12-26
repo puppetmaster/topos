@@ -19,6 +19,7 @@
     </div>
     <p class="meta">{{.NumRoutes}} {{$.Plural .NumRoutes "routes_one" "routes"}}{{if .Orientation}} · <span class="orient">{{.OrientIcon}}{{$.Labels.orientation}} {{.Orientation}}</span>{{end}}{{if .Approach}} · {{$.Labels.approach}}{{$.Labels.colon}} {{.Approach}}{{end}}</p>
     {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
+    {{with .Access}}{{template "access" .}}{{end}}
   </header>
 
   <div class="chips" role="group" aria-label="{{$.Labels.filter}}" data-chips>

@@ -176,6 +176,7 @@
   "dépôt injoignable : vérifiez la connexion à Internet": "repository unreachable: check the Internet connection",
   "dépôt introuvable (ou ce compte n'y a pas accès)": "repository not found (or this account has no access to it)",
   "dépôt introuvable : vérifiez son nom et vos droits": "repository not found: check its name and your permissions",
+  "départ du secteur : %v": "sector start: %v",
   "dépôt à copier vide": "empty repository to copy",
   "en attente de la validation sur GitHub": "waiting for approval on GitHub",
   "enregistrement du compte : %v": "saving the account: %v",

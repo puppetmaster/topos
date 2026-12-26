@@ -235,8 +235,16 @@ function renderPhotoPdf() {
   el.photoPdf.replaceChildren(...pdfLayoutControls(mut => { S.typing = false; field(mut); S.typing = false; renderPhotoPdf(); }));
 }
 
+// départ du secteur : champ, message d'erreur et dernière valeur valide, d'après S.foot (rechargement, annulation, saisie)
+function syncFoot() {
+  const i = el.sfoot.querySelector('input'), err = geoErr(S.foot);
+  if (i !== document.activeElement && i.value !== S.foot) { i.value = S.foot; el.sfoot.querySelector('.mount').update(); }
+  if (!err) S.footOk = S.foot;
+  el.footErr.paint({ foot: err });
+}
+
 function renderAll() {
-  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.swarn.value = S.warning; el.sabbr.value = S.abbr || ''; el.sabbr.placeholder = S.short || ''; syncOrient();
+  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.swarn.value = S.warning; el.sabbr.value = S.abbr || ''; el.sabbr.placeholder = S.short || ''; syncOrient(); syncFoot();
   refSync(); syncOverlay(); syncText(); syncLineStyle(); renderPhotosPanel(); renderPhotoPdf(); renderPdfThumb(); renderIllPanel(); syncSectorSel();
   renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();
 }

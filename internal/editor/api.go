@@ -201,6 +201,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Path: s.mustRelRoot(sec.Path), Name: sec.Name, Description: sec.Description,
 		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, PDFPhotos: sec.PDFPhotos, PageBreaks: append([]string{}, sec.PageBreaks...), Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
+	v.Foot, v.SiteParking, v.SiteFoot = locView(sec.Foot), locView(site.Parking), locView(site.Foot)
 	v.PitchPieces = th.PitchLabels()
 	v.PDFPage = pdfPageJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation}
 	for _, f := range fontFamilies(th, s.v.key) {

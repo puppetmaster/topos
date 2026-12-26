@@ -28,7 +28,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   const formFrom = m => ({
     name: m.name, description: m.description || '', approach: m.approach || '', warning: m.warning || '', draft: !!m.draft,
     lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
-    parking: geoText(m.parking), foot: geoText(m.foot),
+    parking: geoText(m.parking), foot: geoText(m.foot), trail: m.trail || [],
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
     panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
     thumbImage: m.thumb ? m.thumb.image : '', thumbURL: m.thumb ? m.thumb.url : '',
@@ -46,7 +46,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     return {
       name: f.name, description: f.description, approach: f.approach, warning: f.warning, draft: !!f.draft,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
-      parking: geoBody(f.parking), foot: geoBody(f.foot),
+      parking: geoBody(f.parking), foot: geoBody(f.foot), trail: f.trail,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       thumb: f.thumbImage, cover: f.coverImage, cover_design: f.coverDesign || {},
     };
@@ -131,12 +131,33 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
         : h('p', { class: 'note' }, tr('Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer la position.')),
       h('div', { class: 'geobtns' }, latLonMapButton(() => F, lat, lon, changed, () => el.osm.update(), implicit()), el.osm));
   }
+  // sentier d'approche : importé d'une trace GPX (application de randonnée), allégé dans la page ; le fichier n'est pas envoyé
+  function trailField() {
+    const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, id: 'f-trail-file', onchange: async () => {
+      const f = file.files[0]; file.value = '';
+      if (!f) return;
+      try {
+        const pts = GeoMath.simplify(gpxPoints(await f.text()), TRAIL_MAX);
+        if (pts.length < 2) throw new Error(tr('aucune trace dans ce fichier'));
+        F.trail = pts; changed(true); box.update();
+      } catch (e) { toast(tr('Sentier non importé : ') + e.message, 'err'); }
+    } });
+    const box = mount(() => [
+      h('p', { class: 'note', id: 'f-trail-state' }, F.trail.length ? tr('Sentier importé : {0}, {1} points.', fmtDist(GeoMath.length(F.trail)), F.trail.length)
+        : tr('Enregistrez la marche avec une application de randonnée, puis importez son fichier GPX. Les visiteurs le retrouvent dans le GPX du site.')),
+      h('div', { class: 'geobtns' },
+        h('button', { class: 'btn sm', type: 'button', id: 'f-trail-add', onclick: () => file.click() }, F.trail.length ? tr('Remplacer le sentier…') : tr('Importer un fichier GPX…')),
+        F.trail.length ? h('button', { class: 'btn sm', type: 'button', id: 'f-trail-rev', title: tr('Du parking vers la falaise'), onclick: () => { F.trail = F.trail.slice().reverse(); changed(true); box.update(); } }, tr('Inverser le sens')) : null,
+        F.trail.length ? h('button', { class: 'btn sm', type: 'button', id: 'f-trail-del', onclick: () => { F.trail = []; changed(true); box.update(); } }, tr('Retirer')) : null)]);
+    return h('div', { class: 'trailfield' }, h('div', { class: 'fld' }, h('span', { class: 'lbl' }, tr('Sentier d\'approche'))), box, file);
+  }
   // accès : parking de départ et pied de la falaise (un champ « latitude, longitude » chacun)
   function accessCard() {
     const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, disabled: implicit(), note, near: () => knownPoints(F, key) });
     return card(tr('Accès'),
       mk('parking', tr('Parking'), tr('Point de départ de l\'approche : « latitude, longitude », choisi sur la carte ou collé. Videz le champ pour le retirer.')),
       mk('foot', tr('Pied de la falaise'), tr('Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.')),
+      implicit() ? null : trailField(),
       implicit() ? h('p', { class: 'note' }, tr('Le parking et le pied de ce topo se règlent dans les '), h('a', { href: topoURL(CTX.topo, '_infos') }, tr('informations du topo')), '.') : null);
   }
   // Vignette : l'image des cartes du site (accueil du topo) ; aucune = la première photo de ses secteurs
@@ -302,7 +323,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     load: () => api(siteAPI(slug)),
     reload: async m => { await refreshTopo(); adopt(m); },
     rebuild,
-    diff: m => Autosave.diffFields(formFrom(m), F, { name: tr('Nom'), approach: tr('Accès'), warning: tr('Interdiction'), lat: tr('Latitude'), lon: tr('Longitude'), parking: tr('Parking'), foot: tr('Pied de la falaise'), description: tr('Description'), panoImage: tr('Image du panorama'), panoCaption: tr('Légende du panorama'), thumbImage: tr('Vignette') }),
+    diff: m => Autosave.diffFields(formFrom(m), F, { name: tr('Nom'), approach: tr('Accès'), warning: tr('Interdiction'), lat: tr('Latitude'), lon: tr('Longitude'), parking: tr('Parking'), foot: tr('Pied de la falaise'), trail: tr('Sentier d\'approche'), description: tr('Description'), panoImage: tr('Image du panorama'), panoCaption: tr('Légende du panorama'), thumbImage: tr('Vignette') }),
     keep: m => { mtime = m.mtime; savedKey = ''; },
     // sans modification en cours, la page suit le disque ; sinon l'utilisateur choisit
     external: async m => {

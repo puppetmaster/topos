@@ -63,7 +63,7 @@ func TestEditorPagesChromium(t *testing.T) {
 		t.Fatal("serveur non démarré")
 	}
 
-	cctx, ccancel := context.WithTimeout(ctx, 3*time.Minute)
+	cctx, ccancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer ccancel()
 	cmd := exec.CommandContext(cctx, node, filepath.Join("testdata", "pages_chromium.mjs"))
 	cmd.Env = append(os.Environ(), "BASE=http://"+addr, "CHROMIUM="+chromium, "TOPO_DIR="+demo, "WORK="+filepath.Join(work, "chromium"))

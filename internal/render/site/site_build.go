@@ -82,7 +82,7 @@ func (b *builder) build() (*Page, error) {
 		if !p.Multi {
 			p.HomeBanner = stv.Banner
 		}
-		stv.Access = accessView(st, p.Labels)
+		stv.Access = accessView(st, t.Lang, p.Labels)
 		if !p.Multi {
 			p.Access = stv.Access
 		}
@@ -179,6 +179,11 @@ func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Se
 		imgPrefix = st.Slug + "-" + s.Slug
 		sv.URL = st.Slug + "/" + s.Slug + ".html"
 	}
+	gpx := gpxFile // la page d'un secteur est dans le dossier de son site, ou dans secteurs/ pour un topo à un seul site
+	if !p.Multi {
+		gpx = "../" + gpxFile
+	}
+	sv.Access = sectorAccess(s, gpx, p.Labels)
 	for _, h := range t.Histogram(s) {
 		if h.Count == 0 {
 			continue
@@ -513,6 +518,8 @@ var siteLabels = map[string]string{
 	"explore_sites":     i18n.K("Explorer les sites"),
 	"filter":            i18n.K("Filtrer par cotation"),
 	"filters":           i18n.K("Filtres"),
+	"gpx":               i18n.K("Fichier GPX"),
+	"gpx_hint":          i18n.K("Les points d'accès et le sentier, à ouvrir dans une application de randonnée"),
 	"foot":              i18n.K("Pied de la falaise"),
 	"google_maps":       i18n.K("Google Maps"),
 	"grade":             i18n.K("Cotation"),
@@ -566,6 +573,9 @@ var siteLabels = map[string]string{
 	"more_filters":      i18n.K("Filtres"),
 	"reset":             i18n.K("Effacer les filtres"),
 	"route":             i18n.K("voie"),
+	"route_sector":      i18n.K("Itinéraire vers le départ du secteur"),
+	"sector_foot":       i18n.K("Départ du secteur"),
+	"trail":             i18n.K("Sentier d'approche"),
 	"route_foot":        i18n.K("Itinéraire vers le pied de la falaise"),
 	"route_index":       i18n.K("Toutes les voies"),
 	"route_parking":     i18n.K("Itinéraire vers le parking"),
