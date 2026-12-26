@@ -24,6 +24,12 @@ step() { echo "· $*"; }
 fail() {
   echo "ÉCHEC : $*" >&2
   adb exec-out screencap -p > "$out/echec.png" 2>/dev/null || true
+  # la cause, lisible sans télécharger l'artefact : processus présents, raisons d'arrêt gardées par Android, journal
+  {
+    echo "processus : attendu ${app:-?}, présent $(adb shell pidof "$pkg" 2>&1 || true) ; éditeur : attendu ${srv:-?}, présent $(server_pid || true)"
+    adb shell dumpsys activity exit-info "$pkg" 2>&1 | head -60 || true
+    grep -E "croquis|FATAL|Fatal signal|DEBUG  |AndroidRuntime|chromium|lowmemorykiller|Zygote|ActivityManager.*($pkg|Killing|died)" "$out/logcat.txt" | tail -120 || true
+  } >&2
   exit 1
 }
 # attend une ligne du journal de l'application (étiquette croquis) contenant $1
