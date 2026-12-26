@@ -77,6 +77,9 @@ type Options struct {
 	// reconstruire la page web et le PDF (l'enregistrement automatique écrit souvent) ;
 	// une construction en cours est abandonnée si un fichier change encore. 0 : aucune attente.
 	BuildQuiet time.Duration
+	// Remote : ne rien construire sur cette machine (application Android) ; « Publier » fait construire le site et le
+	// PDF par GitHub (publish_remote.go).
+	Remote bool
 	// Ready est appelé avec les adresses effectives de l'éditeur (API d'écriture) et
 	// de l'aperçu (pages web, autre port donc autre origine), une fois l'écoute démarrée
 	// et, pour une écoute non-loopback, le jeton d'accès à fournir (?token=…).
@@ -657,7 +660,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET "+p+"/topo/meta", sc((*scope).handleTopoMeta))
 		mux.HandleFunc("GET "+p+"/publish", s.shared(sc((*scope).handlePublishGet)))
 		mux.HandleFunc("POST "+p+"/publish/config", jsonOnly(s.shared(sc((*scope).handlePublishConfig))))
-		mux.HandleFunc("POST "+p+"/publish", jsonOnly(s.shared(sc((*scope).handlePublish))))
+		mux.HandleFunc("POST "+p+"/publish", jsonOnly(s.local(s.shared(sc((*scope).handlePublish)))))
 		if s.gh.cfg != nil {
 			mux.HandleFunc("POST "+p+"/publish/github", jsonOnly(s.shared(sc((*scope).handlePublishGitHub))))
 			mux.HandleFunc("POST "+p+"/publish/auto", jsonOnly(s.shared(sc((*scope).handlePublishAuto))))
@@ -712,18 +715,18 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/smooth", jsonOnly(sc((*scope).handleSmooth)))
 		mux.HandleFunc("POST "+p+"/simplify", jsonOnly(sc((*scope).handleSimplify)))
 		mux.HandleFunc("GET "+p+"/grade", sc((*scope).handleGrade))
-		mux.HandleFunc("POST "+p+"/preview", jsonOnly(sc((*scope).handlePreview)))
-		mux.HandleFunc("POST "+p+"/photo-widths", jsonOnly(sc((*scope).handlePhotoWidths)))
-		mux.HandleFunc("POST "+p+"/pdf", jsonOnly(sc((*scope).handlePDFBuild)))
-		mux.HandleFunc("POST "+p+"/print", jsonOnly(sc((*scope).handlePrintBuild)))
+		mux.HandleFunc("POST "+p+"/preview", jsonOnly(s.local(sc((*scope).handlePreview))))
+		mux.HandleFunc("POST "+p+"/photo-widths", jsonOnly(s.local(sc((*scope).handlePhotoWidths))))
+		mux.HandleFunc("POST "+p+"/pdf", jsonOnly(s.local(sc((*scope).handlePDFBuild))))
+		mux.HandleFunc("POST "+p+"/print", jsonOnly(s.local(sc((*scope).handlePrintBuild))))
 		mux.HandleFunc("GET "+p+"/pdf/{lang}", sc((*scope).handleLangPDF))
 		mux.HandleFunc("GET "+p+"/booklet/{site}", sc((*scope).handleBooklet))
 		mux.HandleFunc("GET "+p+"/fonts", sc((*scope).handleFonts))
 		mux.HandleFunc("GET "+p+"/font/{id}", sc((*scope).handleFontFile))
 		mux.HandleFunc("GET "+p+"/print.zip", sc((*scope).handlePrintZip))
-		mux.HandleFunc("POST "+p+"/export-site", jsonOnly(sc((*scope).handleSiteExport)))
+		mux.HandleFunc("POST "+p+"/export-site", jsonOnly(s.local(sc((*scope).handleSiteExport))))
 		mux.HandleFunc("GET "+p+"/site.zip", sc((*scope).handleSiteZip))
-		mux.HandleFunc("GET "+p+"/pdf-preview/{site}/{sector}", sc((*scope).handlePDFPreview))
+		mux.HandleFunc("GET "+p+"/pdf-preview/{site}/{sector}", s.local(sc((*scope).handlePDFPreview)))
 	}
 	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;
 	// topo autonome : tout son dossier

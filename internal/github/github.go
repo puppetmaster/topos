@@ -542,3 +542,58 @@ func DecodeContents(raw json.RawMessage) ([]byte, []Entry, error) {
 	b, err := base64.StdEncoding.DecodeString(strings.NewReplacer("\n", "", "\r", "").Replace(f.Content))
 	return b, nil, err
 }
+
+// BranchHead : dernier commit de la branche du dépôt (ErrNotFound : branche ou dépôt absent).
+func (c *Client) BranchHead(ctx context.Context, token, owner, name, branch string) (string, error) {
+	if !ValidRepoName(owner) || !ValidRepoName(name) {
+		return "", i18n.New("nom de dépôt invalide")
+	}
+	var b struct {
+		Commit struct {
+			SHA string `json:"sha"`
+		} `json:"commit"`
+	}
+	err := c.call(ctx, token, "GET", "/repos/"+owner+"/"+name+"/branches/"+url.PathEscape(branch), nil, &b)
+	return b.Commit.SHA, err
+}
+
+// WorkflowRun : une exécution d'un workflow de GitHub Actions.
+type WorkflowRun struct {
+	ID         int64  `json:"id"`
+	Status     string `json:"status"`     // queued | in_progress | completed…
+	Conclusion string `json:"conclusion"` // success | failure | cancelled…
+	URL        string `json:"html_url"`
+}
+
+// workflowPath : chemin d'API d'un workflow, par le nom de son fichier.
+func workflowPath(owner, name, file string) (string, error) {
+	if !ValidRepoName(owner) || !ValidRepoName(name) || file == "" {
+		return "", i18n.New("nom de dépôt invalide")
+	}
+	return "/repos/" + owner + "/" + name + "/actions/workflows/" + url.PathEscape(file), nil
+}
+
+// WorkflowRuns : exécutions du workflow pour ce commit, la plus récente d'abord (aucune si GitHub ne le connaît pas encore).
+func (c *Client) WorkflowRuns(ctx context.Context, token, owner, name, file, commit string) ([]WorkflowRun, error) {
+	p, err := workflowPath(owner, name, file)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Runs []WorkflowRun `json:"workflow_runs"`
+	}
+	err = c.call(ctx, token, "GET", p+"/runs?per_page=10&head_sha="+url.QueryEscape(commit), nil, &out)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	return out.Runs, err
+}
+
+// DispatchWorkflow demande l'exécution du workflow sur la branche.
+func (c *Client) DispatchWorkflow(ctx context.Context, token, owner, name, file, branch string) error {
+	p, err := workflowPath(owner, name, file)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, token, "POST", p+"/dispatches", map[string]string{"ref": branch}, nil)
+}

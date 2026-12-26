@@ -88,7 +88,7 @@ function renderIllPanel() {
     // l'aperçu, ouvert avec l'illustration choisie. Déplacée faute de place : dit ici aussi.
     h('div', { class: 'illpdf' },
       ...illControls(il, i + 1, mut => { pushHistory(); mut(); renderIllPanel(); updateStatus(); }),
-      h('button', { type: 'button', class: 'btn sm f-ill-place', title: tr('Ouvrir l\'aperçu du PDF avec cette illustration choisie'),
+      noBuild() ? null : h('button', { type: 'button', class: 'btn sm f-ill-place', title: tr('Ouvrir l\'aperçu du PDF avec cette illustration choisie'),
         'aria-label': tr('Voir l\'illustration ') + (i + 1) + tr(' dans l\'aperçu du PDF'), onclick: () => pdfBlocksDialog(i) }, tr('Voir dans l\'aperçu'))),
     illMovedNote(i)));
   // l'arrondi des coins vaut pour tout le topo : il se règle dans Apparence (thème)

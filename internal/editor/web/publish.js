@@ -208,6 +208,7 @@ async function publishDialog() {
       h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: async () => { await reload(); paint(); if (!info.git) toast(tr('git est toujours introuvable : redémarrez topo après l\'installation'), 'err'); } }, tr('C\'est installé, continuer'))),
       offline()];
   }
+  const noSiteHere = () => tr('Le site et le PDF ne se construisent pas sur cet appareil : publiez-les depuis un ordinateur, ou utilisez un compte GitHub, qui les construit à votre place.');
   function connect(gh) {
     const l = gh.login;
     const cancel = () => h('button', { class: 'linkbtn', onclick: async () => { const r = await post('/api/github/login/cancel'); if (r) info.github = r; paint(); } }, tr('Annuler'));
@@ -231,6 +232,7 @@ async function publishDialog() {
       gh.error ? h('p', { class: 'puberr' }, gh.error) : null,
       l && l.state === 'error' ? h('p', { class: 'puberr' }, tr('La connexion n\'a pas abouti (') + l.error + tr('). Recommencez :')) : null,
       h('p', null, tr('Où mettre votre topo en ligne ? Connectez votre compte une seule fois : ensuite, un clic suffit.')),
+      info.remote ? h('p', { class: 'note' }, noSiteHere()) : null,
       orpHostChoice({ github: () => login(), codeberg: () => probe('codeberg.org'), other: () => { other = { url: '' }; paint(); } }),
       h('p', { class: 'note' }, tr('Pas encore de compte ? Il se crée gratuitement : '),
         h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, tr('GitHub ↗')), ' · ',
@@ -292,7 +294,7 @@ async function publishDialog() {
       const n = info.pending;
       kids.push(h('p', null, tr('Les données du topo (secteurs, photos, textes) sont sauvegardées sur '), h('strong', null, FN()), tr(', dans une sauvegarde privée.')),
         h('p', { class: n ? '' : 'pubok' }, n > 0 ? n + (n > 1 ? tr(' modifications ne sont pas encore sauvegardées.') : tr(' modification n\'est pas encore sauvegardée.')) : n < 0 ? tr('Pas encore sauvegardé.') : tr('✓ Tout est sauvegardé.')),
-        h('p', { class: 'note' }, FN() + tr(' ne publie pas de site web.')),
+        h('p', { class: 'note' }, info.remote ? noSiteHere() : FN() + tr(' ne publie pas de site web.')),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', onclick: publish }, tr('Sauvegarder'))), options());
       return kids;
     }
@@ -311,23 +313,28 @@ async function publishDialog() {
       kids.push(h('div', { class: 'puberrs' }, h('p', null, h('strong', null, tr('À corriger avant de publier :'))), h('ul', null, errs.map(e => h('li', null, e)))));
     }
     kids.push(...pdfBox());
+    if (info.remote) kids.push(h('p', { class: 'note' }, tr('GitHub construit le site et le PDF à la place de cet appareil : comptez quelques minutes.')));
     kids.push(h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', disabled: errs.length > 0, onclick: publish }, first ? tr('Publier') : (info.pending ? tr('Publier les modifications') : tr('Publier à nouveau')))));
     if (!first || info.data) kids.push(options());
     return kids;
   }
   const STEPS = [['Préparation', tr('Préparation')], ['Sauvegarde', tr('Sauvegarde des données')], ['Construction', tr('Construction du site')], ['Envoi', tr('Envoi du site')], ['Mise en ligne', tr('Mise en ligne')]];
+  const runLink = j => j.run_url ? h('p', { class: 'note' }, h('a', { href: j.run_url, target: '_blank', rel: 'noopener noreferrer' }, tr('Suivre la construction sur GitHub ↗'))) : null;
   function progress(j) {
+    const steps = info.remote ? STEPS.filter(([k]) => k !== 'Envoi') : STEPS;
     const cur = j.step || '';
-    let at = STEPS.findIndex(([k]) => cur.startsWith(k) || (k === 'Construction' && /^(PDF|Construction)/.test(cur)) || (k === 'Envoi' && /^(Envoi|Activation)/.test(cur)));
+    let at = steps.findIndex(([k]) => cur.startsWith(k) || (k === 'Construction' && /^(PDF|Construction)/.test(cur)) || (k === 'Envoi' && /^(Envoi|Activation)/.test(cur)));
     if (!j.all) at = -1;
     const s = Math.round((Date.now() - new Date(j.started).getTime()) / 1000);
     // détail sous l'étape (« PDF du site … », sous-étape de la sauvegarde), jamais une redite de son nom
     const detail = (k, t) => { const d = cur.replace(/^Sauvegarde des données( · )?/, ''); return stepText(d && d !== cur ? d : d && !d.startsWith(k) && d !== t ? d : ''); };
     return [
-      j.all ? h('ol', { class: 'pubprog' }, STEPS.map(([k, t], i) => { const d = i === at ? detail(k, t) : ''; return h('li', { class: i < at ? 'done' : i === at ? 'cur' : '' }, t, d ? h('span', { class: 'note' }, ' · ' + d) : null); })) : h('p', null, stepText(cur) + '…'),
+      j.all ? h('ol', { class: 'pubprog' }, steps.map(([k, t], i) => { const d = i === at ? detail(k, t) : ''; return h('li', { class: i < at ? 'done' : i === at ? 'cur' : '' }, t, d ? h('span', { class: 'note' }, ' · ' + d) : null); })) : h('p', null, stepText(cur) + '…'),
       // dernière étape : le site est envoyé, l'hébergeur le met en ligne ; il est souvent déjà visible
-      j.all && at === STEPS.length - 1 && j.pages_url ? h('p', null, tr('Le site est envoyé : '), h('a', { href: j.pages_url, target: '_blank', rel: 'noopener noreferrer' }, tr('le voir ↗')), h('span', { class: 'note' }, ' (l\'ancienne version peut encore s\'afficher quelques instants)')) : null,
-      h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ' + s + ' s. ', pdfOn ? tr('Le PDF peut prendre quelques minutes. ') : '', tr('Vous pouvez fermer cette fenêtre et continuer à travailler : la publication se poursuit.'))];
+      j.all && at === steps.length - 1 && j.pages_url ? h('p', null, tr('Le site est envoyé : '), h('a', { href: j.pages_url, target: '_blank', rel: 'noopener noreferrer' }, tr('le voir ↗')), h('span', { class: 'note' }, ' (l\'ancienne version peut encore s\'afficher quelques instants)')) : null,
+      h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ' + s + ' s. ', info.remote && cur.startsWith('Construction') ? tr('GitHub construit le site : vous pouvez même fermer croquis, la publication se terminera sans lui.')
+        : [pdfOn ? tr('Le PDF peut prendre quelques minutes. ') : '', tr('Vous pouvez fermer cette fenêtre et continuer à travailler : la publication se poursuit.')]),
+      runLink(j)];
   }
   function success(j) {
     if (j.no_site) {
@@ -337,9 +344,9 @@ async function publishDialog() {
     }
     const url = j.pages_url || siteURL();
     const r = j.result || {};
-    return [h('p', { class: 'pubbig' }, j.live ? tr('✓ C\'est en ligne !') : tr('✓ Publié !')),
+    return [h('p', { class: 'pubbig' }, j.live ? tr('✓ C\'est en ligne !') : info.remote ? tr('✓ Données sauvegardées') : tr('✓ Publié !')),
       h('p', null, h('a', { class: 'btn primary', href: url, target: '_blank', rel: 'noopener noreferrer' }, tr('Voir le site ↗')), ' ', h('code', null, url)),
-      j.live ? null : h('p', { class: 'note' }, FN() + tr(' met le site à jour : la nouvelle version est visible d\'ici une à deux minutes.')),
+      j.live ? null : info.remote ? [h('p', { class: 'note' }, tr('GitHub n\'a pas fini : le site se mettra à jour tout seul.')), runLink(j)] : h('p', { class: 'note' }, FN() + tr(' met le site à jour : la nouvelle version est visible d\'ici une à deux minutes.')),
       h('p', { class: 'note' }, tr('Vos données sont sauvegardées') + (j.data_repo ? tr(' dans le dépôt privé ') + j.data_repo : '') + '.' + (j.data && j.data.pulled ? ' ' + j.data.pulled + (j.data.pulled > 1 ? tr(' modifications faites ailleurs ont été récupérées.') : tr(' modification faite ailleurs a été récupérée.')) : '')),
       ...(r.warnings || []).map(w => h('p', { class: 'note' }, '⚠ ' + w)),
       h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => { justDone = false; paint(); } }, 'OK'))];
@@ -356,6 +363,7 @@ async function publishDialog() {
       scope: [h('p', null, tr('Le jeton donné à croquis n\'a pas tous les droits nécessaires :')), h('p', { class: 'puberr' }, j.error),
         h('p', { class: 'note' }, tr('Créez un nouveau jeton en cochant les droits indiqués, puis collez-le à la place de l\'ancien.')),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, tr('Créer un nouveau jeton')))],
+      build: [h('p', null, tr('Vos données sont sauvegardées, mais le site n\'est pas à jour :')), h('p', { class: 'puberr' }, j.error), runLink(j), h('p', { class: 'pubacts' }, again)],
       git: needGit(),
       typst: [h('p', null, tr('Le PDF n\'a pas pu être construit sur cette machine :')), h('p', { class: 'puberr' }, j.error),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => { pdfOn = false; publish(); } }, tr('Publier sans le PDF')))],
@@ -386,7 +394,7 @@ async function publishDialog() {
     if (cfgRepo) kids.push(h('p', null, tr('Page web (publique) : '), link(cfgRepo), info.pages === false ? null : [' ', pick('site')]));
     else if (info.config) kids.push(h('p', null, tr('Page web : '), h('code', null, info.config.git), info.pages === false ? null : [' ', pick('site')]));
     else if (info.pages !== false) kids.push(h('p', null, tr('Page web : publique, créée par croquis à la première publication. '), pick('site')));
-    if (cfgRepo && d.repo && acct.kind === 'github') {
+    if (cfgRepo && d.repo && acct.kind === 'github' && !info.remote) {
       const box = h('input', { type: 'checkbox', checked: !!info.auto, onchange: () => setAuto(box, cfgRepo) });
       kids.push(h('label', { class: 'pubcheck' }, box, tr(' Publication automatique à plusieurs')),
         h('p', { class: 'note' }, tr('Chaque fois que quelqu\'un sauvegarde les données de ce topo, GitHub remet le site à jour tout seul, même si cette machine est éteinte.')));
@@ -507,7 +515,7 @@ const pullWho = by => (by && by.length ? (by.length > 2 ? by.slice(0, 2).join(',
 const STEP_TEXT = [['Préparation des dépôts', tr('Préparation des dépôts')], ['Sauvegarde des données', tr('Sauvegarde des données')],
   ['Mise en ligne par ', tr('Mise en ligne par ')], ['Envoi vers le dépôt', tr('Envoi vers le dépôt')], ['Envoi du site à ', tr('Envoi du site à ')],
   ['Activation du site sur ', tr('Activation du site sur ')], ['Construction du PDF', tr('Construction du PDF')], ['PDF du site ', tr('PDF du site ')], ['Fascicule des voies choisies ', tr('Fascicule des voies choisies ')],
-  ['Construction du site', tr('Construction du site')]];
+  ['Construction du site', tr('Construction du site')], ['Construction par GitHub', tr('Construction par GitHub')]];
 const stepText = s => { for (const [fr, x] of STEP_TEXT) if (s.startsWith(fr)) return x + s.slice(fr.length); return s; };
 
 function pullWaiting(pull) {

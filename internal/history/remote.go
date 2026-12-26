@@ -87,6 +87,12 @@ func (r *Repo) Branch() (string, error) {
 	return b, nil
 }
 
+// Head : la version courante (hash complet).
+func (r *Repo) Head() (string, error) {
+	out, err := r.run(context.Background(), nil, "rev-parse", "-q", "--verify", "HEAD")
+	return strings.TrimSpace(string(out)), err
+}
+
 // hasCommit : le dépôt a au moins une version.
 func (r *Repo) hasCommit() bool {
 	_, err := r.run(context.Background(), nil, "rev-parse", "-q", "--verify", "HEAD")

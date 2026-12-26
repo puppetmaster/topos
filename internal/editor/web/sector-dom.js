@@ -641,7 +641,8 @@ function initDom() {
   // onglet PDF : l'aperçu des pages (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements, la
   // disposition, les sauts de page, les illustrations
   pdfPanel = [
-    el.pdfThumb = h('div', { class: 'pthbox', id: 'f-pdf-thumb' }),
+    noBuild() ? h('p', { class: 'note' }, tr('Le PDF ne s\'affiche pas sur cet appareil : vos réglages s\'appliquent à la publication.'))
+      : el.pdfThumb = h('div', { class: 'pthbox', id: 'f-pdf-thumb' }),
     el.photoPdf,
     section('ill', tr('Illustrations'), [el.illBody, el.illFile])];
   el.photosPanel = h('section', { class: 'side photopanel', id: 'f-photos-panel', role: 'dialog', 'aria-labelledby': 'f-photos-title', tabindex: -1, hidden: true,

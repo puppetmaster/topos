@@ -407,6 +407,8 @@ const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5
 // previewItems (entrées ajoutées au menu Aperçu), crumbs, crumbExtra, tabs, tabsLabel }.
 // PDF complet du topo. Avec --pdf, le serveur le tient à jour : on l'ouvre. Sinon il est construit à la demande
 // (POST /api/pdf, 10 à 30 s) ; une seule construction à la fois, un deuxième clic attend la même.
+// application Android : rien ne se construit sur l'appareil, « Publier » le fait faire par GitHub (publish_remote.go)
+const noBuild = () => !!((topo && topo.remote) || (WS && WS.remote));
 const fullPDFAvailable = () => !!(topo && CTX.topo && (topo.pdf || topo.typst));
 // langues publiées du topo, la principale d'abord (une seule : topo monolingue)
 const topoLangs = () => (topo && topo.langs && topo.langs.length ? topo.langs : [topo && topo.lang || 'fr']);
@@ -541,7 +543,7 @@ async function printDialog() {
 // Site à télécharger, sans compte ni publication : construit comme « Publier » (POST /api/export-site), puis
 // téléchargé d'un coup (archive zip) ; on dépose son contenu chez l'hébergeur web de son choix.
 let exportRun = null;
-const siteExportAvailable = () => !!(topo && CTX.topo && !(WS && WS.hosted));
+const siteExportAvailable = () => !!(topo && CTX.topo && !(WS && WS.hosted) && !noBuild());
 async function siteExport() {
   if (exportRun) { toast(tr('Préparation du site déjà en cours…')); return; }
   const withPDF = h('input', { type: 'checkbox', checked: !!topo.typst, disabled: !topo.typst });
@@ -577,7 +579,10 @@ const bookletLangs = () => topoLangs().map((l, i) => i ? l : '');
 const bookletLabel = (st, l) => l ? tr('Fascicule (site {0}) en {1}', st.name, langName(l)) : tr('Fascicule (site {0})', st.name);
 const bookletItems = () => bookletSites().flatMap(st => bookletLangs().map(l => ({ label: bookletLabel(st, l), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug, l) })));
 function previewMenu(o, web) {
+  if (noBuild()) web = null;
+  const online = noBuild() && topo && CTX.topo ? topo.siteURL : '';
   const items = () => [
+    online ? { label: tr('Voir le site en ligne'), note: tr('dans le navigateur'), onclick: () => window.open(online, '_blank', 'noopener') } : null,
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
     o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? tr('Masquer l\'aperçu PDF') : tr('Aperçu PDF à côté de la page'), note: tr('raccourci : P'), onclick: () => PV.toggle() } : null,
     web == null ? null : { label: tr('Voir la page web'), note: tr('dans un nouvel onglet'), onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
