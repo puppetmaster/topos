@@ -27,7 +27,7 @@ const (
 	MaxSiteDescription = 64 << 10
 )
 
-var siteKeyOrder = []string{"name", "draft", "warning", "description", "approach", "location", "parking", "foot", "panorama", "thumb", "cover", "cover_design", "pages", "sectors"}
+var siteKeyOrder = []string{"name", "draft", "warning", "description", "approach", "location", "parking", "foot", "trail", "panorama", "thumb", "cover", "cover_design", "pages", "sectors"}
 
 // SiteEdit est l'état éditable de site.yaml : tous les champs sont toujours
 // fournis ; une valeur vide retire la clé. `sectors:` n'est pas touché (voir
@@ -44,6 +44,8 @@ type SiteEdit struct {
 	// (nil retire la clé) ; faux = clé `parking:` / `foot:` non touchée.
 	Parking, Foot       *Location
 	ParkingSet, FootSet bool
+	// Trail : sentier d'approche ; nil = ne pas toucher, vide = clé retirée.
+	Trail *Trail
 	// Panorama : nil retire la clé ; une légende sans image est refusée.
 	// L'image est relative au dossier du site.
 	Panorama *Panorama
@@ -81,6 +83,11 @@ func (e *SiteEdit) validate() error {
 	if err := checkGeo(e.Location, e.Parking, e.Foot); err != nil {
 		return err
 	}
+	if e.Trail != nil {
+		if err := e.Trail.Validate(); err != nil {
+			return err
+		}
+	}
 	if e.Panorama != nil {
 		if err := oneLineField("légende du panorama", e.Panorama.Caption, MaxCaptionLen); err != nil {
 			return err
@@ -116,6 +123,9 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 	}
 	if e.FootSet {
 		setGeo(root, "foot", e.Foot, siteKeyOrder)
+	}
+	if e.Trail != nil {
+		setTrail(root, *e.Trail)
 	}
 	if e.Thumb != nil {
 		th := strings.TrimSpace(*e.Thumb)

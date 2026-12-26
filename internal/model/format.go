@@ -37,7 +37,8 @@ import (
 // Format 7 : arrivée commune d'un tracé (`join:`, un départ variant qui rejoint une voie ; voir from.go).
 // Format 8 : nouvelles valeurs des annotations : traits `linkup` et `trait`, panneaux `passage_interdit`, `secours`,
 // `bivouac`, `soleil` et dessins du terrain (`sapin`… `grimpeur`), voir AnnotFormat.
-// Format 9 : où signaler une erreur (`report:` de topo.yaml, voir report.go).
+// Format 9 : où signaler une erreur (`report:` de topo.yaml, voir report.go), sentier d'approche (`trail:` de site.yaml)
+// et départ d'un secteur (`foot:`), voir trail.go.
 const FormatVersion = 9
 
 // FormatAnnot : premier format qui connaît les traits et pictogrammes ajoutés aux annotations (AnnotFormat).
@@ -76,6 +77,9 @@ const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
+	if s.Foot != nil {
+		return FormatAccess
+	}
 	for i := range s.Photos {
 		if AnnotFormat(s.Photos[i].Annotations) >= FormatAnnot {
 			return FormatAnnot

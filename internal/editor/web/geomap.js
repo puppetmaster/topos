@@ -40,7 +40,42 @@ const GeoMath = (() => {
     return out;
   }
   const tileURL = t => `https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png`;
-  return { TILE, MINZ, MAXZ, project, unproject, round5, tiles, tileURL, clampLat };
+  // longueur d'une suite de points [lat, lon], en mètres (à plat ; comme model.Trail.Length)
+  function length(pts) {
+    const rad = Math.PI / 180;
+    let sum = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = pts[i - 1], [c, d] = pts[i];
+      const s = Math.sin((c - a) * rad / 2), t = Math.sin((d - b) * rad / 2);
+      sum += 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(s * s + Math.cos(a * rad) * Math.cos(c * rad) * t * t)));
+    }
+    return sum;
+  }
+  // Douglas-Peucker sans récursion (une trace peut avoir des dizaines de milliers de points), tolérance en mètres
+  function thin(pts, tol) {
+    const ky = 111195, kx = ky * Math.cos(pts[0][0] * Math.PI / 180);
+    const keep = new Uint8Array(pts.length), todo = [[0, pts.length - 1]];
+    keep[0] = keep[pts.length - 1] = 1;
+    while (todo.length) {
+      const [a, b] = todo.pop(), dx = (pts[b][1] - pts[a][1]) * kx, dy = (pts[b][0] - pts[a][0]) * ky, l2 = dx * dx + dy * dy;
+      let far = tol, at = -1;
+      for (let i = a + 1; i < b; i++) {
+        const x = (pts[i][1] - pts[a][1]) * kx, y = (pts[i][0] - pts[a][0]) * ky;
+        const u = l2 ? Math.max(0, Math.min(1, (x * dx + y * dy) / l2)) : 0, d = Math.hypot(x - u * dx, y - u * dy);
+        if (d > far) { far = d; at = i; }
+      }
+      if (at > 0) { keep[at] = 1; todo.push([a, at], [at, b]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  }
+  // trace allégée : écarts de 3 m au plus, davantage s'il le faut pour tenir en max points ; 5 décimales
+  function simplify(pts, max) {
+    if (pts.length < 2) return [];
+    let out = thin(pts, 3);
+    for (let tol = 6; out.length > max; tol *= 2) out = thin(pts, tol);
+    return out.map(p => [round5(p[0]), round5(p[1])]);
+  }
+  return { length, simplify, TILE, MINZ, MAXZ, project, unproject, round5, tiles, tileURL, clampLat };
 })();
 if (typeof module !== 'undefined') module.exports = GeoMath;
 

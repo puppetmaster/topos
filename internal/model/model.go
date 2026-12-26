@@ -120,8 +120,10 @@ type Site struct {
 	Location    *Location `yaml:"location,omitempty"`
 	// Parking : parking de départ de l'approche ; Foot : point d'accès au pied de
 	// la falaise (départ des secteurs). Tous deux facultatifs, en WGS 84.
-	Parking  *Location `yaml:"parking,omitempty"`
-	Foot     *Location `yaml:"foot,omitempty"`
+	Parking *Location `yaml:"parking,omitempty"`
+	Foot    *Location `yaml:"foot,omitempty"`
+	// Trail : sentier d'approche (format 9, voir trail.go).
+	Trail    Trail     `yaml:"trail,omitempty"`
 	Panorama *Panorama `yaml:"panorama,omitempty"`
 	// Thumb : vignette du site (cartes de l'accueil, en-tête), relative au dossier du
 	// site ; vide = la première photo de ses secteurs. ThumbAbs : chemin résolu.
@@ -312,6 +314,8 @@ type Sector struct {
 	Description string `yaml:"description,omitempty"`
 	Approach    string `yaml:"approach,omitempty"`
 	Orientation string `yaml:"orientation,omitempty"`
+	// Foot : départ du secteur, au pied de ses voies (WGS 84, format 9).
+	Foot *Location `yaml:"foot,omitempty"`
 	// PDFLayout : disposition du secteur dans le PDF (voir SectorLayouts) ; vide = auto.
 	PDFLayout string `yaml:"pdf_layout,omitempty"`
 	// PDFPhotos : mise en page des photos d'un secteur qui en a plusieurs (voir SectorPhotoLayouts) ; vide = auto.

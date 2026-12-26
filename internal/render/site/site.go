@@ -442,6 +442,9 @@ func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page 
 		}
 	}
 	for _, sv := range page.Sites {
+		if err := writeGPX(root, page.Dir, t.Site(sv.Slug), page.Multi, page.Labels); err != nil {
+			return err
+		}
 		if page.Multi {
 			stp := *page
 			stp.Root = "../"
@@ -854,21 +857,34 @@ func loadTemplates(th *theme.Theme) (*template.Template, error) {
 	return root, nil
 }
 
-// accessView prépare la section « Accès » d'un site : nil sans parking ni pied de falaise.
-func accessView(st *model.Site, labels map[string]string) *AccessView {
-	if !render.HasAccess(st) {
+// accessView prépare la section « Accès » d'un site : nil sans parking, pied de falaise, sentier ni départ de secteur.
+func accessView(st *model.Site, lang string, labels map[string]string) *AccessView {
+	if !hasGPX(st) {
 		return nil
 	}
-	av := &AccessView{Labels: labels}
+	av := &AccessView{Labels: labels, GPX: gpxFile}
 	for _, ap := range render.AccessPoints(st) {
-		l := ap.Loc
-		av.Points = append(av.Points, PointView{
-			Kind: ap.Kind, Title: labels[pointTitleKey(ap.Kind)], RouteLabel: labels["route_"+ap.Kind],
-			Coords: render.Coords(l), Geo: template.URL(render.GeoURI(l)),
-			Place: render.OSMPlace(l), OSM: render.OSMRoute(l), Google: render.GoogleRoute(l),
-		})
+		av.Points = append(av.Points, pointView(ap.Loc, ap.Kind, labels[pointTitleKey(ap.Kind)], labels["route_"+ap.Kind]))
+	}
+	if len(st.Trail) > 0 {
+		av.Trail = trailLength(st.Trail, lang)
 	}
 	return av
+}
+
+// sectorAccess : départ d'un secteur (page du secteur) ; nil sans `foot:`. gpx : fichier du site, vu de cette page.
+func sectorAccess(s *model.Sector, gpx string, labels map[string]string) *AccessView {
+	if s.Foot == nil {
+		return nil
+	}
+	return &AccessView{Labels: labels, GPX: gpx, Folded: true,
+		Points: []PointView{pointView(s.Foot, "sector", labels["sector_foot"], labels["route_sector"])}}
+}
+
+func pointView(l *model.Location, kind, title, route string) PointView {
+	return PointView{Kind: kind, Title: title, RouteLabel: route,
+		Coords: render.Coords(l), Geo: template.URL(render.GeoURI(l)), //nolint:gosec // URI geo: faite de deux nombres
+		Place: render.OSMPlace(l), OSM: render.OSMRoute(l), Google: render.GoogleRoute(l)}
 }
 
 func pointTitleKey(kind string) string {

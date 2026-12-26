@@ -138,6 +138,7 @@ function loadFrom(d) {
   HIST.path = d.path || ''; HIST.beforeRestore = () => AS.flush(); // historique : ce secteur, enregistré d'abord
   S.approach = d.approach || ''; S.orientation = d.orientation || ''; S.pdfLayout = d.pdf_layout || 'auto'; S.pdfPhotos = d.pdf_photos || 'auto';
   S.pageBreaks = (d.page_breaks || []).join(', '); // « Sauts de page avant les voies » : numéros séparés par des virgules
+  S.foot = S.footOk = geoText(d.foot); S.near = [{ ...d.site_parking, label: tr('Parking') }, { ...d.site_foot, label: tr('Pied de la falaise') }];
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
   S.choiceZone = d.choice_zone || null; // zone nette imprimée du zoom des fiches (mm), pour les proportions du cadre
   S.illOrig = new Map(); S.pitchOrig = new Map();
@@ -205,7 +206,7 @@ const illWidthPct = il => il.width || ILL_W_COL;
 const pageBreakList = t => [...new Set(String(t || '').split(/[\s,;]+/).filter(Boolean))];
 
 const payload = () => (syncFrom(), {
-  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, pdf_photos: S.pdfPhotos === 'auto' ? '' : S.pdfPhotos, page_breaks: pageBreakList(S.pageBreaks), warning: S.warning,
+  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, foot: geoBody(geoErr(S.foot) ? S.footOk : S.foot), pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, pdf_photos: S.pdfPhotos === 'auto' ? '' : S.pdfPhotos, page_breaks: pageBreakList(S.pageBreaks), warning: S.warning,
   routes: S.routes.map(r => ({
     orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
     num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
@@ -336,11 +337,11 @@ const photo = () => S.photos.find(p => p.id === S.photoId) || null;
 
 
 // ----- historique -----
-const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, pdfPhotos: S.pdfPhotos, pageBreaks: S.pageBreaks, warning: S.warning, routes: S.routes, borders: borders(), abbr: S.abbr, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
+const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, foot: S.foot, footOk: S.footOk, pdfLayout: S.pdfLayout, pdfPhotos: S.pdfPhotos, pageBreaks: S.pageBreaks, warning: S.warning, routes: S.routes, borders: borders(), abbr: S.abbr, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
 
 function restore(js) {
   const d = JSON.parse(js);
-  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pdfPhotos = d.pdfPhotos || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes.map(mkRoute); S.borders = (d.borders || []).map(mkRoute); S.abbr = d.abbr || ''; S.illustrations = d.illustrations;
+  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.foot = d.foot || ''; S.footOk = d.footOk || ''; S.pdfLayout = d.pdfLayout || 'auto'; S.pdfPhotos = d.pdfPhotos || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes.map(mkRoute); S.borders = (d.borders || []).map(mkRoute); S.abbr = d.abbr || ''; S.illustrations = d.illustrations;
   // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
   S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
   S.refKey = null;
@@ -377,7 +378,7 @@ function redo() {
 
 function initState() {
   S = {
-    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file, choiceZone: null,
+    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', foot: '', footOk: '', near: [], warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file, choiceZone: null,
     photoId: null, sel: null, selPts: [], hoverPt: null,
     magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, chain: false, chainDone: null, startDraw: null,
     // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | annot (Annoter) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)

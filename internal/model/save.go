@@ -129,6 +129,9 @@ type SectorEdit struct {
 	// Approach, Orientation, Warning : nil = ne pas toucher ; chaîne vide = retirer la clé.
 	Approach    *string `json:"approach,omitempty"`
 	Orientation *string `json:"orientation,omitempty"`
+	// Foot : départ du secteur, écrit si FootSet (nil : clé retirée).
+	Foot    *Location `json:"foot,omitempty"`
+	FootSet bool      `json:"-"`
 	// PDFLayout : disposition dans le PDF (auto | compact | split) ; nil = ne pas toucher, "" ou auto = retirée.
 	PDFLayout *string `json:"pdf_layout,omitempty"`
 	// PDFPhotos : mise en page des photos (auto | together | each) ; nil = ne pas toucher, "" ou auto = retirée.
@@ -188,7 +191,7 @@ type RefEdit struct {
 }
 
 var (
-	sectorKeyOrder = []string{"name", "abbr", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes", "borders"}
+	sectorKeyOrder = []string{"name", "abbr", "warning", "description", "approach", "orientation", "foot", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes", "borders"}
 	borderKeyOrder = []string{"sector", "route", "line"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "choice", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "join", "starts", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size", "style"}
@@ -465,6 +468,14 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	}
 	if e.Orientation != nil {
 		setStr(root, "orientation", strings.TrimSpace(*e.Orientation), true, sectorKeyOrder)
+	}
+	if e.FootSet {
+		if e.Foot != nil {
+			if err := CheckLocation(e.Foot.Lat, e.Foot.Lon); err != nil {
+				return i18n.Errorf("départ du secteur : %w", err)
+			}
+		}
+		setGeo(root, "foot", e.Foot, sectorKeyOrder)
 	}
 	if e.PDFLayout != nil {
 		lay := strings.TrimSpace(*e.PDFLayout)

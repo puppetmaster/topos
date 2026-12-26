@@ -491,7 +491,10 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .point-menu { position: absolute; right: 0; top: calc(100% + .25rem); z-index: 20; min-width: 13rem; padding: .35rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .18); }
 .point-menu a { display: block; padding: .55rem .7rem; border-radius: 8px; color: var(--fg); text-decoration: none; }
 .point-menu a:hover, .point-menu a:focus-visible { background: color-mix(in srgb, var(--ocre) 14%, transparent); }
-@media print { .point-go, .point-more { display: none !important; } .access > summary::after { display: none; } }
+.access-gpx { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin: .75rem 0 0; }
+.sector-head .access { margin: 1rem 0 0; }
+.sector-head .access > summary h2 { font-size: 1.05rem; }
+@media print { .access-gpx .button,.point-go, .point-more { display: none !important; } .access > summary::after { display: none; } }
 
 /* indication hors ligne (pied de page) */
 .offline { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }

@@ -66,7 +66,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |
 | 7 | 0.25 | Arrivée commune d'un [tracé](#tracé) (`join:`) : un départ variant qui rejoint une autre voie. L'éditeur écrit `format: 7` dès qu'un secteur enregistré en a une. |
 | 8 | 0.27 | Annotations : traits `linkup` et `trait` (`style`), panneaux `passage_interdit`, `secours`, `bivouac`, `soleil` et dessins du terrain, de `sapin` à `grimpeur` (`picto`), voir [Annotation](#annotation). L'éditeur écrit `format: 8` dès qu'un secteur ou un panorama enregistré en emploie un. |
-| 9 | 0.28 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`). L'éditeur écrit `format: 9` dès qu'il l'enregistre. |
+| 9 | 0.28 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`) ; sentier d'approche (`trail:` de `site.yaml`) et départ d'un secteur (`foot:`). L'éditeur écrit `format: 9` dès qu'il en enregistre un. |
 
 ## Organisation des dossiers
 
@@ -195,6 +195,7 @@ machine.
 | `location` | `{ lat, lon }` | | Position générale du site (lien « Voir sur la carte »). |
 | `parking` | `{ lat, lon }` | | Parking de départ de l'approche. |
 | `foot` | `{ lat, lon }` | | Point d'accès au pied de la falaise. |
+| `trail` | liste de points `[lat, lon]` | | Sentier d'approche, du parking à la falaise (format 9) : 2 à 500 points. L'éditeur l'importe d'un fichier GPX. |
 | `panorama` | [Panorama](#panorama) | | Vue d'ensemble du site. |
 | `thumb` | chemin | première photo des secteurs | Vignette du site (accueil, en-tête). |
 | `cover` | chemin | | Couverture du site : ouvre le site dans le PDF du topo complet (une page pleine avant sa présentation) et fait la couverture du PDF du site seul. Sans elle ni `cover_design` : pas de page de couverture, et le PDF du site seul a une couverture générée. |
@@ -202,7 +203,8 @@ machine.
 | `pages` | liste de [Page](#page-libre) | | Pages libres du site. |
 | `sectors` | liste de noms de fichiers | ordre alphabétique | Ordre des secteurs (`01-mur.yaml`). |
 
-Avec `parking` ou `foot`, le site web a une section « Accès » et le PDF un code QR d'itinéraire.
+Avec `parking` ou `foot`, le site web a une section « Accès » et le PDF un code QR d'itinéraire. Avec l'un d'eux, `trail` ou
+le `foot` d'un secteur, le site web publie aussi un fichier GPX (`acces.gpx`).
 
 ### Page libre
 
@@ -226,6 +228,7 @@ pages:
 | `description` | Markdown | | Présentation. |
 | `approach` | Markdown | | Accès au secteur. |
 | `orientation` | texte | | Orientation de la paroi (`Sud-Est`). |
+| `foot` | `{ lat, lon }` | | Départ du secteur, au pied de ses voies (format 9). |
 | `pdf_layout` | `auto` \| `compact` \| `split` \| `above` | `auto` | Disposition photo et liste dans le PDF. |
 | `pdf_photos` | `auto` \| `together` \| `each` | `auto` | Mise en page d'un secteur à plusieurs photos. |
 | `page_breaks` | liste de numéros de voie | | La liste du PDF change de page avant ces voies. |

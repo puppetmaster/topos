@@ -15,6 +15,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Site : lien « Signaler » sur chaque voie et en pied de page. Il prépare un message avec la voie, le secteur et l'édition
   du topo, vers une adresse e-mail, un dépôt GitHub ou Codeberg, ou un formulaire (`report:` de `topo.yaml`, format 9 ;
   carte « Signaler une erreur » des informations du topo). Sans réglage, aucun lien.
+- Accès : le **sentier d'approche** s'importe d'un fichier GPX (informations du site) et chaque secteur a son **point de
+  départ** (onglet Infos), avec son itinéraire sur la page du secteur. Le site publié propose un **fichier GPX** par site
+  (parking, pied, départs des secteurs, sentier), disponible aussi hors ligne (`trail:` et `foot:`, format 9).
 - Application Android : « Prendre une photo » ouvre l'appareil photo ; l'original reste dans la galerie.
 
 ### Corrigé

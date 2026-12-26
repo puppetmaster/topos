@@ -113,7 +113,7 @@ func DiffSector(old, new []byte) (SectorDiff, error) {
 		va, vb string
 	}{
 		{"nom", a.Name, b.Name}, {"description", a.Description, b.Description}, {"accès", a.Approach, b.Approach},
-		{"orientation", a.Orientation, b.Orientation}, {"avertissement", a.Warning, b.Warning},
+		{"orientation", a.Orientation, b.Orientation}, {"départ", yamlOf(a.Foot), yamlOf(b.Foot)}, {"avertissement", a.Warning, b.Warning},
 		{"abréviation", a.Abbr, b.Abbr}, {"mise en page PDF", a.PDFLayout, b.PDFLayout}, {"photos du PDF", a.PDFPhotos, b.PDFPhotos},
 		{"sauts de page", strings.Join(a.PageBreaks, ","), strings.Join(b.PageBreaks, ",")},
 	} {
