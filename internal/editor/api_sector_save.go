@@ -423,6 +423,9 @@ func routeEdit(t *model.Topo, rj routeJSON, photoIDs map[string]bool) (model.Rou
 	default:
 		return model.RouteEdit{}, badReqf("voie %q : statut %q inconnu", rj.Num, rj.Status)
 	}
+	if rj.UID != "" && !model.ValidRouteID(rj.UID) {
+		return model.RouteEdit{}, badReqf("voie %q : identifiant %q invalide", rj.Num, rj.UID)
+	}
 	var warnText *string
 	if rj.Warning != nil {
 		w, err := checkWarning(fmt.Sprintf("voie %q : avertissement", rj.Num), *rj.Warning)
@@ -432,7 +435,7 @@ func routeEdit(t *model.Topo, rj routeJSON, photoIDs map[string]bool) (model.Rou
 		warnText = &w
 	}
 	re := model.RouteEdit{WarningText: warnText, Orig: rj.Orig, Route: model.Route{
-		Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
+		ID: rj.UID, Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
 		Description: rj.Description, Openers: rj.Openers, Status: rj.Status, Length: rj.Length,
 	}}
 	if rj.Pitches != nil {

@@ -155,7 +155,7 @@ const newRouteName = () => (topo && topo.newRouteName) || 'Nouvelle voie';
 // Outil Tracer sans voie choisie : le premier clic crée la voie (numéro suivant), dans la même étape d'annulation
 // que son premier point. Son nom se saisit à la fin du tracé.
 function newDrawnRoute() {
-  const nr = mkRoute({ id: uid++, num: nextNum(), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, uid: newRouteUID(), num: nextNum(), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyGrade(nr);
   S.routes.push(nr);
   selectRoute(nr.id);
@@ -512,7 +512,7 @@ function addRoute(keepMode) {
   let plan = i >= 0 && i < S.routes.length - 1 ? Renum.planInsert(S.routes, S.routes[i].num) : null;
   if (plan && Renum.conflicts(S.routes, plan.changes)) plan = null; // jamais de doublon : numéro suivant, sans décalage
   const changes = plan ? plan.changes : [];
-  const nr = mkRoute({ id: uid++, num: plan ? plan.num : nextNum(), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, uid: newRouteUID(), num: plan ? plan.num : nextNum(), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyNums(changes);
   applyGrade(nr);
   S.routes.splice(i >= 0 ? i + 1 : S.routes.length, 0, nr);
@@ -546,7 +546,7 @@ function addVariant() {
   pushHistory();
   let at = S.routes.indexOf(r);
   for (let j = at + 1; j < S.routes.length; j++) { const q = Renum.parse(S.routes[j].num); if (q && q.base === p.base && q.suffix) at = j; else break; }
-  const nr = mkRoute({ id: uid++, num: Renum.fmt(p.base, s), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, uid: newRouteUID(), num: Renum.fmt(p.base, s), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyGrade(nr);
   S.routes.splice(at + 1, 0, nr);
   selectRoute(nr.id);

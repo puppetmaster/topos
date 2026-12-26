@@ -516,8 +516,10 @@ func sharedFiles(html []byte, root, dir string) []byte {
 }
 
 type builder struct {
-	rc   *render.Context
-	root *os.Root
+	uids   map[*model.Route]string // voir routeUID
+	uidsOf *model.Topo
+	rc     *render.Context
+	root   *os.Root
 	// cached : images (variante précachée, 800 px) que le service worker précharge.
 	cached []string
 	// published : variante du cache d'images -> fichier déjà publié (dédoublonnage).

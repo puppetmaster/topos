@@ -66,7 +66,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |
 | 7 | 0.25 | Arrivée commune d'un [tracé](#tracé) (`join:`) : un départ variant qui rejoint une autre voie. L'éditeur écrit `format: 7` dès qu'un secteur enregistré en a une. |
 | 8 | 0.27 | Annotations : traits `linkup` et `trait` (`style`), panneaux `passage_interdit`, `secours`, `bivouac`, `soleil` et dessins du terrain, de `sapin` à `grimpeur` (`picto`), voir [Annotation](#annotation). L'éditeur écrit `format: 8` dès qu'un secteur ou un panorama enregistré en emploie un. |
-| 9 | 0.28 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`) ; sentier d'approche (`trail:` de `site.yaml`) et départ d'un secteur (`foot:`). L'éditeur écrit `format: 9` dès qu'il en enregistre un. |
+| 9 | 0.28 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`) ; sentier d'approche (`trail:` de `site.yaml`) et départ d'un secteur (`foot:`) ; identifiant caché des voies (`id:`). L'éditeur écrit `format: 9` dès qu'il en enregistre un, donc au premier enregistrement d'un secteur qui a des voies. |
 
 ## Organisation des dossiers
 
@@ -358,6 +358,7 @@ Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'�
 
 | Clé | Type | Défaut | Description |
 |---|---|---|---|
+| `id` | texte | calculé | Identifiant caché, écrit par l'éditeur (format 9) : une lettre, puis des lettres minuscules et des chiffres, unique dans le topo. Le carnet de la page web s'en sert pour suivre la voie ; ne le changez pas, et retirez-le d'une voie que vous copiez. |
 | `num` | texte | **obligatoire** | Numéro, unique dans le secteur. À guillemeter (`"12"`, `"12b"`). |
 | `name` | texte | **obligatoire** | Nom. |
 | `grade` | cotation | cotation la plus haute des longueurs | Cotation, dans le système du topo (`6a+`, `V+`, `5.10a`, `7A`). |

@@ -52,7 +52,9 @@ type lineJSON struct {
 }
 
 type routeJSON struct {
-	Orig        int      `json:"orig"`
+	Orig int `json:"orig"`
+	// UID : identifiant caché de la voie (model.Route.ID) ; à l'enregistrement, vide = inchangé.
+	UID         string   `json:"uid"`
 	Num         string   `json:"num"`
 	Name        string   `json:"name"`
 	Grade       string   `json:"grade"`

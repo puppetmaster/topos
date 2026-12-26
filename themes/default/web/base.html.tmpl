@@ -66,6 +66,41 @@
 </footer>
 {{end}}
 
+{{/* Carnet personnel (topo.js) : fenêtre d'une voie, sur la page d'un secteur ; bilan et filtre, dans l'index. */}}
+{{define "logdialog"}}<dialog class="log-dialog" data-log-dialog aria-labelledby="log-title" data-l-open="{{.Labels.log}}" data-l-done="{{.Labels.log_done}}" data-l-todo="{{.Labels.log_todo}}" data-l-error="{{.Labels.log_error}}">
+  <form method="dialog">
+    <h2 id="log-title"></h2>
+    <fieldset><legend class="sr-only">{{.Labels.log}}</legend>
+      <label><input type="radio" name="s" value="done"> {{.Labels.log_done}}</label>
+      <label><input type="radio" name="s" value="todo"> {{.Labels.log_todo}}</label>
+      <label><input type="radio" name="s" value=""> {{.Labels.log_none}}</label>
+    </fieldset>
+    <label class="log-date">{{.Labels.log_date}} <input type="date" name="d"></label>
+    <label class="log-note">{{.Labels.log_note}} <textarea name="n" rows="3" maxlength="2000"></textarea></label>
+    <p class="log-private">{{.Labels.log_private}}</p>
+    <p class="log-actions"><button type="button" class="button secondary" data-log-cancel>{{.Labels.cancel}}</button> <button type="submit" class="button">{{.Labels.save}}</button></p>
+  </form>
+</dialog>{{end}}
+
+{{define "logbook"}}<details class="logbook" data-logbook hidden data-l-done="{{.Labels.log_done}}" data-l-todo="{{.Labels.log_todo}}" data-l-count-done="{{.Labels.log_count_done}}{{.Labels.colon}}" data-l-count-todo="{{.Labels.log_todo}}{{.Labels.colon}}" data-l-bad="{{.Labels.log_bad}}" data-l-loaded="{{.Labels.log_loaded}}{{.Labels.colon}}">
+    <summary>{{.Labels.log_mine}}<span data-log-sum></span></summary>
+    <p class="log-private" data-log-empty>{{.Labels.log_empty}}</p>
+    <div class="log-tools">
+    <label data-log-filter-box>{{.Labels.log_show}} <select data-log-filter>
+      <option value="">{{.Labels.route_index}}</option>
+      <option value="done">{{.Labels.log_count_done}}</option>
+      <option value="todo">{{.Labels.log_todo}}</option>
+      <option value="new">{{.Labels.log_new}}</option>
+    </select></label>
+    <button type="button" class="log-link" data-log-export>{{.Labels.log_export}}</button>
+    <button type="button" class="log-link" data-log-import>{{.Labels.log_import}}</button>
+    <input type="file" accept=".json,application/json" data-log-file hidden>
+    </div>
+    <p class="log-private" role="status" data-log-status></p>
+    <p class="log-private">{{.Labels.log_private}} {{.Labels.log_backup}}</p>
+    <details data-log-lost hidden><summary>{{.Labels.log_lost}}</summary><ul></ul></details>
+  </details>{{end}}
+
 {{define "warnbanner"}}<div class="warning" role="note" aria-label="{{.Label}}"><span class="warn-sign" aria-hidden="true"></span><div class="warn-body"><strong class="warn-word">{{.Label}}</strong><ul>{{range .Items}}<li>{{if .Prefix}}<strong>{{.Prefix}}{{$.Colon}}</strong> {{end}}{{.Text}}</li>{{end}}</ul></div></div>{{end}}
 
 {{define "warnsign"}}<span class="warn-sign" role="img" aria-label="{{.}}" title="{{.}}"></span>{{end}}

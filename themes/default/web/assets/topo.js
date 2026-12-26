@@ -23,6 +23,127 @@
   }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* ---------- carnet personnel : voies faites ou à faire, date et note ---------- */
+  // Gardé dans le navigateur (localStorage), jamais envoyé. Une clé par topo : plusieurs topos partagent parfois une
+  // origine (GitHub Pages) ; la racine est celle des fichiers communs, la même dans toutes les langues.
+  // Une voie est retrouvée par son identifiant caché (data-uid) : renommée, renumérotée ou changée de secteur, elle
+  // garde son entrée.
+  var logbook = (function () {
+    var css = /** @type {HTMLLinkElement | null} */ ($('link[rel="stylesheet"][href$="assets/style.css"]'));
+    var root = new URL('../', css ? css.href : location.href).pathname;
+    var KEY = 'croquis:carnet:' + root;
+    var DATE = /^\d{4}-\d\d-\d\d$/;
+    var str = function (v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; };
+    // entrées valables de o seulement (fichier choisi par la personne, ou stockage abîmé)
+    var clean = function (o) {
+      var out = new Map(), src = o && o.v === 1 && o.routes && typeof o.routes === 'object' ? o.routes : null;
+      if (!src) return null;
+      Object.keys(src).forEach(function (k) {
+        var e = src[k];
+        if (!e || k.length > 64 || (e.s !== 'done' && e.s !== 'todo')) return;
+        out.set(k, { s: e.s, d: DATE.test(e.d) ? e.d : '', n: str(e.n, 2000), name: str(e.name, 200), t: +e.t || 0 });
+      });
+      return out;
+    };
+    var read = function () {
+      try { return clean(JSON.parse(localStorage.getItem(KEY) || 'null')) || new Map(); } catch (e) { return new Map(); }
+    };
+    var text = function (m) {
+      // pas d'affectation out[k] : une clé « __proto__ » venue d'un fichier s'y perdrait
+      return JSON.stringify({ v: 1, topo: document.title, routes: Object.fromEntries(m) });
+    };
+    var write = function (m) { localStorage.setItem(KEY, text(m)); };
+    var usable = true;
+    try { localStorage.setItem(KEY + ':essai', '1'); localStorage.removeItem(KEY + ':essai'); } catch (e) { usable = false; }
+    var day = function (d) { // 2026-06-01 → date courte de la langue de la page
+      if (!d) return '';
+      var p = d.split('-');
+      try { return new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString(document.documentElement.lang); } catch (e) { return d; }
+    };
+    return { usable: usable, KEY: KEY, read: read, write: write, clean: clean, text: text, day: day };
+  })();
+
+  // page secteur : une case par voie, une fenêtre pour toutes
+  var logDlg = /** @type {HTMLDialogElement | null} */ ($('[data-log-dialog]'));
+  if (logDlg && logbook.usable && typeof logDlg.showModal === 'function' && $('.route[data-uid]')) {
+    var logForm = $('form', logDlg), logCur = null, logItems = [], logById = {};
+    $$('.route[data-uid]').forEach(function (li) {
+      var id = li.dataset.uid, it = logById[id];
+      if (!it) {
+        it = logById[id] = { key: id, name: $('.route-name', li).textContent, num: $('.route-num', li).textContent, lis: [] };
+        logItems.push(it);
+      }
+      // une case (« faite », à la date du jour) et, à côté, la date ou « ⋯ » : le détail (note, autre date, à faire)
+      var box = document.createElement('span'), b = document.createElement('button'), label = document.createElement('label'), c = document.createElement('input'), note = document.createElement('p');
+      box.className = 'route-log';
+      b.type = 'button'; b.className = 'route-log-more';
+      c.type = 'checkbox'; c.setAttribute('aria-label', logDlg.dataset.lDone + ', ' + it.name); label.title = logDlg.dataset.lDone;
+      label.appendChild(c); box.append(b, label);
+      note.className = 'route-log-note'; note.hidden = true;
+      it.lis.push({ b: b, c: c, note: note });
+      $('.route-foot', li).appendChild(box);
+      li.appendChild(note);
+      [box, note].forEach(function (el) { el.addEventListener('click', function (e) { e.stopPropagation(); }); });
+      b.addEventListener('click', function () { openLog(it); });
+      c.addEventListener('change', function () {
+        var m = logbook.read(), e = m.get(it.key);
+        // décocher effacerait la note : la fenêtre demande
+        if (!c.checked && e && e.n) { c.checked = true; openLog(it, ''); return; }
+        if (c.checked) m.set(it.key, { s: 'done', d: today(), n: e ? e.n : '', name: logName(it), t: Date.now() });
+        else m.delete(it.key);
+        saveLog(m);
+      });
+    });
+    var today = function () { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+    var logName = function (it) { return (it.num + ' ' + it.name).trim(); };
+    var saveLog = function (m) {
+      var ok = true;
+      try { logbook.write(m); } catch (e) { ok = false; window.alert(logDlg.dataset.lError); }
+      paintLog();
+      return ok;
+    };
+    var paintLog = function () {
+      var m = logbook.read();
+      logItems.forEach(function (it) {
+        var e = m.get(it.key), done = !!e && e.s === 'done';
+        var txt = !e ? '⋯' : done ? logbook.day(e.d) || '⋯' : logDlg.dataset.lTodo;
+        it.lis.forEach(function (x) {
+          x.c.checked = done;
+          x.b.textContent = txt;
+          x.b.setAttribute('aria-label', logDlg.dataset.lOpen + ', ' + it.name + (e && txt !== '⋯' ? ' : ' + txt : ''));
+          x.b.title = logDlg.dataset.lOpen;
+          x.note.textContent = e ? e.n : '';
+          x.note.hidden = !e || !e.n;
+        });
+      });
+    };
+    var logDate = function () { $('.log-date', logDlg).hidden = logForm.elements.s.value !== 'done'; };
+    var openLog = function (it, state) {
+      var e = logbook.read().get(it.key);
+      logCur = it;
+      $('h2', logDlg).textContent = logName(it);
+      var st = state != null ? state : e ? e.s : 'done';
+      $$('[name=s]', logForm).forEach(function (x) { x.checked = x.value === st; });
+      logForm.elements.d.value = e && e.d ? e.d : today();
+      logForm.elements.n.value = e ? e.n : '';
+      logDate();
+      logDlg.showModal();
+    };
+    logForm.addEventListener('change', logDate);
+    logForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = logForm.elements, m = logbook.read(), s = f.s.value; // relu : un autre onglet a pu écrire
+      if (s) m.set(logCur.key, { s: s, d: s === 'done' ? f.d.value : '', n: f.n.value.trim(), name: logName(logCur), t: Date.now() });
+      else m.delete(logCur.key);
+      if (saveLog(m)) logDlg.close();
+    });
+    $('[data-log-cancel]', logDlg).addEventListener('click', function () { logDlg.close(); });
+    logDlg.addEventListener('click', function (e) { if (e.target === logDlg) logDlg.close(); });
+    window.addEventListener('storage', function (e) { if (e.key === logbook.KEY) paintLog(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) paintLog(); });
+    paintLog();
+  }
+
   /* ---------- page secteur : voie <-> tracé ---------- */
   var routes = $$('.route');
   if (routes.length) {
@@ -474,6 +595,7 @@
       if (onlyMulti && onlyMulti.checked) p.set('gv', '1');
       if (onlyWarn && onlyWarn.checked) p.set('warn', '1');
       if (hideClosed && hideClosed.checked) p.set('open', '1');
+      if (logSel && logSel.value) p.set('log', logSel.value);
       var s = p.toString();
       try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { /* adresse non modifiable */ }
     };
@@ -499,6 +621,7 @@
         if (ok && onlyMulti && onlyMulti.checked) ok = 'multi' in d;
         if (ok && onlyWarn && onlyWarn.checked) ok = 'warn' in d;
         if (ok && hideClosed && hideClosed.checked) ok = !d.status;
+        if (ok && logSel && logSel.value) ok = logSel.value === (d.log || 'new');
         r.classList.toggle('is-off', !ok);
         if (ok) n++;
       });
@@ -545,6 +668,7 @@
       if (lenMax) lenMax.value = '';
       [gMin, gMax].forEach(function (el) { if (el) el.value = ''; });
       [onlyMulti, onlyWarn, hideClosed].forEach(function (el) { if (el) el.checked = false; });
+      if (logSel) logSel.value = '';
       update();
       q.focus();
     });
@@ -565,6 +689,69 @@
         else if (e.key === 'ArrowUp') (i > 0 ? links[i - 1] : q).focus();
       }
     });
+    // carnet personnel : bilan, marques dans la liste, filtre, fichier de sauvegarde
+    var logBox = $('[data-logbook]'), logSel = null;
+    if (logBox && logbook.usable) {
+      var logKeys = rows.map(function (r) { return r.dataset.uid; });
+      var logStatus = $('[data-log-status]', logBox), logFile = $('[data-log-file]', logBox), logLost = $('[data-log-lost]', logBox);
+      logSel = $('[data-log-filter]', logBox);
+      var paintIndex = function () {
+        var m = logbook.read(), n = { done: 0, todo: 0 }, L = logBox.dataset;
+        m.forEach(function (e) { n[e.s]++; });
+        rows.forEach(function (r, i) {
+          var e = m.get(logKeys[i]), mark = $('.log-mark', r);
+          if (mark) mark.remove();
+          if (!e) { delete r.dataset.log; return; }
+          r.dataset.log = e.s;
+          mark = document.createElement('span');
+          mark.className = 'log-mark is-' + e.s;
+          mark.textContent = logBox.getAttribute('data-l-' + e.s) + (e.d ? ' · ' + logbook.day(e.d) : '');
+          if (e.n) mark.title = e.n;
+          $('.row-name', r).append(' ', mark);
+        });
+        $('[data-log-sum]', logBox).textContent = m.size ? ' · ' + L.lCountDone + ' ' + n.done + ' · ' + L.lCountTodo + ' ' + n.todo : '';
+        $('[data-log-empty]', logBox).hidden = !!m.size;
+        $('[data-log-filter-box]', logBox).hidden = $('[data-log-export]', logBox).hidden = !m.size;
+        if (!m.size) logSel.value = '';
+        logSel.disabled = !m.size;
+        // voies du carnet que le topo n'a plus (retirées) : gardées et montrées
+        var lost = [];
+        m.forEach(function (e, k) { if (logKeys.indexOf(k) < 0) lost.push(e); });
+        logLost.hidden = !lost.length;
+        $('ul', logLost).textContent = '';
+        lost.forEach(function (e) {
+          var li = document.createElement('li');
+          li.textContent = [e.name, logBox.getAttribute('data-l-' + e.s), logbook.day(e.d), e.n].filter(Boolean).join(' · ');
+          $('ul', logLost).appendChild(li);
+        });
+      };
+      logSel.addEventListener('change', function () { update(); });
+      $('[data-log-export]', logBox).addEventListener('click', function () {
+        var a = document.createElement('a'), url = URL.createObjectURL(new Blob([logbook.text(logbook.read())], { type: 'application/json' }));
+        a.href = url; a.download = 'carnet.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+      });
+      $('[data-log-import]', logBox).addEventListener('click', function () { logFile.click(); });
+      logFile.addEventListener('change', function () {
+        var f = logFile.files[0];
+        logFile.value = '';
+        if (!f) return;
+        (f.size > 5e6 ? Promise.reject(new Error('taille')) : f.text()).then(function (txt) {
+          var add = logbook.clean(JSON.parse(txt)), m = logbook.read(), n = 0;
+          if (!add) throw new Error('format');
+          // une voie des deux côtés : la modification la plus récente l'emporte
+          add.forEach(function (e, k) { var cur = m.get(k); if (!cur || e.t > cur.t) { m.set(k, e); n++; } });
+          logbook.write(m);
+          paintIndex(); update();
+          logStatus.textContent = logBox.dataset.lLoaded + ' ' + n;
+        }).catch(function () { logStatus.textContent = logBox.dataset.lBad; });
+      });
+      window.addEventListener('storage', function (e) { if (e.key === logbook.KEY) { paintIndex(); update(); } });
+      window.addEventListener('pageshow', function (e) { if (e.persisted) { paintIndex(); update(); } });
+      logBox.hidden = false;
+      paintIndex();
+    }
     // état initial depuis l'adresse
     var params = new URLSearchParams(location.search);
     q.value = params.get('q') || '';
@@ -585,6 +772,7 @@
     if (onlyMulti) onlyMulti.checked = params.get('gv') === '1';
     if (onlyWarn) onlyWarn.checked = params.get('warn') === '1';
     if (hideClosed) hideClosed.checked = params.get('open') === '1';
+    if (logSel && !logSel.disabled && /^(done|todo|new)$/.test(params.get('log') || '')) { logSel.value = params.get('log'); logBox.open = true; }
     update(true);
     // grand écran, ou filtre déjà actif (lien partagé) : filtres dépliés d'emblée
     if (more && (moreCount.textContent || !window.matchMedia || window.matchMedia('(min-width: 700px)').matches)) more.open = true;

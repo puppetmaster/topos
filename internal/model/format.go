@@ -80,6 +80,11 @@ func (s *Sector) FormatNeeded() int {
 	if s.Foot != nil {
 		return FormatAccess
 	}
+	for _, r := range s.Routes {
+		if r.ID != "" {
+			return FormatRouteID
+		}
+	}
 	for i := range s.Photos {
 		if AnnotFormat(s.Photos[i].Annotations) >= FormatAnnot {
 			return FormatAnnot
