@@ -533,6 +533,8 @@ func (il Illustration) Legacy() bool {
 
 // Route est une voie.
 type Route struct {
+	// ID : identifiant caché, écrit par l'éditeur (format 9) ; vide dans un fichier plus ancien. Voir Topo.RouteIDs.
+	ID    string `yaml:"id,omitempty"`
 	Num   string `yaml:"num"`
 	Name  string `yaml:"name"`
 	Grade string `yaml:"grade,omitempty"`

@@ -269,7 +269,7 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			// une phrase entière par cas : chacune se traduit d'un bloc
 			switch {
 			case need >= FormatAccess:
-				warnf("topo.yaml", "le sentier d'approche (trail) et le départ d'un secteur (foot) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
+				warnf("topo.yaml", "le sentier d'approche (trail), le départ d'un secteur (foot) et l'identifiant d'une voie (id) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatAnnot:
 				warnf("topo.yaml", "les nouveaux traits et pictogrammes des annotations (linkup, trait, dessins du terrain…) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatJoin:
@@ -353,6 +353,9 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 			errf(rw, "numéro en double")
 		}
 		nums[r.Num] = true
+		if r.ID != "" && !ValidRouteID(r.ID) {
+			c.warnf(rw, "id %q ignoré : une lettre, puis des lettres minuscules et des chiffres (l'éditeur l'écrit tout seul)", r.ID)
+		}
 		if err := ValidWarning(r.Warning); err != nil {
 			errf(rw, "warning : %v", err)
 		}

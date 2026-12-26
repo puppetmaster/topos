@@ -29,6 +29,8 @@ const RouteProto = {
   },
 };
 // voie de l'éditeur : prototype RouteProto ; un champ « line » (objet littéral, voie du serveur) passe dans lines
+// identifiant caché d'une voie neuve (model.Route.ID) ; les autres ont le leur, donné par le serveur
+const newRouteUID = () => 'v' + Array.from(crypto.getRandomValues(new Uint8Array(11)), x => 'abcdefghijklmnopqrstuvwxyz234567'[x & 31]).join('');
 function mkRoute(o) {
   const own = Object.prototype.hasOwnProperty.call(o, 'line') ? o.line : undefined;
   if (own !== undefined) delete o.line;
@@ -209,7 +211,7 @@ const payload = () => (syncFrom(), {
   name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, foot: geoBody(geoErr(S.foot) ? S.footOk : S.foot), pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, pdf_photos: S.pdfPhotos === 'auto' ? '' : S.pdfPhotos, page_breaks: pageBreakList(S.pageBreaks), warning: S.warning,
   routes: S.routes.map(r => ({
     orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
-    num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
+    uid: r.uid || '', num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
     status: r.status, length: r.length || 0, line: r.lines[0] || null, lines: r.lines.slice(1),
     // voie choisie : toujours envoyée (draws 0 : retirée) ; le cadre réglé, sinon aucun (automatique)
     choice: r.choice ? { draws: r.choice.draws, why: r.choice.why || '', crux: r.choice.crux || '', tips: r.choice.tips || '', frame: r.choice.frame || null } : { draws: 0 },

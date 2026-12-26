@@ -438,6 +438,8 @@ type PctPoint struct{ X, Y float64 }
 
 // RouteView : voie.
 type RouteView struct {
+	// UID : identifiant caché de la voie (model.Topo.RouteIDs), clé du carnet personnel
+	UID                                          string
 	ID, Num, Name, Grade, Band, Color, TextColor string
 	Desc                                         template.HTML
 	Openers, Meta, Status                        string

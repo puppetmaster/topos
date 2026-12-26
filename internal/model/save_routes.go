@@ -66,6 +66,9 @@ func roundTransform(i int, v float64) float64 {
 }
 
 func applyRoute(n *yaml.Node, r Route, nphotos int) error {
+	if r.ID != "" { // vide : inchangé (client qui ignore le champ)
+		setStr(n, "id", r.ID, false, routeKeyOrder)
+	}
 	setStr(n, "num", r.Num, false, routeKeyOrder)
 	setStr(n, "name", r.Name, false, routeKeyOrder)
 	setStr(n, "grade", r.Grade, true, routeKeyOrder)

@@ -232,12 +232,13 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	for _, il := range sec.Illustrations {
 		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.EffPlace(), Route: il.Route, Width: il.EffWidth(), Side: il.EffSide(), URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
 	}
+	uids := t.RouteIDs()
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
 		warning := r.Warning
 		rj := routeJSON{
 			Warning: &warning, Warned: render.RouteWarned(r),
-			Orig: i, Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
+			Orig: i, UID: uids[r], Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
 			Openers: append([]string{}, r.Openers...), Status: r.Status, Length: r.Length, Pitches: []pitchJSON{},
 			Band: g.Band, Color: g.Color, Text: g.Text,
 		}
