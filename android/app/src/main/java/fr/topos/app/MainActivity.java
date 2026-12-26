@@ -560,10 +560,15 @@ public class MainActivity extends Activity {
     private void logLastExit() {
         try {
             android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
-            java.util.List<android.app.ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(getPackageName(), 0, 1);
-            if (l.isEmpty()) return;
-            android.app.ApplicationExitInfo x = l.get(0);
-            addLog(getString(R.string.log_last_exit, android.text.format.DateFormat.format("yyyy-MM-dd HH:mm:ss", x.getTimestamp()),
+            java.util.List<android.app.ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(getPackageName(), 0, 0);
+            android.app.ApplicationExitInfo x = null;
+            for (android.app.ApplicationExitInfo e : l) { // du plus récent au plus ancien
+                if (getPackageName().equals(e.getProcessName())) { // pas le moteur de la page, processus à part
+                    x = e;
+                    break;
+                }
+            }
+            if (x != null) addLog(getString(R.string.log_last_exit, android.text.format.DateFormat.format("yyyy-MM-dd HH:mm:ss", x.getTimestamp()),
                     x.getReason(), x.getStatus(), x.getImportance(), String.valueOf(x.getDescription())));
             if (am.isBackgroundRestricted()) addLog(getString(R.string.log_background_restricted));
         } catch (Exception e) {
