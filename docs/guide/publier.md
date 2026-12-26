@@ -12,6 +12,7 @@ croquis s'occupe de tout le reste.
 - [Votre compte](#votre-compte)
 - [La première publication](#la-première-publication)
 - [Les publications suivantes](#les-publications-suivantes)
+- [Recevoir les erreurs signalées](#recevoir-les-erreurs-signalées)
 - [Quand quelque chose bloque](#quand-quelque-chose-bloque)
 - [Codeberg, Forgejo, Gitea](#codeberg-forgejo-gitea)
 - [Utiliser des dépôts existants](#utiliser-des-dépôts-existants)
@@ -74,6 +75,21 @@ vous êtes en train de modifier un fichier, la récupération attend la prochain
 une flèche ↓ sur le bouton **Publier** le signale, et un clic sur Publier la fait tout de suite ;
 si les mêmes lignes ont changé des deux côtés, rien n'est touché : le bouton **Publier** porte un « ! » et vous laisse
 choisir, fichier par fichier, quelle version garder.
+
+## Recevoir les erreurs signalées
+
+Relais abîmé, cotation à revoir, voie interdite : les grimpeurs le voient avant vous. Dans les **Informations** du topo,
+la carte **Signaler une erreur** dit où arrivent leurs messages :
+
+- une **adresse e-mail** : le lien ouvre leur messagerie. Elle est visible de tous sur le site : prenez de préférence une
+  adresse faite pour cela ;
+- un **dépôt GitHub ou Codeberg** (`https://github.com/compte/dépôt`) : le lien ouvre un nouveau ticket. Il faut un compte
+  pour l'envoyer, et le dépôt doit être public ;
+- toute autre adresse `https://…`, par exemple un **formulaire en ligne**, ouverte telle quelle.
+
+À la publication suivante, chaque voie porte un lien « Signaler », et chaque page un lien « Signaler une erreur » en bas.
+Le message est déjà rempli (voie, secteur, site, édition du topo, et l'adresse de la page si elle est connue) : il ne
+reste qu'à dire ce qui ne va pas. Rien n'est envoyé sans le visiteur. Champ vide : aucun lien.
 
 ## Quand quelque chose bloque
 

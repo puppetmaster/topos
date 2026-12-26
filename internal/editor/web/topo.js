@@ -195,7 +195,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function formFrom(m) {
     return {
       title: m.title, subtitle: m.subtitle || '', date: m.date || '', lang: m.lang, langs: m.publish_langs || [], grading: m.grading,
-      license: m.license || '', url: m.url || '',
+      license: m.license || '', url: m.url || '', report: m.report || '',
       cover: m.cover || '', coverURL: m.cover_url || '', coverDesign: m.cover_design || {},
       banner: m.banner || '', bannerURL: m.banner_url || '',
       panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
@@ -211,7 +211,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function bodyFrom(f) {
     return {
       ...(meta.multi ? {} : { parking: geoBody(f.parking), foot: geoBody(f.foot) }), // à plusieurs sites : propres à chaque site
-      title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, langs: f.langs, grading: f.grading, license: f.license, url: f.url.trim(),
+      title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, langs: f.langs, grading: f.grading, license: f.license, url: f.url.trim(), report: f.report.trim(),
       cover: f.cover, cover_design: f.coverDesign || {}, banner: f.banner,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
@@ -265,6 +265,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function validate() {
     for (const k of Object.keys(errs)) delete errs[k];
     if (F.title.trim() === '') errs.title = tr('Le titre est obligatoire.');
+    if (F.report.trim() !== '' && !/^([\w.+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|https?:\/\/[^\s/?#@]+\S*)$/.test(F.report.trim())) errs.report = tr('Adresse e-mail ou adresse complète (https://…) attendue.');
     if (F.url.trim() !== '' && !/^https?:\/\/[^\s/?#@]+[^\s?#]*$/.test(F.url.trim())) errs.url = tr('Adresse complète attendue (https://…), sans « ? » ni « # ».');
     if (!validDate(F.date)) errs.date = tr('Format AAAA-MM ou AAAA-MM-JJ (date existante).');
     const la = F.lat.trim(), lo = F.lon.trim();
@@ -375,6 +376,13 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
         note: meta.pages_url
           ? tr('Vide : {0} (GitHub Pages). Renseignez-la pour un domaine à vous.', meta.pages_url)
           : tr('Sert à l\'aperçu du site quand on partage son lien (image, titre) et au plan du site pour les moteurs de recherche.') }));
+  }
+
+  // Signaler une erreur : lien de chaque voie et du pied de page du site
+  function reportCard() {
+    return card(tr('Signaler une erreur'),
+      textField('report', tr('Où arrivent les messages'), { max: 500, spell: false, placeholder: tr('vous@exemple.org ou https://github.com/compte/dépôt'),
+        note: tr('Vide : aucun lien. Renseigné, chaque voie de la page web reçoit un lien « Signaler » qui prépare un message avec son nom et son secteur. Une adresse e-mail est visible de tous sur le site ; un dépôt GitHub ou Codeberg reçoit des tickets ; toute autre adresse (formulaire en ligne) est ouverte telle quelle.') }));
   }
 
   // ----- localisation -----
@@ -551,6 +559,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
         meta.multi ? null : accessCard(),
         licenseCard(),
         siteURLCard(),
+        reportCard(),
         creditsCard()));
     el.body.replaceChildren(left, introCard());
     scheduleLicense(); schedulePreview();

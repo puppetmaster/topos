@@ -17,7 +17,7 @@ function syncMode() {
   el.chainBtn.setAttribute('aria-pressed', String(!!S.chain));
   el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : []).filter(Boolean));
   syncAnnotBox();
-  updateHint();
+  updateHint(); syncField();
 }
 
 // ----- boîte à outils flottante de l'outil Annoter (contenu : C.palette, annot.js) -----
@@ -192,6 +192,11 @@ function finishDraw(force) {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   if (S.mode !== 'draw') return;
   if (n === 1 && !force) { toast(tr('Posez au moins 2 points : le pied, puis le sommet.'), 'warn'); return; }
+  if (S.field && n >= 2) { // mode terrain : la carte demande le nom et la cotation
+    setMode('select');
+    if (!r.line.join) autoJoin(r, ptKey(r.line.points[n - 1]));
+    return;
+  }
   const fresh = n >= 2 && r.id === S.drawnNew;
   if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
   setMode('select');
@@ -878,6 +883,7 @@ function simplifyPts(pts, eps) {
 
 function freeFinish(d) {
   freeCancel();
+  if (S.field && !fieldStroke(d)) return;
   const px = d.pts.map(p => [p[0] * S.W, p[1] * S.H]);
   const simp = simplifyPts(px, FREE_TOL / S.view.s).map(p => [r4(p[0] / S.W), r4(p[1] / S.H)]);
   if (simp.length < 2) return;
@@ -898,4 +904,5 @@ function freeFinish(d) {
   if (ekey && !line.join) autoJoin(r, ekey); // trait fini sur une autre voie : la variante la rejoint
   S.selPt = line.points.length - 1; S.lastAdd = 0; S.magnet = null; S.insHover = null;
   renderForm(); renderList(); renderSvg(); updateStatus(); syncMode();
+  if (S.field) finishDraw();
 }

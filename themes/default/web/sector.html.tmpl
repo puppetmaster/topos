@@ -161,6 +161,6 @@
           <td class="pdesc">{{if .Name}}<strong>{{.Name}}</strong>{{if .Desc}} — {{end}}{{end}}{{.Desc}}</td>
         </tr>
         {{end}}{{end}}</tbody></table>{{end}}
-      <p class="route-foot">{{if .Meta}}<span class="route-meta">{{.Meta}}</span>{{end}}<span class="route-opener">{{.Openers}}</span></p>
+      <p class="route-foot">{{if .Meta}}<span class="route-meta">{{.Meta}}</span>{{end}}<span class="route-opener">{{.Openers}}</span>{{if and .ReportHref (not $dup)}}<a class="route-report" href="{{.ReportHref}}" rel="noopener noreferrer" title="{{$pg.Labels.report}}" aria-label="{{$pg.Labels.report}}{{$pg.Labels.colon}} {{.Name}}">{{$pg.Labels.report_short}}</a>{{end}}</p>
     </li>
 {{end}}{{end}}

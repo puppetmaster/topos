@@ -210,6 +210,8 @@ type TopoEdit struct {
 	ParkingSet, FootSet bool
 	// URL : adresse du site publié (voir Topo.URL). Nil = ne pas toucher ; vide = clé retirée.
 	URL *string
+	// Report : où signaler une erreur (voir Topo.Report). Nil = ne pas toucher ; vide = clé retirée.
+	Report *string
 	// Authors : liste complète des crédits.
 	Authors        []CreditEdit
 	License        string
@@ -297,6 +299,11 @@ func (e *TopoEdit) validate() error {
 			if err := ValidSiteURL(u); err != nil {
 				return err
 			}
+		}
+	}
+	if e.Report != nil {
+		if _, err := ParseReport(*e.Report); err != nil {
+			return err
 		}
 	}
 	if !ValidDate(e.Date) {
@@ -601,6 +608,13 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 		setStr(root, "url", u, true, topoKeyOrder)
 		if u != "" {
 			raiseFormat(root, FormatURL)
+		}
+	}
+	if e.Report != nil {
+		v := strings.TrimSpace(*e.Report)
+		setStr(root, "report", v, true, topoKeyOrder)
+		if v != "" {
+			raiseFormat(root, FormatReport)
 		}
 	}
 

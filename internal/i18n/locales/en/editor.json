@@ -213,6 +213,7 @@
   "image hors du site": "image outside the site",
   "image hors du site (photo %q)": "image outside the site (photo %q)",
   "image illisible (erreur interne du décodeur)": "unreadable image (internal decoder error)",
+  "image illisible : %v": "unreadable image: %v",
   "image trop grande": "image too large",
   "image trop volumineuse (max %d Mo)": "image too large (max %d MB)",
   "indisponible ici": "not available here",
