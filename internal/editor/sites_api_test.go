@@ -433,6 +433,15 @@ func TestSingleSiteTopoPageEditsSite(t *testing.T) {
 	if loc["lat"] != 45.25 || pano["image"] != "images/p.jpg" || pano["caption"] != "Vue" {
 		t.Errorf("meta après enregistrement : %v", meta)
 	}
+	// un dessin du format 8 sur ce panorama : écrit dans site.yaml, il relève le format de topo.yaml
+	body = `{"topo_mtime":"` + mtStr(t, filepath.Join(dir, "topo.yaml")) + `","title":"T","lang":"fr","grading":"french","pdf":{"paper":"a4","orientation":"landscape"},` +
+		`"panorama":{"image":"images/p.jpg","caption":"Vue","annotations":[{"kind":"picto","picto":"sapin","at":[0.5,0.5]}]}}`
+	post(t, s, "/api/topo", body, 200)
+	tb, _ = os.ReadFile(filepath.Join(dir, "topo.yaml"))
+	sb, _ = os.ReadFile(filepath.Join(dir, "sites/s/site.yaml"))
+	if !strings.Contains(string(tb), "format: 8") || !strings.Contains(string(sb), "sapin") {
+		t.Errorf("format après un dessin du terrain sur le panorama :\n%s\n%s", tb, sb)
+	}
 	// plusieurs sites : la position se règle par site
 	s2, dir2 := sitesServer(t, twoSiteFiles())
 	body = `{"topo_mtime":"` + mtStr(t, filepath.Join(dir2, "topo.yaml")) + `","title":"T","lang":"fr","grading":"french","pdf":{"paper":"a4","orientation":"landscape"},"location":{"lat":1,"lon":2}}`

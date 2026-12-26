@@ -35,6 +35,10 @@ function toggleAnnotBox(on) { S.annotBox = on; if (!annotBoxSmall()) pref('annot
 function syncAnnotBox() {
   const mode = S.mode === 'annot' && !!photo(), on = mode && annotBoxOpen();
   el.annotBoxBtn.setAttribute('aria-pressed', String(on));
+  if (mode) { // photo étroite : le bouton remplace les choix de la barre et montre ce que pose le prochain clic
+    const nx = annotC().next();
+    el.annotBoxBtn.replaceChildren(h('span', { class: 'lb' }, tr('Boîte à outils')), h('span', { class: 'cur' }, annotIcon(nx.icon), nx.label, ' ▾'));
+  }
   el.annotBox.hidden = !on;
   if (!on) return;
   const C = annotC();
@@ -69,7 +73,14 @@ function initAnnotBox() {
     try { localStorage.setItem('topo.edit.annotboxpos', JSON.stringify(el.annotBox.pos)); } catch (e) { /* ignoré */ }
   };
   head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
-  new ResizeObserver(() => placeAnnotBox()).observe(el.annotBox.parentElement);
+  // la photo passe de grande à petite, ou l'inverse (aperçu PDF ouvert, fenêtre réduite, téléphone tourné) : la boîte
+  // reprend l'état de cette taille, au lieu de rester ouverte sur une photo qu'elle cache
+  let small = annotBoxSmall();
+  new ResizeObserver(() => {
+    el.toolbar.classList.toggle('narrow', el.stage.clientWidth < 640); // la rangée des choix d'Annoter ne tient pas (edit.css)
+    if (small !== annotBoxSmall()) { small = !small; S.annotBox = null; if (S.mode === 'annot') syncMode(); }
+    placeAnnotBox();
+  }).observe(el.annotBox.parentElement);
 }
 
 // Un seul point posé est un tracé en cours : quand on quitte l'outil Tracer, il est retiré (annulable) ; une voie

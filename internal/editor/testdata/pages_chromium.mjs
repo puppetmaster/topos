@@ -391,6 +391,7 @@ try {
   await P.ev(`field(() => { S.photos[0].part = 'Essai'; }); renderAll()`); await sleep(300);
   ok('zones : une photo nommée fait un onglet, avec son nombre de voies', await P.ev(`!document.querySelector('#f-zones').hidden && [...document.querySelectorAll('#f-zones .ztab[data-zone]')].map(b => b.dataset.zone).join('|') === '|Essai'`),
     await P.ev(`[...document.querySelectorAll('#f-zones .ztab')].map(b => b.textContent).join('|')`));
+  await P.ev(`choosePart('Essai')`); await sleep(100);
   await P.ev(`document.querySelector('#f-zones .ztab[data-zone="Essai"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`); await sleep(200);
   ok('zones : double-clic, l\'onglet devient un champ', await P.ev(`document.activeElement && document.activeElement.classList.contains('zname')`));
   await P.ev(`document.activeElement.select()`);
@@ -398,6 +399,7 @@ try {
   ok('zones : renommée, sur toutes ses photos', await P.ev(`S.photos[0].part === 'Pilier' && !!document.querySelector('#f-zones .ztab[data-zone="Pilier"]')`), await P.ev(`S.photos[0].part`));
   await undo();
   ok('zones : renommage annulé', await P.ev(`S.photos[0].part === 'Essai'`), await P.ev(`S.photos[0].part`));
+  ok('zones : renommage annulé, l\'onglet reste celui de la photo affichée', await P.ev(`S.part === 'Essai' && document.querySelector('#f-zones .zt.on .ztab').dataset.zone === 'Essai'`), await P.ev(`S.part`));
   const dz = P.ev(`deleteZone('Essai')`); await sleep(300);
   ok('zones : supprimer demande confirmation', await P.ev(`!!document.querySelector('.modal.dlg')`));
   await P.ev(`[...document.querySelectorAll('.modal.dlg button')].find(b => b.textContent === 'Supprimer la zone').click()`); await dz; await sleep(300);

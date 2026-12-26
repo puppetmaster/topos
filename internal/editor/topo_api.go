@@ -263,6 +263,7 @@ func (s *scope) splitTopoEdit(t *model.Topo, req *topoSaveRequest) (model.TopoEd
 				return te, nil, nil, badReqf("panorama : chemin d'image invalide")
 			}
 			se.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption, Annotations: p.Annotations}
+			te.MinFormat = model.AnnotFormat(p.Annotations) // le fichier racine dit le format de tout le topo
 		}
 		te.Location, te.Panorama = nil, nil
 		te.Parking, te.Foot, te.ParkingSet, te.FootSet = nil, nil, false, false

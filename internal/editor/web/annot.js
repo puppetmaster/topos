@@ -503,6 +503,15 @@ function annotController(o) {
     try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === name))); delete C.preset[kind]; toast(tr('Style « {0} » oublié', name)); } catch (e) { toast(e.message, 'error'); }
   } }, tr('Oublier'));
 
+  // ce que pose le prochain clic : { label, icon } (style enregistré, sinon style, pictogramme, relais ou remplissage)
+  C.next = () => {
+    const k = C.kind, p = savedOf(k).find(s => s.name === C.preset[k]);
+    if (p) return { label: p.name, icon: annotSavedApply({ kind: k }, p) };
+    if (k === 'text') return { label: tr('Texte'), icon: { kind: k } };
+    const [key, opts] = { path: ['style', ANNOT_STYLES], picto: ['picto', ANNOT_PICTOS_ALL], belay: ['belay', ANNOT_BELAYS], zone: ['fill', ANNOT_FILLS] }[k];
+    const name = opts.find(x => x[0] === C[key])[1];
+    return { label: k === 'zone' ? tr('Zone') + ' : ' + name.toLowerCase() : name, icon: { kind: k, [key]: k === 'zone' && C.fill === 'hachures' ? null : C[key] } };
+  };
   // boîte à outils : tout ce qui se pose, en un clic. Contrairement à la barre, un clic choisit toujours la prochaine
   // annotation : celle qui était choisie est quittée, jamais transformée (ses réglages sont dans le panneau).
   // Renvoie { node, sync } : sync met à jour les boutons sans les refaire (le curseur du clavier y reste).
@@ -537,8 +546,7 @@ function annotController(o) {
       if (!p) delete C.preset[C.kind];
       for (const t of tools) t.b.setAttribute('aria-pressed', String(t.on()));
       for (const b of saved.children) b.setAttribute('aria-pressed', String(!!p && b.dataset.kind === p.kind && b.dataset.name === p.name));
-      const cur = p ? p.name : tools.find(t => t.on()).label;
-      foot.replaceChildren(h('strong', null, cur), h('span', null, C.draft != null ? tr('Cliquez la suite.')
+      foot.replaceChildren(h('strong', null, C.next().label), h('span', null, C.draft != null ? tr('Cliquez la suite.')
         : C.kind === 'path' ? tr('Cliquez les points, puis Terminer.') : C.kind === 'zone' ? tr('Cliquez les coins, puis Terminer.') : tr('Cliquez sur la photo où le poser.')),
       C.draft != null ? h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, tr('Terminer')) : p ? forgetBtn(p.kind, p.name) : '');
     };
