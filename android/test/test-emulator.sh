@@ -95,7 +95,7 @@ grep -q "isForeground=true" "$out/services.txt" || fail "pas de service au premi
 # (« depends on provider … in dying proc »). Une police cherchée par local() dans une feuille de style suffit : la WebView
 # la demande aux services Google Play, qui s'arrêtent à chacune de leurs mises à jour.
 adb shell dumpsys activity processes "$pkg" > "$out/processus.txt"
-grep -A8 "onnected providers" "$out/processus.txt" || echo "aucun fournisseur utilisé"
+grep -n "ProcessRecord{\|Provider" "$out/processus.txt" | head -40 || true # quel processus, quels fournisseurs
 if grep -q "FontsProvider" "$out/processus.txt"; then fail "l'application dépend des polices des services Google Play"; fi
 
 step "retour d'une connexion"
