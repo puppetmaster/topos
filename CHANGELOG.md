@@ -9,6 +9,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur, téléphone : **mode terrain** (bouton « Terrain »). La photo sur tout l'écran : on la prend, on glisse le doigt
+  le long de chaque voie, on choisit la cotation, et on passe à la suivante. Un secteur créé depuis un téléphone s'y ouvre.
+- Site : lien « Signaler » sur chaque voie et en pied de page. Il prépare un message avec la voie, le secteur et l'édition
+  du topo, vers une adresse e-mail, un dépôt GitHub ou Codeberg, ou un formulaire (`report:` de `topo.yaml`, format 9 ;
+  carte « Signaler une erreur » des informations du topo). Sans réglage, aucun lien.
+- Application Android : « Prendre une photo » ouvre l'appareil photo ; l'original reste dans la galerie.
+
+### Corrigé
+- Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est
+  redressée à l'envoi. Les photos déjà ajoutées ne changent pas.
+
 ## [0.27.0] - 2026-12-25
 
 ### Ajouté

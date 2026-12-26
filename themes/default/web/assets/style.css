@@ -293,6 +293,9 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .route-foot { display: flex; justify-content: space-between; gap: 1rem; margin: .45rem 0 0; font-size: .85rem; }
 .route-meta { color: var(--muted); }
 .route-opener { margin-left: auto; font-weight: 600; font-style: italic; text-align: right; color: var(--muted); }
+.route-report { flex: none; align-self: flex-end; margin: -.4rem -.4rem -.35rem 0; padding: .4rem; color: var(--muted); font-size: .8rem; }
+.route-report:hover, .route-report:focus-visible { color: var(--fg); }
+.route-tip:not(.is-touch) .route-report { display: none; }
 .is-project .route-name::after { content: " ·····"; color: var(--muted); font-weight: 400; }
 .is-closed .route-name { text-decoration: line-through; opacity: .7; }
 /* voie fermée : mention « Fermée » en rouge dans les listes ; sur la photo, tracé gris en tirets (couleur
@@ -347,7 +350,7 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
   .route-tip { display: none !important; }
   :root { --bg: #fff; --surface: #fff; --fg: #000; --muted: #444; --halo: #fff; }
   body { font-size: 10pt; }
-  .site-header, .chips, .hint, .pager, .pager-top, .tools, .skip, .site-footer, .button { display: none !important; }
+  .site-header, .chips, .hint, .pager, .pager-top, .tools, .skip, .site-footer, .route-report, .button { display: none !important; }
   .wrap { max-width: none; padding: 0; }
   .photo-wrap { box-shadow: none; break-inside: avoid; }
   ol.routes { grid-template-columns: 1fr 1fr; gap: .3rem 1.5rem; }

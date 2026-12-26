@@ -366,6 +366,7 @@ function renderFsBtn() {
 
 function setFullscreen(on) {
   on = !!on;
+  if (S.field) setField(false);
   if (!!S.fs === on) return;
   S.fs = on;
   el.editor.classList.toggle('sfs', on);
@@ -412,6 +413,7 @@ function stepRoute(d) {
 // panneau d'outil, panneau Infos, étalonnage / alignement, tracé en cours, saisie d'un numéro, autre outil, nœuds,
 // voie, puis plein écran. false : rien à refermer (Retour quitte alors la page).
 function stepBack() {
+  if (S.field && !S.tool) return fieldBack();
   if (S.startDraw) { cancelStart(); return true; } // autre départ en cours : abandonné
   if (S.tool) { closeTool(true); return true; }
   if (S.fsSide) { setFsSide(false); return true; }

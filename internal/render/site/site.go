@@ -397,6 +397,7 @@ func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page 
 	write := func(name string, tplName string, p *Page) error {
 		p.Alternates = alternates(p, name)
 		p.Share = shareView(p, base, page.Dir+name)
+		setReports(p)
 		if base != "" {
 			e := sitemapEntry{Loc: p.Share.URL}
 			for i, l := range p.langs {

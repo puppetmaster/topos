@@ -55,6 +55,8 @@ type Topo struct {
 	PDF       PDFOptions `yaml:"pdf,omitempty"`
 	// URL : adresse du site publié (format 6, voir SiteURL) : liens complets des aperçus de partage et sitemap.
 	URL string `yaml:"url,omitempty"`
+	// Report : où signaler une erreur depuis le site (format 9, voir ParseReport).
+	Report string `yaml:"report,omitempty"`
 	// Publish : publication du site sur GitHub Pages depuis l'éditeur (voir publish.go).
 	Publish *Publish `yaml:"publish,omitempty"`
 	// AnnotStyles : styles d'annotation enregistrés, partagés par tout le topo (voir annot_styles.go).

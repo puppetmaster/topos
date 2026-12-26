@@ -133,8 +133,26 @@ Sous l'en-tête, un fil d'Ariane dit où vous êtes, et chaque niveau est un lie
 ### Sur petit écran
 
 Sous 900 px de large, la photo passe en haut et le panneau en bas ; une glissière règle leur partage. Sous 600 px,
-Historique et Aperçu ne gardent que leur icône. La page ne déborde jamais. Sur un téléphone, l'éditeur sert surtout à
-consulter et à faire de petites corrections.
+Historique et Aperçu ne gardent que leur icône. La page ne déborde jamais. Sur un téléphone, le **mode
+terrain** sert à tracer sur place ; le reste de l'éditeur, à consulter et à faire de petites corrections.
+
+### Tracer sur le terrain
+
+Au pied de la falaise, ouvrez le secteur sur votre téléphone et touchez **Terrain**, sous la photo (un secteur créé
+depuis un téléphone s'ouvre directement ainsi). La photo occupe l'écran, et une carte en bas ne montre que l'étape en
+cours :
+
+1. **Prendre une photo** (ou la choisir dans la galerie), de face, avec le pied des voies et leur sommet ;
+2. **glisser le doigt** du pied au sommet de la voie, d'un seul trait : la voie est créée avec le numéro suivant. Un trait
+   fait du haut vers le bas est retourné. Deux doigts zooment et déplacent la photo ; toucher la photo pose les points un
+   par un, pour un passage précis ;
+3. choisir la **cotation** sur les touches, et le nom si vous le connaissez (il peut attendre) ; « Refaire » efface le tracé
+   et le recommence ;
+4. **Voie suivante**.
+
+Les voies déjà tracées, et celles qui restent « à tracer », sont en bas : touchez-en une pour la rouvrir. La flèche en haut
+annule la dernière action. « Quitter » revient à l'éditeur complet. Tout s'enregistre au fur et à mesure dans le topo : à la
+maison, vous retrouvez les voies pour les nommer, les corriger et ajouter les relais.
 
 ## Les pages : topos, sites, informations
 
@@ -154,7 +172,7 @@ La page d'un topo a cinq onglets :
 - **Sites** : ses sites, dans l'ordre de publication, en grandes cartes (panorama, secteurs, interdictions, autres
   topos qui les utilisent). On les réordonne, on en ajoute (« + Ajouter un site » : un site de la bibliothèque ou un
   nouveau), on en retire (« Retirer du topo » ne supprime jamais le site ; un topo garde au moins un site) ;
-- **Informations** : titre, sous-titre, date, langue, **système de cotation**, papier et orientation du PDF (carte « Format du PDF », avec le fascicule des [voies choisies](contenu.md#voies-choisies)), « Publier aussi en » (les langues du topo, voir [Traduire un topo](traduire.md)), « Adresse du site publié » (voir [Publier](publier.md)), licence,
+- **Informations** : titre, sous-titre, date, langue, **système de cotation**, papier et orientation du PDF (carte « Format du PDF », avec le fascicule des [voies choisies](contenu.md#voies-choisies)), « Publier aussi en » (les langues du topo, voir [Traduire un topo](traduire.md)), « Adresse du site publié » et « Signaler une erreur » (voir [Publier](publier.md)), licence,
   couverture (« Composer… » : image, textes et polices, voir [Couvertures](contenu.md#couvertures)), panorama, crédits et introduction (Markdown, avec un aperçu à droite). Changer le système de cotation
   ne convertit rien : croquis compte d'abord les cotations qui deviendraient illisibles et demande confirmation ;
 - **Pages** : l'introduction du topo et les pages libres de ses sites (histoire, conseils…), écrites directement mises

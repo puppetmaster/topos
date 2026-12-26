@@ -292,6 +292,7 @@
       if (tipId && tipTouch && !e.target.closest('.route-tip')) closeTip(); // dans l'infobulle : fermée au clic, voir plus bas
     });
     tip.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.route-report')) return; // « Signaler » s'ouvre normalement
       var a = e.target.closest && e.target.closest('.route-tip-go');
       e.preventDefault();
       if (a) goList(tipId); else closeTip(); // tap sur l'infobulle hors lien : fermeture
@@ -302,6 +303,7 @@
 
     // clic / tap : épingle la voie (un second tap la libère)
     document.addEventListener('click', function (e) {
+      if (e.target.closest('.route-report')) return; // « Signaler » : le lien s'ouvre, la liste ne bouge pas
       var t = target(e);
       if (!t) {
         if (pinned && !e.target.closest('.chips') && !e.target.closest('.route-tip')) { pinned = null; clear(); }

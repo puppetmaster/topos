@@ -79,6 +79,62 @@ try {
   // clavier virtuel : la fenêtre rétrécit (adjustResize)
   await P.metrics(480); await sleep(600);
   ok('clavier : le champ Nom reste à l\'écran', await vis() && await P.ev(`document.activeElement.id`) === 'f-name', await P.ev(`JSON.stringify(document.querySelector('#f-name').getBoundingClientRect())`));
+  await P.metrics(812); await sleep(300);
+
+  // ----- mode terrain (sector-field.js) -----
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#f-field'))`); await sleep(1000);
+  const tapOn = async sel => { const b = await P.ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2,b.width];})()`); await P.tap(b[0], b[1]); await sleep(350); return b[2] > 0; };
+  const touch = (type, list) => P.send('Input.dispatchTouchEvent', { type, touchPoints: list.map(([x, y], i) => ({ x, y, id: i })) });
+  const photoBox = () => P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x,b.y,b.width,b.height];})()`);
+  const swipe = async (x0, y0, x1, y1) => {
+    const b = await photoBox(), p = f => [b[0] + b[2] * (x0 + (x1 - x0) * f), b[1] + b[3] * (y0 + (y1 - y0) * f)];
+    await touch('touchStart', [p(0)]);
+    for (let i = 1; i <= 15; i++) { await touch('touchMove', [p(i / 15)]); await sleep(10); }
+    await touch('touchEnd', []); await sleep(500);
+  };
+  const sel = () => P.ev(`(()=>{const S=${E}.S, r=S.routes.find(x=>x.id===S.sel); return r ? { num:r.num, name:r.name, grade:r.grade, pts:r.line ? r.line.points : [] } : null;})()`);
+  const count = () => P.ev(`${E}.S.routes.length`);
+  const m0 = await count();
+  ok('terrain : le bouton ouvre le mode', await tapOn('#f-field') && await P.ev(`${E}.S.field && !document.querySelector('#f-fieldcard').hidden`));
+  ok('terrain : la photo garde plus de la moitié de l\'écran', await P.ev(`document.querySelector('#stage').clientHeight`) > 812 / 2);
+  await swipe(0.93, 0.15, 0.94, 0.88); // du haut vers le bas
+  let r = await sel();
+  ok('terrain : un trait crée une voie, du pied au sommet', await count() === m0 + 1 && r && r.pts.length >= 2 && r.pts[0][1] > 0.8 && r.pts[r.pts.length - 1][1] < 0.2, JSON.stringify(r));
+  const chip = t => P.ev(`(()=>{const b=[...document.querySelectorAll('#f-fieldcard .gchip')].find(x=>x.textContent===${JSON.stringify(t)}); b.click(); return true;})()`);
+  await chip('6'); await chip('b'); await sleep(500);
+  await P.ev(`(()=>{const i=document.querySelector('#f-field-name'); i.focus(); i.value='Voie du terrain'; i.dispatchEvent(new Event('input',{bubbles:true})); i.blur(); return true;})()`); await sleep(200);
+  r = await sel();
+  ok('terrain : nom et cotation', r.name === 'Voie du terrain' && r.grade === '6b', JSON.stringify([r.name, r.grade]));
+  await tapOn('#f-field-next');
+  ok('terrain : prêt pour la voie suivante', await sel() === null && await P.ev(`${E}.S.mode`) === 'draw');
+  // deux doigts, le premier ayant un peu bougé : un zoom, jamais un trait
+  const b = await photoBox(), q = [b[0] + b[2] / 2, b[1] + b[3] / 2], z0 = await P.ev(`${E}.S.view.s`);
+  await touch('touchStart', [q]); await touch('touchMove', [[q[0] + 7, q[1] + 7]]);
+  await touch('touchStart', [[q[0] + 7, q[1] + 7], [q[0] + 60, q[1] + 60]]);
+  for (let d = 70; d <= 130; d += 10) await touch('touchMove', [[q[0] + 7, q[1] + 7], [q[0] + d, q[1] + d]]);
+  await touch('touchEnd', []); await sleep(400);
+  ok('terrain : deux doigts zooment sans tracer', await P.ev(`${E}.S.view.s`) > z0 * 1.3 && await count() === m0 + 1);
+  // point par point, puis abandon : la voie créée part avec
+  for (const y of [0.55, 0.5]) { const c = await photoBox(); await P.tap(c[0] + c[2] * 0.5, c[1] + c[3] * y); await sleep(350); }
+  ok('terrain : tracé point par point', await count() === m0 + 2 && (await sel()).pts.length === 2);
+  await tapOn('#f-field-drop');
+  ok('terrain : tracé abandonné', await count() === m0 + 1 && await sel() === null);
+  // photo de téléphone, enregistrée couchée avec la mention EXIF « à tourner » : elle arrive droite
+  const jpg = path.join(WORK, 'couchee.jpg');
+  const flat = Buffer.from(await P.ev(`(()=>{const c=document.createElement('canvas'); c.width=80; c.height=60; c.getContext('2d').fillRect(0,0,80,60); return c.toDataURL('image/jpeg').split(',')[1];})()`), 'base64');
+  const exif = Buffer.from('ffe10022457869660000' + '49492a0008000000' + '0100' + '120103000100000006000000' + '00000000', 'hex');
+  fs.writeFileSync(jpg, Buffer.concat([flat.subarray(0, 2), exif, flat.subarray(2)]));
+  const { root } = await P.send('DOM.getDocument'), { nodeId } = await P.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#f-field-file' });
+  const np = await P.ev(`${E}.S.photos.length`);
+  await P.send('DOM.setFileInputFiles', { nodeId, files: [jpg] });
+  await P.waitFor(`${E}.S.photos.length === ${np + 1}`); await sleep(500);
+  ok('terrain : photo du téléphone redressée', await P.ev(`(()=>{const p=${E}.S.photos.at(-1); return p.w===60 && p.h===80;})()`));
+  ok('terrain : le mode reste ouvert après la photo', await P.ev(`${E}.S.field`) === true);
+  await tapOn('#f-field-quit'); await P.ev(`${E}.flush()`); await sleep(500);
+  ok('terrain : retour à l\'éditeur complet', await P.ev(`!${E}.S.field && ${E}.S.mode === 'select' && !document.querySelector('.editor').classList.contains('sfs') && !!document.querySelector('.apphead .status, .appbar [class*=status]')`));
+  const files = fs.readdirSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors')).map(f => fs.readFileSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors', f), 'utf8')).join('\n');
+  ok('terrain : voie enregistrée dans le fichier', /name: Voie du terrain\n\s+grade: 6b/.test(files));
   ok('aucune erreur JS', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

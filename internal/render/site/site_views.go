@@ -63,6 +63,8 @@ type Page struct {
 	// Alternates : la même page dans chaque langue du site, la langue principale d'abord (sélecteur de langue,
 	// liens hreflang) ; nil pour un site dans une seule langue.
 	Alternates []LangLink
+	// ReportHref : lien « Signaler une erreur » du pied de page (model.Topo.Report) ; vide sans destination.
+	ReportHref string
 	// Share : aperçu de la page quand on partage son lien (balises Open Graph).
 	Share ShareView
 	// langs : les langues du site (model.Topo.PublishedLangs), nil pour une seule.
@@ -458,6 +460,8 @@ type RouteView struct {
 	Draws      int
 	DrawsLabel string
 	Choice     []ChoiceTextView
+	// ReportHref : lien « Signaler » de la voie, message déjà rempli ; vide sans destination.
+	ReportHref string
 }
 
 // ChoiceTextView : un texte de la fiche d'une voie choisie (titre, HTML du Markdown).

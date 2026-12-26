@@ -609,7 +609,7 @@ PAGES.site = async function sitePage(slug, focus) {
   if (!st) { errorPage(tr('Site introuvable'), tr('Ce site ne fait pas partie du topo qui sert à l\'aperçu.'), null, { active: 'sites', label: tr('Sites'), href: '/edit/sites' }); return; }
   setTitle(false, st.name, tr('Sites'));
   const redraw = async f => { await refreshTopo(); WS = await api('/api/workspace'); PAGES.site(slug, f); };
-  const addSector = async () => { const s = await createSectorFlow(st); if (s) location.href = secURL(st.slug, s); };
+  const addSector = async () => { const s = await createSectorFlow(st); if (s) location.href = secURL(st.slug, s) + (matchMedia('(max-width: 600px) and (pointer: coarse)').matches ? '#terrain' : ''); }; // téléphone : mode terrain (sector-field.js)
   const reorder = async (s, d) => { if (await moveSectorFlow(st, s.slug, d)) redraw({ slug: s.slug }); };
   const nSec = st.sectors.length;
   const sc = WS.sites.find(x => x.slug === slug);

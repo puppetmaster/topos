@@ -105,7 +105,8 @@ type topoSaveRequest struct {
 	Langs      *[]string `json:"langs"`
 	Grading    string    `json:"grading"`
 	License    string    `json:"license"`
-	URL        *string   `json:"url"` // adresse du site publié ; absent = inchangée, "" = retirée
+	URL        *string   `json:"url"`    // adresse du site publié ; absent = inchangée, "" = retirée
+	Report     *string   `json:"report"` // où signaler une erreur ; absent = inchangé, "" = retiré
 	Cover      string    `json:"cover"`
 	CoverTitle *bool     `json:"cover_title"` // absent = oui
 	// CoverDesign : couverture composée ; absent = inchangée, objet vide = retirée.
@@ -134,7 +135,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		"title":      t.Title, "subtitle": t.Subtitle, "date": t.Date, "lang": t.Lang, "publish_langs": append([]string{}, t.Langs...),
 		"grading": t.System.Name(), "theme": t.Theme,
 		"license": t.License, "license_url": model.LicenseURL(t.License),
-		"url": t.URL, "pages_url": t.Publish.PagesURL(),
+		"url": t.URL, "report": t.Report, "pages_url": t.Publish.PagesURL(),
 		"cover": t.Cover, "cover_url": "", "cover_title": t.ShowCoverTitle(), "banner": t.Banner, "banner_url": "",
 		"cover_design": s.coverDesignView(t.CoverDesign, nil), "cover_aspect": coverAspect(t, th),
 		"pdf":      pdfJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation, Booklet: &t.PDF.Booklet},
@@ -287,7 +288,7 @@ func topoEditFrom(req *topoSaveRequest) model.TopoEdit {
 	e := model.TopoEdit{
 		Title: req.Title, Subtitle: req.Subtitle, Date: req.Date, Lang: req.Lang, Langs: req.Langs, Grading: req.Grading,
 		Cover: req.Cover, Banner: req.Banner, CoverTitle: req.CoverTitle == nil || *req.CoverTitle, CoverDesign: req.CoverDesign,
-		License: req.License, URL: req.URL, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation, PDFBooklet: req.PDF.Booklet,
+		License: req.License, URL: req.URL, Report: req.Report, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation, PDFBooklet: req.PDF.Booklet,
 	}
 	if p := req.Panorama; p != nil {
 		e.Panorama = &model.Panorama{Image: p.Image, Caption: p.Caption, Annotations: annotsFrom(p)}

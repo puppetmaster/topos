@@ -348,6 +348,7 @@ function updateStatus() {
   el.redo.disabled = !S.redo.length;
   if (el.fsUndo) { el.fsUndo.disabled = el.undo.disabled; el.fsRedo.disabled = el.redo.disabled; }
   const o = el.sectorSel.selectedOptions[0]; if (o && o.value === slug) o.textContent = S.name || tr('(sans nom)');
+  syncField();
   AS.touch();
   PV.notify();
   schedulePdfWidths();

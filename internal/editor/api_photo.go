@@ -72,6 +72,13 @@ func readImageUpload(w http.ResponseWriter, r *http.Request, photosOnly bool) (i
 		}
 		return imageUpload{}, false
 	}
+	// photo de téléphone : couchée, avec une mention EXIF « à tourner » que ni le PDF ni le site ne liraient
+	if ext == ".jpg" {
+		if data, cfg, err = imgproc.Upright(data, cfg); err != nil {
+			apiError(w, 400, "image illisible : %v", err)
+			return imageUpload{}, false
+		}
+	}
 	stem := model.Slugify(strings.TrimSuffix(filepath.Base(hdr.Filename), filepath.Ext(hdr.Filename)))
 	if len(stem) > 60 {
 		stem = strings.Trim(stem[:60], "-")

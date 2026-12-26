@@ -736,6 +736,12 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   taille successives (Android) repartent de la cible en cours. Zoom ou panoramique de l'utilisateur : `stopViewAnim`.
 - **Échap** et Retour partagent `stepBack` (`sector-view.js`) : outil, Infos, étalonnage, tracé, numéro tapé, outil
   actif, nœuds, voie, plein écran.
+- **Mode terrain** (`sector-field.js`) : ni état ni format à part. `setField` pose `S.field` et `S.fs` (mise en page du plein
+  écran, sans l'API Fullscreen que l'appareil photo fermerait) ; `renderField` déduit l'étape de `S` (`fieldStep`) après
+  chaque `updateStatus` ou `syncMode`, et laisse en place une saisie en cours. Le doigt y trace à main levée comme le stylet
+  (`freeStart`) ; un second doigt posé avant 32 px de trait en fait un zoom (`fieldPinch`).
+- **Photos couchées** (`imgproc.Upright`, à l'envoi) : une orientation EXIF est appliquée aux pixels, car ni le PDF ni les
+  images réduites du site ne la lisent. Les photos déjà dans un topo ne sont pas touchées : leurs tracés suivent leurs pixels.
 - **Séance de tracé** (`S.drawMark`, `squashDraw`, `sector-tools.js`) : à la sortie de l'outil Tracer, les étapes
   d'annulation posées pendant la séance sont fondues en une (celle d'avant le premier point) : un `Ctrl+Z` retire le
   tracé entier et la voie qu'il a créée. Pendant le tracé, `Retour arrière` hors d'un point survolé retire le dernier
@@ -1052,7 +1058,7 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
     formulaire d'une voie), `sector-pitches.js` (départ commun, grande voie), `sector-photos.js` (Photos, Illustrations),
     `sector-tools.js` (outils de la photo, actions sur les voies et les points, renumérotation), `sector-handles.js` (glisser
     une poignée, Simplifier, Départ commun avec…, type du nœud), `sector-pointer.js` (pointeur, glisser des nœuds, clavier),
-    `sector-refs.js` (images de référence), `sector-start.js` (conflit et rechargement, envoi de photos, démarrage).
+    `sector-refs.js` (images de référence), `sector-field.js` (mode terrain : `S.field`, une carte par étape, `fieldStep`), `sector-start.js` (conflit et rechargement, envoi de photos, démarrage).
     Toute nouvelle déclaration de premier niveau doit avoir un nom unique parmi **tous** les scripts (un doublon est une
     `SyntaxError` au chargement) ; une valeur calculée à partir de `data`, `S` ou `el` se déclare en `let x;` et s'affecte
     dans l'`init…()` du fichier. `TestEditorPagesChromium` charge toutes les pages dans Chromium (zéro erreur console) et
