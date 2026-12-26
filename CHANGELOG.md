@@ -19,6 +19,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   départ** (onglet Infos), avec son itinéraire sur la page du secteur. Le site publié propose un **fichier GPX** par site
   (parking, pied, départs des secteurs, sentier), disponible aussi hors ligne (`trail:` et `foot:`, format 9).
 - Application Android : « Prendre une photo » ouvre l'appareil photo ; l'original reste dans la galerie.
+- Panorama : l'éditeur d'annotations a la même boîte à outils que les photos (chemins, zones, panneaux, arbres, blocs,
+  relais, styles enregistrés), repliée derrière un bouton sur téléphone.
 
 ### Corrigé
 - Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est

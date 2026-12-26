@@ -584,6 +584,15 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('carte : Échap ferme sans rien changer', await P.ev(`!document.querySelector('#gmap') && document.querySelector('input[aria-label="Pied de la falaise"]').value===''`));
   await P.send('Fetch.disable');
+  // boîte à outils de l'éditeur du panorama : un clic choisit l'outil, le suivant pose
+  await P.ev(`window.__pano = null, annotPanoramaDialog('/_edit/belays.svg', []).then(r => { window.__pano = r; }), 0`);
+  await P.waitFor(`!!document.querySelector('.anpal [data-tool="picto:sapin"]')`);
+  await P.ev(`(() => { const im = document.querySelector('.anstage img'); im.style.height = '300px'; })()`);
+  await P.click('.anpal [data-tool="picto:sapin"]'); await P.click('.anstage');
+  ok('panorama : la boîte à outils pose un sapin', await P.ev(`document.querySelectorAll('.annotdlg .anitem').length === 1 && document.querySelector('.anpal .antool[aria-pressed="true"]').dataset.tool === 'picto:sapin'`));
+  await P.ev(`document.querySelector('.annotdlg .dlgactions .primary').click()`);
+  await P.waitFor(`!!window.__pano`);
+  ok('panorama : OK rend l\'annotation', await P.ev(`window.__pano.length === 1 && window.__pano[0].picto === 'sapin'`));
   // Sentier d'approche importé d'un GPX (allégé dans la page), puis départ d'un secteur : saisie, erreur, annulation
   await P.ev(`(() => { const pts = Array.from({ length: 2000 }, (_, i) => '<trkpt lat="' + (45 + i * 1e-6) + '" lon="5.0"><ele>3</ele></trkpt>').join('');
     const dt = new DataTransfer(); dt.items.add(new File(['<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' + pts + '</trkseg></trk></gpx>'], 'a.gpx'));
