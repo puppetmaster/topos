@@ -696,13 +696,17 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 
 /* ---- carnet personnel (topo.js) ---- */
 .route-foot:has(.route-log) { flex-wrap: wrap; gap: .3rem .8rem; }
-/* discret : du texte gris, comme « Signaler » ; une petite marque dessinée dit l'état (la zone à toucher reste large) */
-.route-log { flex: none; display: inline-flex; align-items: center; gap: .35em; margin: -.4rem -.4rem -.35rem 0; padding: .4rem; min-height: 2.25rem; border: 0; background: none; color: var(--muted); font: inherit; font-size: .8rem; cursor: pointer; }
-.route-log:not(.is-done, .is-todo) { text-decoration: underline; }
-.route-foot:not(:has(.route-opener:not(:empty))) .route-log { margin-left: auto; }
-.is-done.route-log::before, .is-done.log-mark::before { content: ""; width: .75em; height: .4em; border: solid currentColor; border-width: 0 0 .15em .15em; transform: translateY(-.12em) rotate(-45deg); }
-.is-todo.route-log::before, .is-todo.log-mark::before { content: ""; width: .55em; height: .55em; border: .13em solid currentColor; border-radius: 50%; }
-.route-log:hover, .route-log:focus-visible { color: var(--fg); }
+/* discret : une case fine et du texte gris ; la zone à toucher est plus large que la case */
+.route-log { flex: none; display: inline-flex; align-items: center; margin: -.5rem -.6rem -.45rem 0; color: var(--muted); font-size: .8rem; }
+.route-foot:not(:has(.route-opener:not(:empty))):not(:has(.route-report)) .route-log { margin-left: auto; }
+.route-log label { display: grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; cursor: pointer; }
+.route-log input { appearance: none; box-sizing: border-box; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; margin: 0; border: 1.5px solid var(--muted); border-radius: 5px; background: none; cursor: pointer; }
+.route-log input:checked::before { content: ""; width: .7rem; height: .35rem; border: solid var(--fg); border-width: 0 0 2px 2px; transform: translateY(-.1rem) rotate(-45deg); }
+.route-log input:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.route-log-more { min-width: 2.25rem; min-height: 2.5rem; padding: 0 .2rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.route-log-more:hover, .route-log-more:focus-visible { color: var(--fg); }
+.log-mark.is-done::before { content: ""; width: .75em; height: .4em; border: solid currentColor; border-width: 0 0 .15em .15em; transform: translateY(-.12em) rotate(-45deg); }
+.log-mark.is-todo::before { content: ""; width: .55em; height: .55em; border: .13em solid currentColor; border-radius: 50%; }
 .route-log-note { margin: .3rem 0 0; color: var(--muted); font-size: .85rem; white-space: pre-line; overflow-wrap: anywhere; cursor: auto; }
 .route-tip .route-log { display: none; }
 .log-mark { display: inline-flex; align-items: center; gap: .35em; margin-left: .4em; color: var(--muted); font: 400 .8rem/1.5 var(--font-body); white-space: nowrap; }

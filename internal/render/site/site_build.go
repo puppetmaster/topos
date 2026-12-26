@@ -634,7 +634,7 @@ var siteLabels = map[string]string{
 	"log_show":          i18n.K("Afficher"),
 	"log_private":       i18n.K("Votre carnet reste sur cet appareil : personne d'autre ne le voit."),
 	"log_backup":        i18n.K("Effacer les données du navigateur l'efface aussi : gardez-en une copie dans un fichier."),
-	"log_empty":         i18n.K("Touchez « Carnet » sur une voie, dans la page de son secteur, pour noter ce que vous avez grimpé."),
+	"log_empty":         i18n.K("Cochez les voies que vous avez faites, dans la page de leur secteur."),
 	"log_export":        i18n.K("Garder une copie"),
 	"log_import":        i18n.K("Reprendre une copie"),
 	"log_loaded":        i18n.K("Voies reprises"),

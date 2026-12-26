@@ -10,7 +10,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
-- Page web, carnet personnel : un bouton « Carnet » sur chaque voie la note faite ou à faire, avec une date et une note.
+- Page web, carnet personnel : une case à cocher sur chaque voie la note faite, à la date du jour ; on peut y ajouter une
+  note ou la marquer à faire.
   « Toutes les voies » donne le bilan et un filtre, et garde une copie du carnet dans un fichier. Le carnet reste sur
   l'appareil : ni compte, ni envoi.
 - Format 9 : chaque voie reçoit un identifiant caché (`id`), écrit par l'éditeur au premier enregistrement de son

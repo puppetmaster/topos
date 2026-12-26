@@ -86,15 +86,23 @@ try {
     await P.ev(`!document.querySelector('[data-hide-closed]').checked && document.querySelector('[data-grade-min]').value === ''`));
   // carnet personnel : fenêtre d'une voie, gardé après rechargement, bilan et filtre de l'index, copie dans un fichier
   const SECTOR = BASE + 'secteurs/a.html';
-  const logBtn = name => `[...document.querySelectorAll('.route')].find(l => l.querySelector('.route-name').textContent === '${name}').querySelector('.route-log')`;
-  const logRoute = (name, s, n) => `(() => { ${logBtn(name)}.click(); const f = document.querySelector('[data-log-dialog] form'); f.querySelector('[name=s][value="${s}"]').click(); f.elements.d.value = '2026-06-01'; f.elements.n.value = ${JSON.stringify(n)}; f.requestSubmit(); })()`;
+  const logBox = name => `[...document.querySelectorAll('.route')].find(l => l.querySelector('.route-name').textContent === '${name}').querySelector('.route-log')`;
+  const tick = name => `${logBox(name)}.querySelector('input').click()`;
+  const logRoute = (name, s, n) => `(() => { ${logBox(name)}.querySelector('button').click(); const f = document.querySelector('[data-log-dialog] form'); f.querySelector('[name=s][value="${s}"]').click(); f.elements.d.value = '2026-06-01'; f.elements.n.value = ${JSON.stringify(n)}; f.requestSubmit(); })()`;
   await P.goto(BASE + 'voies.html');
   ok('carnet vide : ni filtre ni copie', await P.ev(`!document.querySelector('[data-logbook]').hidden && document.querySelector('[data-log-filter-box]').hidden && document.querySelector('[data-log-export]').hidden`));
   await P.goto(SECTOR);
   await P.ev(logRoute('Dalle', 'done', 'À vue <b>!</b>')); await P.ev(logRoute('Projet', 'todo', ''));
-  ok('carnet : fenêtre fermée, voie marquée', await P.ev(`!document.querySelector('[data-log-dialog]').open && ${logBtn('Dalle')}.classList.contains('is-done') && location.pathname.endsWith('/a.html')`));
+  ok('carnet : fenêtre fermée, case cochée', await P.ev(`!document.querySelector('[data-log-dialog]').open && ${logBox('Dalle')}.querySelector('input').checked && !${logBox('Projet')}.querySelector('input').checked && location.pathname.endsWith('/a.html')`));
   await P.goto(SECTOR);
-  ok('carnet : gardé après rechargement, note en texte brut', await P.ev(`${logBtn('Dalle')}.textContent.startsWith('Faite') && ${logBtn('Dalle')}.closest('.route').querySelector('.route-log-note').textContent === 'À vue <b>!</b>'`), await P.ev(`${logBtn('Dalle')}.textContent`));
+  ok('carnet : gardé après rechargement, note en texte brut', await P.ev(`${logBox('Dalle')}.textContent === '01/06/2026' && ${logBox('Projet')}.textContent === 'À faire' && ${logBox('Dalle')}.closest('.route').querySelector('.route-log-note').textContent === 'À vue <b>!</b>'`), await P.ev(`${logBox('Dalle')}.textContent`));
+  await P.ev(tick('Pilier'));
+  ok('carnet : un clic sur la case suffit, daté du jour', await P.ev(`${logBox('Pilier')}.textContent === new Date().toLocaleDateString('fr') && !document.querySelector('[data-log-dialog]').open`));
+  await P.ev(tick('Pilier'));
+  ok('carnet : décochée, retirée', await P.ev(`${logBox('Pilier')}.textContent`) === '⋯');
+  await P.ev(tick('Dalle'));
+  ok('carnet : décocher une voie qui a une note demande', await P.ev(`document.querySelector('[data-log-dialog]').open && document.querySelector('[data-log-dialog] [name=s][value=""]').checked && ${logBox('Dalle')}.querySelector('input').checked`));
+  await P.ev(`document.querySelector('[data-log-cancel]').click()`);
   await P.goto(BASE + 'voies.html');
   ok('carnet : bilan', /Faites : 1 · À faire : 1/.test(await P.ev(`document.querySelector('[data-log-sum]').textContent.replace(/\\s/g, ' ')`)), await P.ev(`document.querySelector('[data-log-sum]').textContent`));
   await P.ev(set('[data-log-filter]', 'done'));
@@ -115,7 +123,7 @@ try {
   ok('carnet : copie reprise', await P.ev(`document.querySelectorAll('.log-mark').length`) === 2, await P.ev(`document.querySelector('[data-log-status]').textContent`));
   ok('carnet : voie disparue du topo gardée', await P.ev(`!document.querySelector('[data-log-lost]').hidden && document.querySelectorAll('[data-log-lost] li').length === 1 && document.querySelector('[data-log-lost] li').textContent.startsWith('9 Ancienne')`));
   await P.goto(SECTOR); await P.ev(logRoute('Dalle', '', ''));
-  ok('carnet : voie retirée', await P.ev(`${logBtn('Dalle')}.textContent`) === 'Carnet');
+  ok('carnet : voie retirée', await P.ev(`${logBox('Dalle')}.textContent`) === '⋯');
   await P.ev(`localStorage.clear()`);
   // lien partagé : l'état revient de l'adresse
   await P.goto(BASE + 'voies.html?gmin=5c&gv=1&open=1');
