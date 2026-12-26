@@ -314,7 +314,7 @@ l'adresse (`voies.html?q=dalle&gmin=6a&gv=1`) : une recherche se partage par un 
 ### Carnet personnel
 
 Sur la page d'un secteur, chaque voie a un bouton **Carnet** : on la note **faite** (avec la date) ou **à faire**, et on
-écrit une note. « Toutes les voies » donne le bilan et n'affiche, au choix, que les voies faites, à faire ou pas encore
+écrit une note. Dans « Toutes les voies », **Mon carnet** donne le bilan et n'affiche, au choix, que les voies faites, à faire ou pas encore
 notées. Il n'y a rien à régler dans le topo.
 
 Le carnet appartient à la personne qui grimpe : il reste dans le navigateur de son appareil, sans compte ni envoi, et

@@ -82,22 +82,24 @@
   </form>
 </dialog>{{end}}
 
-{{define "logbook"}}<section class="logbook" data-logbook hidden aria-labelledby="logbook-title" data-l-done="{{.Labels.log_done}}" data-l-todo="{{.Labels.log_todo}}" data-l-count-done="{{.Labels.log_count_done}}{{.Labels.colon}}" data-l-count-todo="{{.Labels.log_todo}}{{.Labels.colon}}" data-l-empty="{{.Labels.log_empty}}" data-l-bad="{{.Labels.log_bad}}" data-l-loaded="{{.Labels.log_loaded}}{{.Labels.colon}}">
-    <h2 id="logbook-title">{{.Labels.log_mine}}</h2>
-    <p class="log-sum" data-log-sum></p>
+{{define "logbook"}}<details class="logbook" data-logbook hidden data-l-done="{{.Labels.log_done}}" data-l-todo="{{.Labels.log_todo}}" data-l-count-done="{{.Labels.log_count_done}}{{.Labels.colon}}" data-l-count-todo="{{.Labels.log_todo}}{{.Labels.colon}}" data-l-bad="{{.Labels.log_bad}}" data-l-loaded="{{.Labels.log_loaded}}{{.Labels.colon}}">
+    <summary>{{.Labels.log_mine}}<span data-log-sum></span></summary>
+    <p class="log-private" data-log-empty>{{.Labels.log_empty}}</p>
+    <div class="log-tools">
     <label data-log-filter-box>{{.Labels.log_show}} <select data-log-filter>
       <option value="">{{.Labels.route_index}}</option>
       <option value="done">{{.Labels.log_count_done}}</option>
       <option value="todo">{{.Labels.log_todo}}</option>
       <option value="new">{{.Labels.log_new}}</option>
     </select></label>
-    <button type="button" class="button secondary" data-log-export>{{.Labels.log_export}}</button>
-    <button type="button" class="button secondary" data-log-import>{{.Labels.log_import}}</button>
+    <button type="button" class="log-link" data-log-export>{{.Labels.log_export}}</button>
+    <button type="button" class="log-link" data-log-import>{{.Labels.log_import}}</button>
     <input type="file" accept=".json,application/json" data-log-file hidden>
+    </div>
     <p class="log-private" role="status" data-log-status></p>
     <p class="log-private">{{.Labels.log_private}} {{.Labels.log_backup}}</p>
     <details data-log-lost hidden><summary>{{.Labels.log_lost}}</summary><ul></ul></details>
-  </section>{{end}}
+  </details>{{end}}
 
 {{define "warnbanner"}}<div class="warning" role="note" aria-label="{{.Label}}"><span class="warn-sign" aria-hidden="true"></span><div class="warn-body"><strong class="warn-word">{{.Label}}</strong><ul>{{range .Items}}<li>{{if .Prefix}}<strong>{{.Prefix}}{{$.Colon}}</strong> {{end}}{{.Text}}</li>{{end}}</ul></div></div>{{end}}
 

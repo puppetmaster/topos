@@ -77,7 +77,7 @@
       b.type = 'button'; b.className = 'route-log';
       note.className = 'route-log-note'; note.hidden = true;
       it.lis.push({ li: li, b: b, note: note });
-      $('.route-foot', li).appendChild(b);
+      $('.route-foot', li).insertBefore(b, $('.route-report', li)); // avant « Signaler », s'il y est
       li.appendChild(note);
       b.addEventListener('click', function (e) { e.stopPropagation(); openLog(it); });
       note.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -690,7 +690,8 @@
           if (e.n) mark.title = e.n;
           $('.row-name', r).append(' ', mark);
         });
-        $('[data-log-sum]', logBox).textContent = m.size ? L.lCountDone + ' ' + n.done + ' · ' + L.lCountTodo + ' ' + n.todo : L.lEmpty;
+        $('[data-log-sum]', logBox).textContent = m.size ? ' · ' + L.lCountDone + ' ' + n.done + ' · ' + L.lCountTodo + ' ' + n.todo : '';
+        $('[data-log-empty]', logBox).hidden = !!m.size;
         $('[data-log-filter-box]', logBox).hidden = $('[data-log-export]', logBox).hidden = !m.size;
         if (!m.size) logSel.value = '';
         logSel.disabled = !m.size;
@@ -752,7 +753,7 @@
     if (onlyMulti) onlyMulti.checked = params.get('gv') === '1';
     if (onlyWarn) onlyWarn.checked = params.get('warn') === '1';
     if (hideClosed) hideClosed.checked = params.get('open') === '1';
-    if (logSel && !logSel.disabled && /^(done|todo|new)$/.test(params.get('log') || '')) logSel.value = params.get('log');
+    if (logSel && !logSel.disabled && /^(done|todo|new)$/.test(params.get('log') || '')) { logSel.value = params.get('log'); logBox.open = true; }
     update(true);
     // grand écran, ou filtre déjà actif (lien partagé) : filtres dépliés d'emblée
     if (more && (moreCount.textContent || !window.matchMedia || window.matchMedia('(min-width: 700px)').matches)) more.open = true;

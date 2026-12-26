@@ -695,14 +695,17 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .wall-profile-cap { margin: .2rem 0 1rem; font-style: italic; font-size: .82rem; color: var(--muted); }
 
 /* ---- carnet personnel (topo.js) ---- */
-.route-foot:has(.route-log) { flex-wrap: wrap; gap: .3rem 1rem; }
-.route-log { flex: none; order: -1; margin: -.2rem 0; padding: .3rem .8rem; min-height: 2.25rem; border: 2px solid var(--border); border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: .85rem; cursor: pointer; }
-.route-log:hover, .route-log:focus-visible { color: var(--fg); border-color: var(--link); }
-.route-log.is-done, .log-mark.is-done { background: #1f7a3d; border-color: #1f7a3d; color: #fff; font-weight: 700; }
-.route-log.is-todo, .log-mark.is-todo { border-color: var(--link); color: var(--link); font-weight: 700; }
-.route-log-note { margin: .45rem 0 0; padding-left: .6rem; border-left: 3px solid var(--border); font-size: .9rem; white-space: pre-line; overflow-wrap: anywhere; cursor: auto; }
+.route-foot:has(.route-log) { flex-wrap: wrap; gap: .3rem .8rem; }
+/* discret : du texte gris, comme « Signaler » ; une petite marque dessinée dit l'état (la zone à toucher reste large) */
+.route-log { flex: none; display: inline-flex; align-items: center; gap: .35em; margin: -.4rem -.4rem -.35rem 0; padding: .4rem; min-height: 2.25rem; border: 0; background: none; color: var(--muted); font: inherit; font-size: .8rem; cursor: pointer; }
+.route-log:not(.is-done, .is-todo) { text-decoration: underline; }
+.route-foot:not(:has(.route-opener:not(:empty))) .route-log { margin-left: auto; }
+.is-done.route-log::before, .is-done.log-mark::before { content: ""; width: .75em; height: .4em; border: solid currentColor; border-width: 0 0 .15em .15em; transform: translateY(-.12em) rotate(-45deg); }
+.is-todo.route-log::before, .is-todo.log-mark::before { content: ""; width: .55em; height: .55em; border: .13em solid currentColor; border-radius: 50%; }
+.route-log:hover, .route-log:focus-visible { color: var(--fg); }
+.route-log-note { margin: .3rem 0 0; color: var(--muted); font-size: .85rem; white-space: pre-line; overflow-wrap: anywhere; cursor: auto; }
 .route-tip .route-log { display: none; }
-.log-mark { display: inline-block; padding: 0 .5em; border: 1px solid; border-radius: 99px; font: 700 .75rem/1.5 var(--font-body); white-space: nowrap; }
+.log-mark { display: inline-flex; align-items: center; gap: .35em; margin-left: .4em; color: var(--muted); font: 400 .8rem/1.5 var(--font-body); white-space: nowrap; }
 .log-dialog { width: min(26rem, calc(100vw - 2rem)); box-sizing: border-box; padding: 1.2rem; border: 0; border-radius: 14px; background: var(--surface); color: var(--fg); box-shadow: 0 10px 40px rgb(0 0 0 / .4); }
 .log-dialog::backdrop { background: rgb(0 0 0 / .5); }
 .log-dialog h2 { margin: 0 0 .8rem; font-size: 1.25rem; }
@@ -714,14 +717,15 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .log-date input, .log-note textarea { box-sizing: border-box; width: 100%; padding: .55rem .7rem; border: 2px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 1rem; }
 .log-private { margin: .7rem 0 0; color: var(--muted); font-size: .82rem; }
 .log-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; margin: 1rem 0 0; }
-.log-actions .button, .logbook .button { min-height: 2.75rem; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
-.logbook { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 1rem 0; padding: .9rem 1rem; border-radius: 12px; background: var(--surface); }
-.logbook[hidden], .logbook [hidden] { display: none; }
-.logbook h2, .logbook .log-sum { margin: 0; }
-.logbook h2 { font-size: 1.15rem; }
-.logbook .log-sum { flex: 1 1 12rem; }
-.logbook select { font: inherit; min-height: 2.75rem; padding: .4rem .6rem; border: 2px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); }
-.logbook .button { font-size: .9rem; }
-.logbook .log-private, .logbook details { flex: 1 1 100%; margin: 0; }
+.log-actions .button { min-height: 2.75rem; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.log-actions .button.secondary { box-shadow: none; }
+.logbook { margin: .6rem 0; font-size: .9rem; color: var(--muted); }
+.logbook [hidden], .logbook[hidden] { display: none; }
+.logbook > summary { padding: .5rem 0; cursor: pointer; }
+.log-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1.2rem; }
+.logbook select { font: inherit; min-height: 2.5rem; padding: .3rem .5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); }
+.log-link { min-height: 2.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.log-link:hover, .log-link:focus-visible { color: var(--fg); }
+.logbook .log-private { margin: .3rem 0 0; }
 .logbook .log-private:empty { display: none; }
 @media print { .route-log, .route-log-note, .logbook, .log-mark { display: none !important; } }
