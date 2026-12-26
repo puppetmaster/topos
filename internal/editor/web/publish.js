@@ -96,6 +96,7 @@ async function publishDialog() {
       if (closed || !other || !other.waiting) return;
       await reload();
       if (info.github && info.github.account) { other = null; check = true; toast(tr('Compte ') + FN() + tr(' connecté')); accountRefresh(); paint(); return; }
+      if (info.github && info.github.login && info.github.login.state === 'error') { other = null; paint(); return; } // il dit pourquoi
       if (Date.now() - other.waiting > 10 * 60 * 1000) { other.waiting = 0; paint(); return; }
       setTimeout(tick, 2000);
     };
