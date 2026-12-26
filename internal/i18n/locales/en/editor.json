@@ -49,6 +49,7 @@
   "GitHub : %s": "GitHub: %s",
   "GitHub : compte %s connecté": "GitHub: account %s connected",
   "GitHub : réponse %d": "GitHub: response %d",
+  "GitHub : réseau coupé pendant la connexion, nouvel essai : %v": "GitHub: network lost while signing in, retrying: %v",
   "GitHub injoignable : %w": "GitHub unreachable: %w",
   "GitHub ne connaît pas l'application de topo (identifiant TOPO_GITHUB_CLIENT_ID erroné, ou connexion par code non activée)": "GitHub does not know the topo application (wrong TOPO_GITHUB_CLIENT_ID, or device-code sign-in not enabled)",
   "Introduction": "Introduction",

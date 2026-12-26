@@ -216,7 +216,15 @@ func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, g.info())
 }
 
-// waitGitHub attend la validation du code (au rythme demandé par GitHub), puis range le compte.
+// noNetwork : la requête n'a pas abouti (pas de réseau, nom non résolu, délai dépassé), sans réponse de l'hébergeur.
+func noNetwork(err error) bool {
+	var ue *url.Error
+	return errors.As(err, &ue)
+}
+
+// waitGitHub attend la validation du code (au rythme demandé par GitHub), puis range le compte. Une coupure du réseau
+// ne l'arrête pas : Android peut le retirer à l'application pendant que l'utilisateur valide le code dans son
+// navigateur ; l'essai suivant reprend, jusqu'à l'expiration du code.
 func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode) {
 	g := &s.gh
 	defer l.cancel()
@@ -229,16 +237,38 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 		s.broadcast("github")
 	}
 	every := time.Duration(d.Interval) * time.Second
+	tok := ""         // gardé si la lecture du compte est coupée : GitHub ne le donne qu'une fois
+	var offline error // dernière coupure, dite à l'expiration si le réseau n'est pas revenu
+	cut := func(err error) {
+		if offline == nil {
+			s.logf("GitHub : réseau coupé pendant la connexion, nouvel essai : %v", err)
+		}
+		offline = err
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				fail(github.ErrExpired.Error())
+				if offline != nil {
+					fail(offline.Error())
+				} else {
+					fail(github.ErrExpired.Error())
+				}
 			}
 			return
 		case <-time.After(every):
 		}
-		tok, err := g.cfg.Client.PollDevice(ctx, g.cfg.ClientID, d.DeviceCode)
+		var err error
+		if tok == "" {
+			tok, err = g.cfg.Client.PollDevice(ctx, g.cfg.ClientID, d.DeviceCode)
+		}
+		if err != nil && noNetwork(err) {
+			if ctx.Err() == nil {
+				cut(err)
+			}
+			continue // contexte terminé : traité en tête de boucle
+		}
+		offline = nil
 		switch {
 		case errors.Is(err, github.ErrPending):
 			continue
@@ -253,6 +283,12 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 			return
 		}
 		u, err := g.cfg.Client.User(ctx, tok)
+		if err != nil && noNetwork(err) {
+			if ctx.Err() == nil {
+				cut(err)
+			}
+			continue
+		}
 		if err != nil {
 			fail(err.Error())
 			return

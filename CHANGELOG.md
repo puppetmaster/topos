@@ -20,6 +20,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Corrigé
 - Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est
   redressée à l'envoi. Les photos déjà ajoutées ne changent pas.
+- Connexion à GitHub : une coupure du réseau pendant la validation du code l'abandonnait (« GitHub injoignable […]
+  operation not permitted » sur Android, qui coupe le réseau de l'application passée derrière le navigateur). Croquis
+  réessaie maintenant jusqu'à l'expiration du code.
 
 ## [0.27.0] - 2026-12-25
 
