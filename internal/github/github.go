@@ -111,6 +111,34 @@ func (c *Client) PollDevice(ctx context.Context, clientID, deviceCode string) (s
 	}
 }
 
+// AuthorizeURL : page « Authorize » de GitHub, qui renvoie le navigateur vers redirect (flux web, avec PKCE).
+func (c *Client) AuthorizeURL(clientID, redirect, state, challenge string) string {
+	return c.Web + "/login/oauth/authorize?" + url.Values{"client_id": {clientID}, "redirect_uri": {redirect}, "scope": {Scope},
+		"state": {state}, "code_challenge": {challenge}, "code_challenge_method": {"S256"}}.Encode()
+}
+
+// ExchangeCode échange le code rendu par AuthorizeURL contre un jeton. GitHub exige le secret de l'application, même
+// avec PKCE.
+func (c *Client) ExchangeCode(ctx context.Context, clientID, secret, code, redirect, verifier string) (string, error) {
+	var r struct {
+		AccessToken string `json:"access_token"`
+		Error       string `json:"error"`
+		Desc        string `json:"error_description"`
+	}
+	err := c.form(ctx, "/login/oauth/access_token", url.Values{"client_id": {clientID}, "client_secret": {secret}, "code": {code},
+		"redirect_uri": {redirect}, "code_verifier": {verifier}}, &r)
+	if err != nil {
+		return "", err
+	}
+	if r.Error != "" {
+		return "", i18n.Errorf("GitHub : %s", firstNonEmpty(r.Desc, r.Error))
+	}
+	if r.AccessToken == "" {
+		return "", i18n.New("réponse de GitHub sans jeton")
+	}
+	return r.AccessToken, nil
+}
+
 func (c *Client) form(ctx context.Context, path string, v url.Values, out any) error {
 	req, err := http.NewRequestWithContext(ctx, "POST", c.Web+path, strings.NewReader(v.Encode()))
 	if err != nil {

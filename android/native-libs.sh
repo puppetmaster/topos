@@ -28,9 +28,13 @@ mkdir -p "$libs" "$assets"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# secret de l'application OAuth de GitHub (Actions : CROQUIS_GITHUB_CLIENT_SECRET) : retour direct dans l'application
+# après « Authorize » ; absent : connexion par code
+secret=${CROQUIS_GITHUB_CLIENT_SECRET:-}
+[ -n "$secret" ] || echo "native-libs.sh : CROQUIS_GITHUB_CLIENT_SECRET absent, connexion à GitHub par code" >&2
 echo "· topo ($goos/$goarch)"
 (cd "$root" && CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath \
-  -ldflags "-s -w -X main.version=$version" -o "$libs/libtopo.so" ./cmd/croquis)
+  -ldflags "-s -w -X main.version=$version${secret:+ -X github.com/puppetmaster/topos/internal/editor.GitHubClientSecret=$secret}" -o "$libs/libtopo.so" ./cmd/croquis)
 
 echo "· typst ($typst)"
 "$root/scripts/fetch-typst.sh" "$typst" "$tmp/typst" >/dev/null

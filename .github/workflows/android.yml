@@ -63,12 +63,31 @@ jobs:
       - name: "Programmes embarqués (arm64 : topo, typst, git)"
         env:
           VERSION: ${{ steps.v.outputs.version }}
+          CROQUIS_GITHUB_CLIENT_SECRET: ${{ secrets.CROQUIS_GITHUB_CLIENT_SECRET }}
         run: android/native-libs.sh arm64-v8a "$VERSION"
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          # celle des versions publiées : l'APK d'essai s'installe par-dessus (réglages et compte gardés) ; absente
+          # d'une PR venue d'un fork : clé de débogage
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/croquis.jks"
+            echo "TOPO_KEYSTORE=$RUNNER_TEMP/croquis.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::secret ANDROID_KEYSTORE_B64 absent : APK signé avec une clé de débogage"
+          fi
       - name: APK (comme la release) et lint Android
         env:
           TOPO_VERSION: ${{ steps.v.outputs.version }}
-          TOPO_VERSION_CODE: ${{ github.run_number }}
+          TOPO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TOPO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TOPO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          # numéro croissant dans le temps (minutes), commun aux essais et aux versions publiées (workflows android et
+          # android-release) : le plus récent s'installe toujours par-dessus l'autre
+          TOPO_VERSION_CODE=$(( $(date +%s) / 60 ))
+          export TOPO_VERSION_CODE
           # shellcheck disable=SC2086
           gradle $GRADLE_FLAGS -p android assembleRelease lintRelease
           mkdir -p dist-android

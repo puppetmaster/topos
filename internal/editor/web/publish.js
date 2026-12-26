@@ -65,9 +65,10 @@ async function publishDialog() {
   async function post(path, data) {
     try { return await jsonPost(path, data || {}); } catch (e) { toast(e.message, 'err'); return null; }
   }
-  async function login() {
-    const r = await post('/api/github/login');
+  async function login(code) {
+    const r = await post('/api/github/login', { code: code === true });
     if (r) info.github = r;
+    if (r && r.login && r.login.web) window.open(r.login.verification_uri, '_blank', 'noopener'); // application Android : pas de code
     paint(); follow();
   }
   async function relogin() {
@@ -209,6 +210,12 @@ async function publishDialog() {
   }
   function connect(gh) {
     const l = gh.login;
+    const cancel = () => h('button', { class: 'linkbtn', onclick: async () => { const r = await post('/api/github/login/cancel'); if (r) info.github = r; paint(); } }, tr('Annuler'));
+    if (l && l.state === 'pending' && l.web) return [stepper(1),
+      h('p', null, tr('Dans le navigateur, sur la page de '), h('strong', null, l.forge || 'GitHub'), tr(', donnez votre accord : croquis se rouvre, connecté.')),
+      h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => window.open(l.verification_uri, '_blank', 'noopener') }, tr('Rouvrir la page'))),
+      h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), tr(' En attente…'), ' ', cancel()),
+      l.forge ? null : h('p', { class: 'note' }, tr('Ça ne marche pas ? '), h('button', { class: 'linkbtn', onclick: () => login(true) }, tr('Se connecter avec un code')))];
     if (l && l.state === 'pending') {
       const open = h('a', { class: 'btn primary', href: l.verification_uri, target: '_blank', rel: 'noopener noreferrer',
         onclick: () => { if (navigator.clipboard) navigator.clipboard.writeText(l.user_code).catch(() => {}); } }, tr('Copier le code et ouvrir GitHub ↗'));
@@ -217,14 +224,14 @@ async function publishDialog() {
         h('p', { class: 'ghcode', 'aria-label': tr('Code de connexion') }, l.user_code),
         h('p', { class: 'pubacts' }, open),
         h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), tr(' croquis attend votre accord sur GitHub, cette fenêtre continuera toute seule. '),
-          h('button', { class: 'linkbtn', onclick: async () => { const r = await post('/api/github/login/cancel'); if (r) info.github = r; paint(); } }, tr('Annuler')))];
+          cancel())];
     }
     // même choix que l'assistant d'ouverture (openrepo.js) : l'hébergeur en un bouton
     return [stepper(1),
       gh.error ? h('p', { class: 'puberr' }, gh.error) : null,
       l && l.state === 'error' ? h('p', { class: 'puberr' }, tr('La connexion n\'a pas abouti (') + l.error + tr('). Recommencez :')) : null,
       h('p', null, tr('Où mettre votre topo en ligne ? Connectez votre compte une seule fois : ensuite, un clic suffit.')),
-      orpHostChoice({ github: login, codeberg: () => probe('codeberg.org'), other: () => { other = { url: '' }; paint(); } }),
+      orpHostChoice({ github: () => login(), codeberg: () => probe('codeberg.org'), other: () => { other = { url: '' }; paint(); } }),
       h('p', { class: 'note' }, tr('Pas encore de compte ? Il se crée gratuitement : '),
         h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, tr('GitHub ↗')), ' · ',
         h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, tr('Codeberg ↗')),

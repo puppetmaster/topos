@@ -157,7 +157,7 @@ func TestOAuthSurvivesOffline(t *testing.T) {
 		net0.n = cuts // le navigateur est devant : plus de réseau
 		net0.mu.Unlock()
 		w := do(s, "GET", "/oauth/callback?code="+code+"&state="+u.Query().Get("state"), nil, "")
-		if w.Code != 200 || !strings.Contains(w.Body.String(), "Revenez à croquis") {
+		if w.Code != 202 || !strings.Contains(w.Body.String(), "Revenez à croquis") {
 			t.Fatalf("retour : %d %s", w.Code, w.Body)
 		}
 		return store

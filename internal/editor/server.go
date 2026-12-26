@@ -328,6 +328,7 @@ func Serve(ctx context.Context, opts Options) error {
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
 	s.bg = runCtx
+	s.resumeLogin()
 	ln, err := net.Listen("tcp", opts.Addr)
 	if err != nil {
 		return err

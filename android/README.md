@@ -63,6 +63,11 @@ sauvegarder](../docs/guide/publier.md)). Seul l'accueil des autres versions n'ex
   l'activité sans l'arrêter. `TopoService`, service au premier plan (`specialUse`), garde le processus en vie tant
   que l'éditeur tourne et tient à jour les serveurs DNS. Un plantage est écrit dans `files/crash.txt` (`CrashLog`)
   et montré au lancement suivant.
+- Connexion à GitHub ou Codeberg : la page « Autoriser » s'ouvre dans le navigateur, revient à
+  <https://puppetmaster.github.io/topos/connexion/> (`vitrine/connexion`), qui rouvre l'application par
+  `fr.topos.app://oauth?code=…&state=…`. `MainActivity` transmet cette réponse à `/oauth/callback` de l'éditeur. La
+  connexion commencée est gardée dans `files/.config/topo/github-pending.json` : elle aboutit même si Android a fermé
+  l'application entre-temps. Pourquoi Android l'a fermée est écrit au journal (Retour › Journal).
 - Le cache des images est dans le cache de l'application (`TOPO_CACHE_DIR`), qu'Android peut vider.
 - En arrière-plan, la page est mise en pause et le serveur surveille le dossier moins souvent (toutes les 5 s au lieu
   de 500 ms) : sur le stockage partagé, chaque passage coûte cher.
@@ -98,15 +103,17 @@ gradle -p android assembleRelease    # android/app/build/outputs/apk/release/app
 Le workflow `android` tourne sur chaque PR (et chaque push sur `main`) qui touche `android/`, le code Go ou les
 programmes embarqués :
 
-- **apk** : l'APK arm64 construit comme la release (`assembleRelease`, clé de débogage) et le lint Android
+- **apk** : l'APK arm64 construit comme la release (`assembleRelease`, même clé de signature si le dépôt l'a ; clé de débogage pour une PR venue d'un fork) et le lint Android
   (`lintRelease`, ses erreurs font échouer le job) ; l'APK est dans les artefacts du run (*android-arm64-essai*, 7
-  jours), pour l'essayer avant la publication.
+  jours), pour l'essayer avant la publication : il s'installe par-dessus la version publiée, réglages et compte
+  gardés, et la version suivante par-dessus lui.
 - **emulateur** : un APK de débogage x86_64 (construit par le job apk) lancé sur l'émulateur x86_64 d'Android 14
   (les runners Linux ont KVM ; pas l'émulateur arm64). Dans cet APK, topo est compilé pour linux/amd64 (statique, Go refuse android/amd64 sans
   cgo) et git est absent (statique en arm64 seulement). `android/test/test-emulator.sh` vérifie que l'éditeur
   démarre (ligne `TOPO_READY`, page de l'éditeur affichée dans la WebView) et que la page revient quand son moteur
   plante (`Page.crash` par DevTools : `onRenderProcessGone` recrée la WebView, sans redémarrer l'application ni
-  l'éditeur). Journal `adb logcat` et captures d'écran dans les artefacts (*android-emulateur*).
+  l'éditeur). Il vérifie aussi que l'application tient en arrière-plan et reçoit le retour d'une connexion, ouverte ou
+  fermée. Journal `adb logcat` et captures d'écran dans les artefacts (*android-emulateur*).
 
 Les mêmes essais, sur un émulateur x86_64 local (ou un appareil, avec un APK de son ABI) :
 
@@ -136,6 +143,20 @@ base64 -w0 topo.jks    # valeur du secret ANDROID_KEYSTORE_B64
 
 puis déclarez dans les secrets du dépôt `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
 (`topo`) et `ANDROID_KEY_PASSWORD`. Gardez `topo.jks` en lieu sûr, hors du dépôt.
+
+### Connexion à GitHub sans code
+
+À régler une fois, par le propriétaire de l'application OAuth « croquis » (GitHub, Settings › Developer settings ›
+OAuth Apps) :
+
+1. **Authorization callback URL** : `https://puppetmaster.github.io/topos/connexion/`. Garder « Enable Device Flow » coché
+   et ne pas activer l'expiration des jetons : l'éditeur ne renouvelle pas ceux de GitHub.
+2. **Generate a new client secret**, à déclarer dans les secrets du dépôt sous le nom `CROQUIS_GITHUB_CLIENT_SECRET`
+   (Settings › Secrets and variables › Actions). Jamais dans le code.
+
+Les workflows `android` et `android-release` le mettent dans l'APK. GitHub l'exige pour échanger le code ; il y est
+lisible par qui ouvre l'APK, comme dans toute application installée, et n'ouvre aucun compte (PKCE et `state` lient
+chaque réponse à l'appareil qui l'a demandée). Sans ce secret, l'application se connecte par code.
 
 ### git embarqué
 
