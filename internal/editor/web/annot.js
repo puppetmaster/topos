@@ -777,19 +777,31 @@ function annotPanoramaDialog(url, list) {
     const svg = sv('svg', { 'aria-hidden': 'true' });
     const img = h('img', { src: mediaAt(url, Math.min(window.innerWidth, 1400)), alt: tr('Panorama'), draggable: false });
     const stage = h('div', { class: 'anstage' }, img, svg);
-    const bar = h('div', { class: 'annotbarwrap' });
-    const side = h('div', { class: 'anside' });
-    const help = h('p', { class: 'note' }, tr('Choisissez un type puis cliquez sur l\'image. Cliquez une annotation pour la modifier ou la déplacer (Maj : en choisir plusieurs, Maj + glisser : un cadre) ; Suppr la retire.'));
+        const side = h('div', { class: 'anside' });
+    const help = h('p', { class: 'note' }, tr('Choisissez un outil puis cliquez sur l\'image. Cliquez une annotation pour la modifier ou la déplacer (Maj : en choisir plusieurs, Maj + glisser : un cadre) ; Suppr la retire.'));
     const C = annotController({
       list: () => L,
       commit: () => { undo.push(JSON.stringify(L)); if (undo.length > 200) undo.shift(); redo.length = 0; },
-      changed: full => { draw(); if (full) { bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel()); } },
+      changed: full => { draw(); if (full) refresh(); },
       norm: ev => { const r = stage.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; },
       ask: (title, value) => dialog({ title, confirm: tr('Poser'), fields: [{ label: tr('Texte'), value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }).then(r => r ? r[0] : null),
       noSnap: () => noSnap,
     });
     let noSnap = false;
     C.kind = 'path';
+    // la boîte à outils de l'éditeur de secteur, à gauche de l'image. Petit écran : un bouton, qui montre ce que pose le
+    // prochain clic, l'ouvre au-dessus de l'image ; elle se referme dès qu'un outil est choisi.
+    const pal = C.palette(), palBox = h('div', { class: 'anpal', id: 'anpal' }, pal.node);
+    const showPal = on => { palBox.classList.toggle('open', on); palBtn.setAttribute('aria-expanded', String(on)); };
+    const palBtn = h('button', { class: 'btn ib', type: 'button', id: 'anpal-btn', 'aria-controls': 'anpal', 'aria-expanded': 'false', title: tr('Boîte à outils'), onclick: () => showPal(!palBox.classList.contains('open')) });
+    palBox.addEventListener('click', ev => { if (/** @type {Element} */ (ev.target).closest('.antool')) showPal(false); });
+    const endBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => C.finish() }, tr('Terminer'));
+    function refresh() {
+      const nx = C.next();
+      pal.sync(); endBtn.hidden = C.draft == null;
+      palBtn.replaceChildren(annotIcon(nx.icon), h('span', null, nx.label + ' ▾'));
+      side.replaceChildren(C.panel());
+    }
     function draw() {
       const k = W / Math.max(1, stage.clientWidth);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -799,7 +811,7 @@ function annotPanoramaDialog(url, list) {
     stage.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; stage.setPointerCapture(ev.pointerId); ev.preventDefault(); noSnap = ev.altKey; C.down(ev); });
     stage.addEventListener('pointermove', ev => { noSnap = ev.altKey; C.move(ev); });
     stage.addEventListener('pointerup', () => { C.up(); });
-    const step = (from, to) => { if (!from.length) return; to.push(JSON.stringify(L)); L = JSON.parse(from.pop()); C.reset(); draw(); bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel()); };
+    const step = (from, to) => { if (!from.length) return; to.push(JSON.stringify(L)); L = JSON.parse(from.pop()); C.reset(); draw(); refresh(); };
     function onkey(ev) {
       if (document.querySelectorAll('.modal.dlg').length > 1) return; // boîte « Texte » ouverte par-dessus
       const t = ev.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
@@ -814,12 +826,12 @@ function annotPanoramaDialog(url, list) {
     document.addEventListener('annot-font', draw); // police d'un texte arrivée : redessiner
     const box = h('div', { class: 'modal dlg' },
       h('div', { class: 'box wide annotdlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Annoter le panorama') },
-        h('h2', null, tr('Annoter le panorama')), bar, h('div', { class: 'anlayout' }, h('div', null, stage, help), side),
+        h('h2', null, tr('Annoter le panorama')), h('div', { class: 'annotbarwrap' }, palBtn, endBtn), h('div', { class: 'anlayout' }, palBox, h('div', null, stage, help), side),
         h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, tr('Annuler')),
           h('button', { class: 'btn primary', onclick: () => { C.finish(); done(annotClean(L)); } }, 'OK'))));
     function done(v) { document.removeEventListener('keydown', onkey, true); document.removeEventListener('annot-font', draw); C.dispose(); box.remove(); resolve(v); }
     document.body.append(box);
-    bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel());
+    refresh();
     new ResizeObserver(() => draw()).observe(stage);
   });
 }
