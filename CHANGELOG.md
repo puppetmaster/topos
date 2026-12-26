@@ -33,6 +33,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Zones : supprimer une zone pouvait déplacer le départ commun d'une voie, quand la voie de référence avait un autre
   tracé sur la vue d'ensemble. La voie garde sa forme.
 - Zones : annuler un renommage laisse choisi l'onglet de la photo affichée.
+- Connexion à GitHub ou Codeberg : une coupure du réseau pendant l'accord donné dans le navigateur l'abandonnait
+  (« injoignable […] operation not permitted » sur Android, qui coupe le réseau de l'application passée en arrière-plan).
+  Croquis réessaie, et la connexion se termine au retour du réseau.
+- Fenêtre « Compte », connexion à Codeberg : l'attente s'arrêtait après quelques secondes, et le compte connecté n'y
+  apparaissait qu'en la rouvrant.
 
 ## [0.26.2] - 2026-12-25
 

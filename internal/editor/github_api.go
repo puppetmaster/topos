@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -134,8 +136,10 @@ type ghState struct {
 	// smu : une opération sur le dépôt distant à la fois (envoi, résolution de conflit,
 	// récupération automatique, qui passe son tour s'il est pris)
 	smu   sync.Mutex
-	oauth *ghOAuth   // connexion OAuth en cours (oauth_api.go)
-	rmu   sync.Mutex // un renouvellement de jeton OAuth à la fois
+	oauth *ghOAuth // connexion OAuth en cours (oauth_api.go)
+	// oauthStop arrête les essais d'une connexion OAuth autorisée mais coupée du réseau (nil : aucune)
+	oauthStop context.CancelFunc
+	rmu       sync.Mutex // un renouvellement de jeton OAuth à la fois
 }
 
 // account : compte connecté, nil sinon (ou fichier illisible).
@@ -210,13 +214,26 @@ func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 		old.cancel()
 	}
 	g.login = l
+	g.stopOAuth()
 	g.mu.Unlock()
 	s.wg.Add(1)
 	go func() { defer s.wg.Done(); defer s.recoverTask("waitGitHub"); s.waitGitHub(pctx, l, d) }()
 	writeJSON(w, 200, g.info())
 }
 
-// waitGitHub attend la validation du code (au rythme demandé par GitHub), puis range le compte.
+// noNetwork : la requête n'a pas abouti (pas de réseau, nom non résolu, délai dépassé), sans réponse de l'hébergeur.
+func noNetwork(err error) bool {
+	var ue *url.Error
+	if !errors.As(err, &ue) {
+		return false
+	}
+	var ne net.Error // certificat ou redirection refusés : pas une coupure, réessayer n'y changerait rien
+	return errors.As(ue.Err, &ne) || errors.Is(ue.Err, io.EOF) || errors.Is(ue.Err, io.ErrUnexpectedEOF)
+}
+
+// waitGitHub attend la validation du code (au rythme demandé par GitHub), puis range le compte. Une coupure du réseau
+// ne l'arrête pas : Android peut le retirer à l'application pendant que l'utilisateur valide le code dans son
+// navigateur ; l'essai suivant reprend, jusqu'à l'expiration du code.
 func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode) {
 	g := &s.gh
 	defer l.cancel()
@@ -229,16 +246,38 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 		s.broadcast("github")
 	}
 	every := time.Duration(d.Interval) * time.Second
+	tok := ""         // gardé si la lecture du compte est coupée : GitHub ne le donne qu'une fois
+	var offline error // dernière coupure, dite à l'expiration si le réseau n'est pas revenu
+	cut := func(err error) {
+		if offline == nil {
+			s.logf("GitHub : réseau coupé pendant la connexion, nouvel essai : %v", err)
+		}
+		offline = err
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				fail(github.ErrExpired.Error())
+				if offline != nil {
+					fail(offline.Error())
+				} else {
+					fail(github.ErrExpired.Error())
+				}
 			}
 			return
 		case <-time.After(every):
 		}
-		tok, err := g.cfg.Client.PollDevice(ctx, g.cfg.ClientID, d.DeviceCode)
+		var err error
+		if tok == "" {
+			tok, err = g.cfg.Client.PollDevice(ctx, g.cfg.ClientID, d.DeviceCode)
+		}
+		if err != nil && noNetwork(err) {
+			if ctx.Err() == nil {
+				cut(err)
+			}
+			continue // contexte terminé : traité en tête de boucle
+		}
+		offline = nil
 		switch {
 		case errors.Is(err, github.ErrPending):
 			continue
@@ -253,6 +292,12 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 			return
 		}
 		u, err := g.cfg.Client.User(ctx, tok)
+		if err != nil && noNetwork(err) {
+			if ctx.Err() == nil {
+				cut(err)
+			}
+			continue
+		}
 		if err != nil {
 			fail(err.Error())
 			return
@@ -289,6 +334,9 @@ func (s *Server) handleGitHubCancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGitHubLogout(w http.ResponseWriter, r *http.Request) {
+	s.gh.mu.Lock()
+	s.gh.stopOAuth()
+	s.gh.mu.Unlock()
 	if err := s.gh.cfg.Store.Delete(); err != nil {
 		apiError(w, 500, "%v", err)
 		return
@@ -437,6 +485,7 @@ func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.gh.mu.Lock() // compte et connexion en cours changent ensemble (voir info)
+	s.gh.stopOAuth()
 	if err := s.gh.cfg.Store.Save(github.Account{Forge: forge.KindForgejo, URL: base, Login: u.Login, Name: u.Name, Token: tok}); err != nil {
 		s.gh.mu.Unlock()
 		apiError(w, 500, "enregistrement du compte : %v", err)

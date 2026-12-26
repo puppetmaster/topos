@@ -343,6 +343,26 @@ try {
     await P.waitFor(`document.querySelectorAll('.modal [aria-label="Compte"] .orp-host').length === 3`, 15000);
     ok('compte : trois cartes (GitHub, Codeberg, Mon propre serveur)', await P.ev(`[...document.querySelectorAll('.modal .orp-host strong')].map(e => e.textContent).join('|')`) === 'GitHub|Codeberg|Mon propre serveur');
     await P.press('Escape'); await sleep(200);
+    // Codeberg (réponses simulées) : l'attente dure tant que l'accord n'est pas donné, puis la fenêtre montre le compte ; un échec est dit
+    await P.ev(`(() => { const f = window.fetch, js = o => Promise.resolve(new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } }));
+      window.__fetch0 = f; window.__open0 = window.open; window.open = () => null; window.__gh = { available: true };
+      window.fetch = (u, o) => String(u).endsWith('/forge/probe') ? js({ name: 'Codeberg', url: 'https://codeberg.org', oauth: true, pages: true }) : String(u).endsWith('/oauth/start') ? js({ url: 'about:blank' }) : String(u).endsWith('/api/github') ? js(window.__gh) : f(u, o); })()`);
+    const codeberg = async () => {
+      await P.ev(`[...document.querySelectorAll('.modal .orp-host')].find(b => /Codeberg/.test(b.textContent)).click()`);
+      await P.waitFor(`[...document.querySelectorAll('.modal button')].some(b => b.textContent === 'Se connecter à Codeberg')`, 5000);
+      await P.ev(`[...document.querySelectorAll('.modal button')].find(b => b.textContent === 'Se connecter à Codeberg').click()`);
+    };
+    await P.ev(`document.querySelector('.apphead .acctbtn').click()`);
+    await P.waitFor(`document.querySelectorAll('.modal .orp-host').length === 3`, 15000);
+    await codeberg(); await sleep(4700); // deux lectures du compte sans réponse
+    ok('compte, Codeberg : l\'attente continue', /En attente/.test(await P.ev(`document.querySelector('.modal').textContent`)));
+    await P.ev(`window.__gh = { available: true, login: { state: 'error', error: 'refus' } }`); await sleep(2500);
+    ok('compte, Codeberg : l\'échec est dit, avec le choix de l\'hébergeur', await P.ev(`document.querySelector('.modal').textContent.includes('abouti (refus)') && document.querySelectorAll('.modal .orp-host').length === 3`));
+    await P.ev(`window.__gh = { available: true }`);
+    await codeberg(); await P.ev(`window.__gh = { available: true, account: { login: 'grimpeuse', forge: 'Codeberg', kind: 'forgejo' } }`); await sleep(2500);
+    ok('compte, Codeberg : le compte connecté s\'affiche seul', await P.ev(`/Connecté à Codeberg/.test(document.querySelector('.modal').textContent)`));
+    await P.press('Escape'); await sleep(200);
+    await P.ev(`window.fetch = window.__fetch0; window.open = window.__open0; accountRefresh()`); await sleep(200);
     // compte connecté (réponse simulée dans la page : aucun vrai compte) : identifiant dans l'en-tête, fenêtre du compte
     await P.ev(`(() => { const f = window.fetch; window.__fetch0 = f; window.fetch = (u, o) => String(u).endsWith('/api/github') ? Promise.resolve(new Response(JSON.stringify({ available: true, account: { login: 'grimpeuse', forge: 'GitHub', kind: 'github' } }), { headers: { 'Content-Type': 'application/json' } })) : f(u, o); })()`);
     await P.ev(`accountRefresh()`); await sleep(200);
