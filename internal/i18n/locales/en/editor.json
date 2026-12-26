@@ -13,6 +13,7 @@
   "%s : l'échelle doit être > 0": "%s: the scale must be > 0",
   "%s : le calage doit avoir 4 valeurs": "%s: the alignment must have 4 values",
   "%s : opacité hors [0,1]": "%s: opacity outside [0,1]",
+  "%s : réseau coupé pendant la connexion, nouvel essai : %v": "%s: network lost while signing in, retrying: %v",
   "%s : site de %s publié dans %s": "%s: site of %s published to %s",
   "%s : une seule ligne": "%s: a single line",
   "%s Pages a refusé le site (%d) : %s": "%s Pages refused the site (%d): %s",

@@ -78,9 +78,10 @@ function topoOpenRepo(o) {
       if (gh.account) { other = null; connected(); return; }
       const pending = gh.login && gh.login.state === 'pending';
       const waiting = other && other.waiting && Date.now() - other.waiting < 10 * 60 * 1000;
-      if (!pending && other) other.waiting = 0;
+      if (!waiting && other) other.waiting = 0;
+      if (other && gh.login && gh.login.state === 'error') { other = null; mode = 'connect'; } // il dit pourquoi
       paint();
-      if (pending || waiting) follow();
+      if (pending || (other && other.waiting)) follow();
     }, 2000);
   }
   async function probe(url) {

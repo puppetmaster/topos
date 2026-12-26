@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"html"
 	"net"
 	"net/http"
@@ -80,6 +81,10 @@ func (s *Server) handleOAuthStart(w http.ResponseWriter, r *http.Request) {
 		redirect: redirect, base: base, until: time.Now().Add(10 * time.Minute)}
 	s.gh.mu.Lock()
 	s.gh.oauth = st
+	s.gh.stopOAuth()
+	if l := s.gh.login; l != nil && l.State == "error" {
+		s.gh.login = nil // échec d'un essai précédent
+	}
 	s.gh.mu.Unlock()
 	writeJSON(w, 200, map[string]any{"url": o.AuthorizeURL(clientID, redirect, st.state, challenge)})
 }
@@ -112,37 +117,114 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := forge.NewForgejo(st.base, s.gh.cfg.HTTP)
-	o := f.(forge.OAuthLogin)
+	var tok forge.OAuthToken
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	tok, err := o.ExchangeCode(ctx, st.clientID, q.Get("code"), st.redirect, st.verifier)
+	login, err := s.finishOAuth(ctx, st, f, q.Get("code"), &tok)
+	if err != nil && noNetwork(err) {
+		s.retryOAuth(st, f, q.Get("code"), tok, err)
+		page(200, "Presque fini", "Revenez à croquis : la connexion à "+f.Name()+" s'y termine toute seule, dès que le réseau répond.")
+		return
+	}
 	if err != nil {
 		page(502, "Connexion impossible", err.Error())
 		return
 	}
+	page(200, "Connecté à "+f.Name(), "Compte "+login+" connecté. Vous pouvez fermer cet onglet et revenir à croquis.")
+}
+
+// finishOAuth échange le code contre un jeton, lit le compte et le range. tok garde le jeton d'un essai à l'autre : le
+// code ne sert qu'une fois.
+func (s *Server) finishOAuth(ctx context.Context, st *ghOAuth, f forge.Forge, code string, tok *forge.OAuthToken) (string, error) {
+	if tok.Access == "" {
+		t, err := f.(forge.OAuthLogin).ExchangeCode(ctx, st.clientID, code, st.redirect, st.verifier)
+		if err != nil {
+			return "", err
+		}
+		*tok = t
+	}
 	u, err := f.User(ctx, tok.Access)
 	if err != nil {
-		page(502, "Connexion impossible", err.Error())
-		return
+		return "", err
 	}
 	a := github.Account{Forge: forge.KindForgejo, URL: st.base, Login: u.Login, Name: u.Name, Token: tok.Access,
 		Refresh: tok.Refresh, ClientID: st.clientID}
 	if !tok.Expires.IsZero() {
 		a.Expires = tok.Expires.Unix()
 	}
-	if err := s.gh.cfg.Store.Save(a); err != nil {
-		page(500, "Connexion impossible", "enregistrement du compte : "+scrubPaths(err.Error()))
-		return
-	}
 	s.gh.mu.Lock()
-	if l := s.gh.login; l != nil && l.cancel != nil {
-		l.cancel()
+	if err = ctx.Err(); err == nil { // sinon, remplacée entre-temps par une autre connexion
+		if err = s.gh.cfg.Store.Save(a); err != nil {
+			err = errors.New("enregistrement du compte : " + scrubPaths(err.Error()))
+		}
 	}
-	s.gh.login = nil
+	if err == nil {
+		if l := s.gh.login; l != nil && l.cancel != nil {
+			l.cancel()
+		}
+		s.gh.login = nil
+	}
 	s.gh.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
 	s.logf("%s : compte %s connecté", f.Name(), u.Login)
 	s.broadcast("github")
-	page(200, "Connecté à "+f.Name(), "Compte "+u.Login+" connecté. Vous pouvez fermer cet onglet et revenir à croquis.")
+	return u.Login, nil
+}
+
+// oauthRetry : délai entre deux essais après une coupure (variable : tests).
+var oauthRetry = 2 * time.Second
+
+// retryOAuth termine en arrière-plan une connexion autorisée mais coupée du réseau. L'hébergeur renvoie ici depuis le
+// navigateur, donc quand croquis est en arrière-plan : Android peut alors lui refuser le réseau jusqu'à son retour.
+func (s *Server) retryOAuth(st *ghOAuth, f forge.Forge, code string, tok forge.OAuthToken, last error) {
+	s.logf("%s : réseau coupé pendant la connexion, nouvel essai : %v", f.Name(), last)
+	bg := s.bg
+	if bg == nil {
+		bg = context.Background()
+	}
+	ctx, cancel := context.WithDeadline(bg, st.until)
+	s.gh.mu.Lock()
+	s.gh.stopOAuth()
+	s.gh.oauthStop = cancel
+	s.gh.mu.Unlock()
+	every := oauthRetry
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		defer s.recoverTask("retryOAuth")
+		defer cancel()
+		for last != nil && noNetwork(last) {
+			select {
+			case <-ctx.Done():
+			case <-time.After(every):
+				if _, err := s.finishOAuth(ctx, st, f, code, &tok); err == nil {
+					return
+				} else if ctx.Err() == nil {
+					last = err
+				}
+			}
+			if ctx.Err() != nil {
+				break
+			}
+		}
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return // remplacée par une autre connexion, ou arrêt de l'éditeur
+		}
+		s.gh.mu.Lock()
+		s.gh.login = &ghLogin{State: "error", Error: last.Error()}
+		s.gh.mu.Unlock()
+		s.broadcast("github")
+	}()
+}
+
+// stopOAuth abandonne ces essais (verrou mu tenu) : une autre connexion, ou une déconnexion, les remplace.
+func (g *ghState) stopOAuth() {
+	if g.oauthStop != nil {
+		g.oauthStop()
+		g.oauthStop = nil
+	}
 }
 
 // refreshed : le compte, son jeton OAuth renouvelé s'il expire dans moins de 2 minutes

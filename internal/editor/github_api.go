@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -134,8 +136,10 @@ type ghState struct {
 	// smu : une opération sur le dépôt distant à la fois (envoi, résolution de conflit,
 	// récupération automatique, qui passe son tour s'il est pris)
 	smu   sync.Mutex
-	oauth *ghOAuth   // connexion OAuth en cours (oauth_api.go)
-	rmu   sync.Mutex // un renouvellement de jeton OAuth à la fois
+	oauth *ghOAuth // connexion OAuth en cours (oauth_api.go)
+	// oauthStop arrête les essais d'une connexion OAuth autorisée mais coupée du réseau (nil : aucune)
+	oauthStop context.CancelFunc
+	rmu       sync.Mutex // un renouvellement de jeton OAuth à la fois
 }
 
 // account : compte connecté, nil sinon (ou fichier illisible).
@@ -210,6 +214,7 @@ func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 		old.cancel()
 	}
 	g.login = l
+	g.stopOAuth()
 	g.mu.Unlock()
 	s.wg.Add(1)
 	go func() { defer s.wg.Done(); defer s.recoverTask("waitGitHub"); s.waitGitHub(pctx, l, d) }()
@@ -219,7 +224,11 @@ func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 // noNetwork : la requête n'a pas abouti (pas de réseau, nom non résolu, délai dépassé), sans réponse de l'hébergeur.
 func noNetwork(err error) bool {
 	var ue *url.Error
-	return errors.As(err, &ue)
+	if !errors.As(err, &ue) {
+		return false
+	}
+	var ne net.Error // certificat ou redirection refusés : pas une coupure, réessayer n'y changerait rien
+	return errors.As(ue.Err, &ne) || errors.Is(ue.Err, io.EOF) || errors.Is(ue.Err, io.ErrUnexpectedEOF)
 }
 
 // waitGitHub attend la validation du code (au rythme demandé par GitHub), puis range le compte. Une coupure du réseau
@@ -325,6 +334,9 @@ func (s *Server) handleGitHubCancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGitHubLogout(w http.ResponseWriter, r *http.Request) {
+	s.gh.mu.Lock()
+	s.gh.stopOAuth()
+	s.gh.mu.Unlock()
 	if err := s.gh.cfg.Store.Delete(); err != nil {
 		apiError(w, 500, "%v", err)
 		return
@@ -473,6 +485,7 @@ func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.gh.mu.Lock() // compte et connexion en cours changent ensemble (voir info)
+	s.gh.stopOAuth()
 	if err := s.gh.cfg.Store.Save(github.Account{Forge: forge.KindForgejo, URL: base, Login: u.Login, Name: u.Name, Token: tok}); err != nil {
 		s.gh.mu.Unlock()
 		apiError(w, 500, "enregistrement du compte : %v", err)
