@@ -76,7 +76,7 @@ var loadingTmpl = template.Must(template.New("loading").Parse(`<!doctype html>
 var loadingCSS = sync.OnceValue(func() template.CSS {
 	css, _ := webFS.ReadFile("web/boot.css")
 	font, _ := fs.ReadFile(themes.FS, "default/web/assets/fonts/Kalam-Bold.woff2")
-	face := `@font-face { font-family: "Kalam"; font-weight: 700; src: local("Kalam Bold"), url("data:font/woff2;base64,` +
+	face := `@font-face { font-family: "Kalam"; font-weight: 700; src: url("data:font/woff2;base64,` +
 		base64.StdEncoding.EncodeToString(font) + `") format("woff2"); }` + "\n"
 	return template.CSS(face + string(css)) //nolint:gosec // feuille et police embarquées, pas une entrée
 })
