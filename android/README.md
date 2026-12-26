@@ -21,7 +21,10 @@ ouvrez-le sur l'appareil et acceptez l'installation d'applications de cette sour
 3. Le bouton **Retour** défait d'abord ce qui est ouvert dans l'éditeur, une étape à la fois (menu, boîte de dialogue,
    panneau, tracé en cours, sélection, plein écran), puis revient à la page précédente. Tout en haut, il propose de
    changer de dossier des topos ou de quitter. Quitter arrête l'éditeur proprement, sans rien perdre.
-4. Sur une tablette avec stylet, ouvrez un secteur en **plein écran** (bouton, ou `E`) : le doigt déplace et zoome la
+4. Sur un téléphone, au pied de la falaise, ouvrez un secteur et touchez **Terrain** : la photo se prend directement
+   (l'original reste dans la galerie, dossier `Croquis`), et chaque voie se trace d'un glissement du doigt. Voir
+   [Tracer sur le terrain](../docs/guide/editeur.md#tracer-sur-le-terrain).
+5. Sur une tablette avec stylet, ouvrez un secteur en **plein écran** (bouton, ou `E`) : le doigt déplace et zoome la
    photo, le stylet trace. Voir [Au doigt et au stylet](../docs/guide/editeur.md#au-doigt-et-au-stylet) dans le guide
    de l'éditeur.
 

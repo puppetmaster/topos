@@ -2,6 +2,7 @@ package fr.topos.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
@@ -13,6 +14,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.DocumentsContract;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.WindowInsets;
@@ -87,6 +89,7 @@ public class MainActivity extends Activity {
     private int goneCount;   // pertes rapprochées (moins d'une minute d'écart)
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri shot; // photo demandée à l'appareil photo (mode terrain), null pour le sélecteur de fichiers
     private AlertDialog dialog;
     private final Runnable pauseTimers = () -> web.pauseTimers();
 
@@ -190,11 +193,20 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
-            // ajout de photos : le sélecteur de fichiers d'Android
+            // ajout de photos : le sélecteur de fichiers d'Android, ou l'appareil photo (champ « capture »)
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
+                dropShot();
+                if (p.isCaptureEnabled()) {
+                    try {
+                        startActivityForResult(cameraIntent(), REQ_FILE);
+                        return true;
+                    } catch (Exception e) { // pas d'appareil photo : le sélecteur de fichiers
+                        dropShot();
+                    }
+                }
                 try {
                     startActivityForResult(p.createIntent(), REQ_FILE);
                 } catch (Exception e) {
@@ -208,6 +220,30 @@ public class MainActivity extends Activity {
         // dans Téléchargements (requête faite avec le cookie du jeton d'accès)
         web.setDownloadListener((url, agent, disposition, mime, length) ->
                 new Thread(() -> download(url, disposition, mime), "topo-download").start());
+    }
+
+    /** L'appareil photo écrit dans la galerie (DCIM/Croquis) : l'original reste au téléphone, le topo en reçoit une copie. */
+    private Intent cameraIntent() {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, "croquis-" + System.currentTimeMillis() + ".jpg");
+        v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_DCIM + "/Croquis");
+        shot = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        if (shot == null) throw new IllegalStateException("galerie indisponible");
+        return new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, shot)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    }
+
+    /** Photo demandée mais pas prise : son entrée, vide, est retirée de la galerie. */
+    private void dropShot() {
+        if (shot == null) return;
+        try {
+            getContentResolver().delete(shot, null, null);
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "photo vide non retirée", e);
+        }
+        shot = null;
     }
 
     /** u est l'éditeur ou ses pages web (origines annoncées par TOPO_ORIGINS). */
@@ -345,8 +381,18 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (req == REQ_FILE) {
+            Uri[] picked;
+            if (shot == null) {
+                picked = WebChromeClient.FileChooserParams.parseResult(result, data);
+            } else if (result == RESULT_OK) {
+                picked = new Uri[] {shot};
+                shot = null; // gardée dans la galerie
+            } else {
+                picked = null;
+                dropShot();
+            }
             if (fileCallback != null) {
-                fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+                fileCallback.onReceiveValue(picked);
                 fileCallback = null;
             }
             return;

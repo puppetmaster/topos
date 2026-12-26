@@ -240,6 +240,13 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			warnf("topo.yaml", "url demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatURL)
 		}
 	}
+	if t.Report != "" {
+		if _, err := ParseReport(t.Report); err != nil {
+			errf("topo.yaml", "%v", err)
+		} else if max(t.Format, 1) < FormatReport {
+			warnf("topo.yaml", "report demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatReport)
+		}
+	}
 	if t.PDF.Booklet && max(t.Format, 1) < FormatChoice {
 		warnf("topo.yaml", "pdf.booklet demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatChoice)
 	}

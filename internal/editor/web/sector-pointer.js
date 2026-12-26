@@ -281,9 +281,10 @@ function initPointer() {
     if (ev.pointerType !== 'touch') return;
     tpts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (tpts.size === 1) return;
+    fieldPinch();
     // un point ou une étiquette déjà en cours de déplacement garde la main (le 2e doigt est ignoré)
     if (down && down.moved && down.type !== 'pan' && down.type !== 'bg') { ev.stopImmediatePropagation(); return; }
-    if (down) { el.stage.classList.remove('panning'); down = null; }
+    if (down) { if (down.type === 'free') freeCancel(); el.stage.classList.remove('panning'); down = null; }
     try { el.stage.setPointerCapture(ev.pointerId); } catch (e) { /* ignoré */ }
     if (tpts.size === 2) { gest = { ...gestState(), v0: { ...S.view } }; }
     ev.stopImmediatePropagation(); ev.preventDefault();
@@ -338,6 +339,7 @@ function initPointer() {
       const lab = nt || bd || gt;
       if (lab && +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag || gt.dataset.pltag) !== S.sel) bd = gt = nt = null;
     }
+    if (S.field && m === 'draw') bd = gt = nt = null; // mode terrain : un trait peut partir du pied d'une autre voie
     if (hd && m !== 'belay') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
     else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag || gt.dataset.pltag); }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
@@ -360,7 +362,7 @@ function initPointer() {
     else if (gt && gt.dataset.pltag) { down.type = 'pltag'; down.id = +gt.dataset.pltag; down.pitch = +gt.dataset.pitch; } // étiquette d'une longueur
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
     else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey || !!S.multi; } // Ctrl + glisser sur le fond (ou Multi) : rectangle de sélection
-    else if (m === 'draw' && ev.pointerType === 'pen' && !S.hideLines) freeStart(down); // stylet : glisser trace à main levée (sector-tools.js)
+    else if (m === 'draw' && (ev.pointerType === 'pen' || S.field) && !S.hideLines) freeStart(down); // stylet, mode terrain : glisser trace à main levée (sector-tools.js)
   });
   el.stage.addEventListener('pointermove', ev => {
     S.ptr = photo() ? toNorm(ev) : null;

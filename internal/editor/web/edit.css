@@ -2178,3 +2178,38 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .toast:has(.toastbtn) { pointer-events: auto; }
 #toasts { align-items: flex-end; }
 @media (max-width: 900px) { #toasts { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--s4) + 2.5rem); align-items: center; } }
+
+/* ----- mode terrain (sector-field.js) : la photo sur tout l'écran, une carte par étape en bas ----- */
+.fieldbtn { display: none; }
+@media (max-width: 900px) and (pointer: coarse) { .fieldbtn { display: inline-flex; } }
+.editor.field .toolbar, .editor.field .zonebar, .editor.field .stagebar, .editor.field .fsbtn, .editor.field .empty, .editor.field .sharedgrp, .editor.field .fieldbtn { display: none; }
+.editor.field .stagecol { padding: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.editor.field .stagecol > .stagewrap { grid-row: 2; }
+.editor.field .stagecol > .fieldhead { grid-row: 1; }
+.editor.field .stagecol > .fieldcard { grid-row: 3; }
+.fieldhead:not([hidden]) { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2) var(--s1) var(--s3); padding-top: max(var(--s1), env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--border); }
+.fieldhead .fieldname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fieldstatus { flex: none; max-width: 40%; }
+.fieldhead .btn, .fieldcard .btn { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; }
+.fieldcard:not([hidden]) { display: flex; flex-direction: column; gap: var(--s2); max-height: 62dvh; overflow-y: auto; padding: var(--s3); padding-bottom: max(var(--s3), env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; }
+.fieldtitle { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.fieldhint { margin: 0; color: var(--muted); }
+.fieldbtns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.fieldbtns .grow1 { flex: 1 1 8rem; }
+.fieldbtns .btn.primary { font-size: 1.05rem; }
+.fieldnav { display: inline-flex; align-items: center; gap: var(--s2); }
+.fieldchips { display: flex; gap: var(--s2); overflow-x: auto; margin: 0 calc(-1 * var(--s3)); padding: 2px var(--s3); scrollbar-width: none; }
+.fieldchip { flex: none; display: inline-flex; align-items: center; gap: var(--s2); min-height: 2.75rem; max-width: 14rem; padding: 0 var(--s3) 0 var(--s2); border: 1px solid var(--input-border); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; white-space: nowrap; }
+.fieldchip.todo { border-style: dashed; }
+.fieldchip small { color: var(--muted); }
+.fieldroute { display: flex; align-items: center; gap: var(--s2); }
+.fieldroute input { min-height: 2.75rem; min-width: 0; font-size: 16px; } /* 16 px : iOS ne zoome pas la page à la saisie */
+.fieldroute input:first-of-type { flex: 1 1 auto; }
+.fieldroute #f-field-grade { flex: 0 0 5.5rem; }
+/* la cotation se compose au doigt : le pavé reste ouvert, champ touché ou non */
+.fieldcard .gradepad { display: flex; flex-direction: column; gap: var(--s2); }
+.fieldcard .gradepad .recent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.fieldcard .gradepad .recent > * { flex: none; }
+.fieldroute input { padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: var(--fg); font-family: inherit; }
+.fieldroute input.bad { border-color: var(--danger); }
+body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top)); bottom: auto; } /* sur la photo, jamais sur la carte */

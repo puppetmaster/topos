@@ -66,6 +66,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |
 | 7 | 0.25 | Arrivée commune d'un [tracé](#tracé) (`join:`) : un départ variant qui rejoint une autre voie. L'éditeur écrit `format: 7` dès qu'un secteur enregistré en a une. |
 | 8 | 0.27 | Annotations : traits `linkup` et `trait` (`style`), panneaux `passage_interdit`, `secours`, `bivouac`, `soleil` et dessins du terrain, de `sapin` à `grimpeur` (`picto`), voir [Annotation](#annotation). L'éditeur écrit `format: 8` dès qu'un secteur ou un panorama enregistré en emploie un. |
+| 9 | 0.28 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`). L'éditeur écrit `format: 9` dès qu'il l'enregistre. |
 
 ## Organisation des dossiers
 
@@ -147,6 +148,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `intro` | chemin | | Fichier Markdown de l'introduction ([Markdown](#textes-markdown)). |
 | `pdf` | `{ paper, orientation, booklet }` | `a4`, `landscape` | Papier : `a4` \| `a5` ; orientation : `landscape` \| `portrait` ; `booklet: true` (format 6) : un fascicule des [voies choisies](#voie-choisie) par site, PDF à part. |
 | `url` | adresse | adresse GitHub Pages devinée de `publish` | Adresse du site publié (`https://topo.exemple.org/`), format 6. Sert aux aperçus quand on partage un lien (image et adresse complètes) et à `sitemap.xml`. Sans elle, ni l'un ni l'autre. |
+| `report` | texte | | Où arrivent les erreurs signalées par les visiteurs du site (format 9) : adresse e-mail (`topo@exemple.org`, visible de tous sur le site), dépôt GitHub ou Codeberg (`https://github.com/compte/dépôt` : un nouveau ticket) ou autre adresse `https://…` (formulaire en ligne, ouvert tel quel). Chaque voie reçoit un lien « Signaler ». Sans cette clé, aucun lien. |
 | `publish` | [Publication](#publication) | | Où l'éditeur publie le site (bouton « Publier »). |
 | `annot_styles` | liste de [styles d'annotation](#styles-dannotation-enregistrés) | | Styles d'annotation enregistrés, partagés par tout le topo (50 au plus). |
 | `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |

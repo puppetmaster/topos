@@ -148,6 +148,7 @@ function initStart() {
     const m = /^#voie-(.+)$/.exec(location.hash), r = m && S.routes.find(x => x.num === safeDecode(m[1]));
     if (r && r.id !== S.sel) selectRoute(r.id);
   });
-  if (r0) selectRoute(r0.id); else syncSelMemo(); // voie de l'adresse (#voie-12) ou de l'onglet
-  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, setPhoto, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades, renderAll, deselect, addRoute, toggleChain, openStart }; // pour les tests automatisés
+  if (r0) selectRoute(r0.id); else if (location.hash !== FIELD_HASH) syncSelMemo(); // voie de l'adresse (#voie-12) ou de l'onglet
+  initField();
+  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, setPhoto, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades, renderAll, deselect, addRoute, toggleChain, openStart, setField }; // pour les tests automatisés
 }
