@@ -61,11 +61,14 @@ jobs:
       - name: APK
         env:
           TOPO_VERSION: ${{ steps.v.outputs.version }}
-          TOPO_VERSION_CODE: ${{ github.run_number }}
           TOPO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           TOPO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           TOPO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          # numéro croissant dans le temps (minutes), commun aux essais et aux versions publiées (workflows android et
+          # android-release) : le plus récent s'installe toujours par-dessus l'autre
+          TOPO_VERSION_CODE=$(( $(date +%s) / 60 ))
+          export TOPO_VERSION_CODE
           gradle --no-daemon -p android assembleRelease
           mkdir -p dist-android
           cp android/app/build/outputs/apk/release/app-release.apk "dist-android/croquis-${TOPO_VERSION}-android-arm64.apk"

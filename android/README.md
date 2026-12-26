@@ -103,9 +103,10 @@ gradle -p android assembleRelease    # android/app/build/outputs/apk/release/app
 Le workflow `android` tourne sur chaque PR (et chaque push sur `main`) qui touche `android/`, le code Go ou les
 programmes embarqués :
 
-- **apk** : l'APK arm64 construit comme la release (`assembleRelease`, clé de débogage) et le lint Android
+- **apk** : l'APK arm64 construit comme la release (`assembleRelease`, même clé de signature si le dépôt l'a ; clé de débogage pour une PR venue d'un fork) et le lint Android
   (`lintRelease`, ses erreurs font échouer le job) ; l'APK est dans les artefacts du run (*android-arm64-essai*, 7
-  jours), pour l'essayer avant la publication.
+  jours), pour l'essayer avant la publication : il s'installe par-dessus la version publiée, réglages et compte
+  gardés, et la version suivante par-dessus lui.
 - **emulateur** : un APK de débogage x86_64 (construit par le job apk) lancé sur l'émulateur x86_64 d'Android 14
   (les runners Linux ont KVM ; pas l'émulateur arm64). Dans cet APK, topo est compilé pour linux/amd64 (statique, Go refuse android/amd64 sans
   cgo) et git est absent (statique en arm64 seulement). `android/test/test-emulator.sh` vérifie que l'éditeur
