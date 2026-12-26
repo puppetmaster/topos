@@ -5,7 +5,10 @@
 # Vérifie :
 #   1. démarrage : l'éditeur (libtopo.so serve --app) annonce TOPO_READY et sa page s'affiche dans la WebView ;
 #   2. reprise : le moteur de la page plante (Page.crash par DevTools) ; MainActivity.onRenderProcessGone
-#      recrée la WebView et rouvre la page, sans redémarrer l'application ni l'éditeur.
+#      recrée la WebView et rouvre la page, sans redémarrer l'application ni l'éditeur ;
+#   3. arrière-plan (navigateur devant) : l'application, l'éditeur et leur service au premier plan restent en vie ;
+#   4. retour d'une connexion (fr.topos.app://oauth) : transmis à l'éditeur, application ouverte ou fermée (ici un
+#      retour inconnu, que l'éditeur refuse : réponse 400).
 # Prérequis : adb, node 22 ; l'appareil n'a pas de données de fr.topos.app à garder (réinstallée).
 set -euo pipefail
 
@@ -72,7 +75,37 @@ echo "$second"
 [ "$(grep '^id=' <<<"$first")" != "$(grep '^id=' <<<"$second")" ] || fail "même page qu'avant le plantage"
 [ "$(adb shell pidof "$pkg")" = "$app" ] || fail "l'application a redémarré"
 [ "$(server_pid)" = "$srv" ] || fail "l'éditeur a redémarré"
+
+step "arrière-plan"
+adb shell input keyevent KEYCODE_HOME
+sleep 15
+[ "$(adb shell pidof "$pkg")" = "$app" ] || fail "l'application ne survit pas à l'arrière-plan"
+[ "$(server_pid)" = "$srv" ] || fail "l'éditeur ne survit pas à l'arrière-plan"
+adb shell dumpsys activity services "$pkg" > "$out/services.txt"
+grep -q "isForeground=true" "$out/services.txt" || fail "pas de service au premier plan (voir $out/services.txt)"
+
+step "retour d'une connexion"
+back="am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'fr.topos.app://oauth?code=x&state=y'"
+returns() { grep -c "croquis.*\(retour de connexion : réponse\|sign-in return: response\) 400" "$out/logcat.txt" || true; }
+wait_returns() {
+  for _ in $(seq "$2"); do
+    [ "$(returns)" -ge "$1" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+adb shell "$back"
+wait_returns 1 30 || fail "retour non transmis à l'éditeur ouvert"
+[ "$(adb shell pidof "$pkg")" = "$app" ] || fail "l'application a redémarré au retour"
+adb shell am force-stop "$pkg"
+sleep 2
+adb shell "$back"
+wait_returns 2 120 || fail "retour non transmis après la fermeture de l'application"
+grep -q "croquis.*\(arrêt précédent\|previous stop\)" "$out/logcat.txt" || fail "raison de l'arrêt précédent absente du journal"
+grep "croquis.*\(arrêt précédent\|previous stop\)" "$out/logcat.txt"
+# raison 10 (REASON_USER_REQUESTED) : le « force-stop » ci-dessus, pas la fin du moteur de la page
+grep -q 'croquis.*\(arrêt précédent.*raison\|previous stop.*reason\) 10,' "$out/logcat.txt" || fail "raison de l'arrêt précédent inattendue"
 if grep -q "FATAL EXCEPTION" "$out/logcat.txt"; then fail "exception fatale dans le journal"; fi
 adb exec-out screencap -p > "$out/reprise.png"
 
-echo "OK : démarrage et reprise après plantage du moteur de la page"
+echo "OK : démarrage, reprise après plantage du moteur de la page, arrière-plan, retour de connexion"

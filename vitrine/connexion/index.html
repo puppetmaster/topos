@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retour à Croquis</title>
+<!-- Retour d'une connexion à GitHub ou Codeberg faite depuis l'application Android : cette page rouvre l'application
+     avec la réponse de l'hébergeur (voir internal/editor/oauth_api.go). Elle n'enregistre et n'envoie rien, ne charge
+     rien d'ailleurs ; la réponse ne sert qu'à l'appareil qui a commencé la connexion (state, PKCE). -->
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1.1rem/1.5 system-ui, sans-serif; max-width: 26rem; margin: 18vh auto 0; padding: 0 1.25rem; text-align: center; background: #faf8f5; color: #22262b; }
+  h1 { font-size: 1.6rem; line-height: 1.25; }
+  a { display: block; margin: 1.75rem 0; padding: .9rem 1rem; border-radius: .6rem; background: #1f6fb8; color: #fff; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 3px solid #e08a1e; outline-offset: 3px; }
+  [hidden] { display: none; }
+  @media (prefers-color-scheme: dark) { body { background: #1d2127; color: #e8eaed; } }
+</style>
+</head>
+<body>
+<h1 id="t">Retour à Croquis…</h1>
+<a id="go" hidden>Ouvrir Croquis</a>
+<p id="m">Cette page sert à terminer une connexion commencée dans l'application Croquis.</p>
+<script>
+  (() => {
+    const from = new URLSearchParams(location.search), to = new URLSearchParams();
+    for (const k of ['code', 'state', 'error']) if (from.get(k)) to.set(k, from.get(k));
+    const fr = /^fr/i.test(navigator.language || 'fr'), $ = id => document.getElementById(id);
+    const ready = to.has('state') && (to.has('code') || to.has('error'));
+    if (!fr) {
+      document.documentElement.lang = 'en';
+      document.title = 'Back to Croquis';
+      $('t').textContent = 'Back to Croquis…';
+      $('go').textContent = 'Open Croquis';
+      $('m').textContent = 'This page completes a sign-in started in the Croquis app.';
+    }
+    if (!ready) { $('t').textContent = 'Croquis'; return; }
+    history.replaceState(null, '', location.pathname); // la réponse ne reste pas dans l'historique
+    // intent: ne peut ouvrir que l'application Croquis (package), jamais une autre qui déclarerait la même adresse
+    $('go').href = 'intent://oauth?' + to + '#Intent;scheme=fr.topos.app;package=fr.topos.app;end';
+    $('go').hidden = false;
+    $('m').textContent = fr ? 'Si Croquis ne s\'ouvre pas tout seul, touchez le bouton.' : 'If Croquis does not open by itself, tap the button.';
+    location.href = $('go').href;
+  })();
+</script>
+</body>
+</html>

@@ -26,7 +26,12 @@ import (
 // le règle dans topo.yaml, publie et active GitHub Pages.
 //
 //	GET  /api/github                 -> {available, account: {login,name}|null, login: {user_code,verification_uri,expires,state,error}|null}
-//	POST /api/github/login {}        -> idem (connexion commencée : login.state = pending)
+//	POST /api/github/login {code}    -> idem (connexion commencée : login.state = pending)
+//
+// Application Android (AppReturn) : au lieu du code, la page « Authorize » de GitHub rouvre l'application, connectée
+// (login.web, login.verification_uri ; voir oauth_api.go) ; {code: true} demande quand même un code. La connexion
+// commencée est gardée sur le disque : Android peut fermer l'application pendant qu'on est dans le navigateur.
+//
 //	POST /api/github/login/cancel {} -> idem
 //	POST /api/github/logout {}       -> idem (compte oublié sur cette machine)
 //	POST /api/publish/github {repo, pdf} -> 202 {job}   (et /api/t/{topo}/publish/github)
@@ -35,6 +40,12 @@ import (
 // la construction (-ldflags "-X …/internal/editor.GitHubClientID=…") ; la variable
 // TOPO_GITHUB_CLIENT_ID le remplace. Vide : connexion GitHub indisponible.
 var GitHubClientID = "Ov23liFKm6BKKq43fb1N"
+
+// GitHubClientSecret : secret de cette application, exigé par GitHub pour le retour dans l'application Android ; mis à
+// la construction de l'APK (-ldflags, secret CROQUIS_GITHUB_CLIENT_SECRET du dépôt). Il est lisible dans l'APK, comme
+// dans toute application installée : il n'ouvre aucun compte, et PKCE lie chaque code à l'appareil qui l'a demandé.
+// Vide : connexion par code.
+var GitHubClientSecret = ""
 
 // GitHubOptions : application OAuth de GitHub, compte rangé, clients des hébergeurs.
 // (Le compte peut être celui d'une autre forge : Forgejo, Gitea, Codeberg, voir internal/forge.)
@@ -49,7 +60,13 @@ type GitHubOptions struct {
 	// Remote : adresse git d'un dépôt (défaut : celle de la forge du compte) ; les tests
 	// y mettent un dépôt nu local.
 	Remote func(owner, name string) string
+	// Secret, AppReturn : connexion par la page « Authorize », qui revient à AppReturn (page https qui rouvre
+	// l'application, vitrine/connexion) ; vides : connexion par code. AppReturn vaut aussi pour les autres forges.
+	Secret, AppReturn string
 }
+
+// web : la page « Authorize » de GitHub sait rouvrir l'application.
+func (o *GitHubOptions) web() bool { return o.Secret != "" && o.AppReturn != "" }
 
 // forge : l'hébergeur du compte a (nil : GitHub).
 func (g *ghState) forge(a *github.Account) forge.Forge {
@@ -114,7 +131,11 @@ func githubConfig(opts Options, logf func(string, ...any)) *GitHubOptions {
 		logf("connexion GitHub indisponible : %v", err)
 		return nil
 	}
-	return &GitHubOptions{ClientID: id, Store: st, Client: github.New()}
+	o := &GitHubOptions{ClientID: id, Store: st, Client: github.New(), Secret: GitHubClientSecret, AppReturn: os.Getenv("CROQUIS_APP_RETURN")}
+	if v := os.Getenv("TOPO_GITHUB_CLIENT_SECRET"); v != "" {
+		o.Secret = v
+	}
+	return o
 }
 
 // ghLogin : connexion en cours (code affiché, attente de la validation).
@@ -124,6 +145,8 @@ type ghLogin struct {
 	Expires  time.Time `json:"expires"`
 	State    string    `json:"state"` // pending | error
 	Error    string    `json:"error,omitempty"`
+	Web      bool      `json:"web,omitempty"`   // page « Authorize » ouverte (URI), pas de code à recopier
+	Forge    string    `json:"forge,omitempty"` // hébergeur, si ce n'est pas GitHub
 	cancel   context.CancelFunc
 }
 
@@ -173,6 +196,9 @@ func (g *ghState) info() map[string]any {
 	g.mu.Lock()
 	if l := g.login; l != nil {
 		c := *l
+		if c.Web && c.State == "pending" && time.Now().After(c.Expires) {
+			c.State, c.Error = "error", github.ErrExpired.Error()
+		}
 		m["login"] = &c
 	}
 	g.mu.Unlock()
@@ -185,13 +211,26 @@ func (s *Server) handleGitHubGet(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 	g := &s.gh
+	var req struct {
+		Code bool `json:"code"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req)
+	web := g.cfg.web() && !req.Code
 	g.mu.Lock()
-	if l := g.login; l != nil && l.State == "pending" && time.Now().Before(l.Expires) {
+	if l := g.login; l != nil && l.State == "pending" && l.Web == web && l.Forge == "" && time.Now().Before(l.Expires) {
 		g.mu.Unlock()
 		writeJSON(w, 200, g.info()) // déjà commencée : même code
 		return
 	}
 	g.mu.Unlock()
+	if web {
+		if _, err := s.startOAuth(&ghOAuth{GitHub: true, ClientID: g.cfg.ClientID, Redirect: g.cfg.AppReturn}, g.cfg.Client.AuthorizeURL, ""); err != nil {
+			apiError(w, 500, "%v", err)
+			return
+		}
+		writeJSON(w, 200, g.info())
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	d, err := g.cfg.Client.StartDevice(ctx, g.cfg.ClientID)
 	cancel()
@@ -199,13 +238,20 @@ func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 502, "%v", err)
 		return
 	}
-	bg := s.bg
-	if bg == nil {
-		bg = context.Background()
-	}
 	exp := time.Now().Add(time.Duration(d.ExpiresIn) * time.Second)
 	if d.ExpiresIn <= 0 {
 		exp = time.Now().Add(15 * time.Minute)
+	}
+	s.followDevice(d, exp)
+	writeJSON(w, 200, g.info())
+}
+
+// followDevice attend en arrière-plan la validation du code d, jusqu'à exp.
+func (s *Server) followDevice(d github.DeviceCode, exp time.Time) {
+	g := &s.gh
+	bg := s.bg
+	if bg == nil {
+		bg = context.Background()
 	}
 	pctx, pcancel := context.WithDeadline(bg, exp)
 	l := &ghLogin{UserCode: d.UserCode, URI: d.VerificationURI, Expires: exp, State: "pending", cancel: pcancel}
@@ -213,12 +259,59 @@ func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 	if old := g.login; old != nil && old.cancel != nil {
 		old.cancel()
 	}
-	g.login = l
+	g.login, g.oauth = l, nil
 	g.stopOAuth()
+	g.keep(pendingLogin{Device: &d, Expires: exp})
 	g.mu.Unlock()
 	s.wg.Add(1)
 	go func() { defer s.wg.Done(); defer s.recoverTask("waitGitHub"); s.waitGitHub(pctx, l, d) }()
-	writeJSON(w, 200, g.info())
+}
+
+// pendingLogin : connexion commencée, gardée sur le disque par l'application Android (AppReturn).
+type pendingLogin struct {
+	Device  *github.DeviceCode `json:"device,omitempty"`
+	OAuth   *ghOAuth           `json:"oauth,omitempty"`
+	URI     string             `json:"uri,omitempty"`
+	Forge   string             `json:"forge,omitempty"`
+	Expires time.Time          `json:"expires"`
+}
+
+// keep garde la connexion commencée, forget l'oublie (verrou mu tenu).
+func (g *ghState) keep(p pendingLogin) {
+	if g.cfg.AppReturn != "" {
+		_ = g.cfg.Store.SavePending(p) // au pire, à refaire si l'application est fermée entre-temps
+	}
+}
+
+func (g *ghState) forget() {
+	if g.cfg.AppReturn != "" {
+		g.cfg.Store.DeletePending()
+	}
+}
+
+// resumeLogin reprend la connexion commencée avant la fermeture de l'application (Serve).
+func (s *Server) resumeLogin() {
+	g := &s.gh
+	if g.cfg == nil || g.cfg.AppReturn == "" {
+		return
+	}
+	var p pendingLogin
+	if !g.cfg.Store.LoadPending(&p) {
+		return
+	}
+	if a, _ := g.cfg.Store.Load(); a != nil || !time.Now().Before(p.Expires) || (p.Device == nil) == (p.OAuth == nil) {
+		g.cfg.Store.DeletePending()
+		return
+	}
+	s.logf("reprise de la connexion commencée avant la fermeture de l'application")
+	if p.Device != nil {
+		s.followDevice(*p.Device, p.Expires)
+		return
+	}
+	g.mu.Lock()
+	g.oauth = p.OAuth
+	g.login = &ghLogin{URI: p.URI, Expires: p.Expires, State: "pending", Web: true, Forge: p.Forge}
+	g.mu.Unlock()
 }
 
 // noNetwork : la requête n'a pas abouti (pas de réseau, nom non résolu, délai dépassé), sans réponse de l'hébergeur.
@@ -241,6 +334,7 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 		g.mu.Lock()
 		if g.login == l {
 			l.State, l.Error = "error", msg
+			g.forget()
 		}
 		g.mu.Unlock()
 		s.broadcast("github")
@@ -308,6 +402,7 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 		err = g.cfg.Store.Save(github.Account{Login: u.Login, Name: u.Name, Token: tok})
 		if err == nil && g.login == l {
 			g.login = nil
+			g.forget()
 		}
 		g.mu.Unlock()
 		if err != nil {
@@ -327,7 +422,9 @@ func (s *Server) handleGitHubCancel(w http.ResponseWriter, r *http.Request) {
 		if l.cancel != nil {
 			l.cancel()
 		}
-		g.login = nil
+		g.login, g.oauth = nil, nil
+		g.stopOAuth()
+		g.forget()
 	}
 	g.mu.Unlock()
 	writeJSON(w, 200, g.info())
@@ -336,6 +433,7 @@ func (s *Server) handleGitHubCancel(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleGitHubLogout(w http.ResponseWriter, r *http.Request) {
 	s.gh.mu.Lock()
 	s.gh.stopOAuth()
+	s.gh.forget()
 	s.gh.mu.Unlock()
 	if err := s.gh.cfg.Store.Delete(); err != nil {
 		apiError(w, 500, "%v", err)
@@ -464,7 +562,7 @@ func (s *Server) handleForgeProbe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tl := f.(forge.TokenLogin)
-	_, _, _, oauth := oauthOf(f, r)
+	_, _, _, oauth := s.oauthOf(f, r)
 	writeJSON(w, 200, map[string]any{"name": f.Name(), "url": base, "token_url": tl.TokenURL(), "token_help": tl.TokenHelp(), "pages": f.PagesBranch() != "", "oauth": oauth})
 }
 
@@ -486,6 +584,7 @@ func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {
 	}
 	s.gh.mu.Lock() // compte et connexion en cours changent ensemble (voir info)
 	s.gh.stopOAuth()
+	s.gh.forget()
 	if err := s.gh.cfg.Store.Save(github.Account{Forge: forge.KindForgejo, URL: base, Login: u.Login, Name: u.Name, Token: tok}); err != nil {
 		s.gh.mu.Unlock()
 		apiError(w, 500, "enregistrement du compte : %v", err)

@@ -301,6 +301,7 @@
   "relais invalides": "invalid belays",
   "relais ou nœuds en trop": "too many belays or nodes",
   "reliez d'abord les données à un dépôt GitHub": "link the data to a GitHub repository first",
+  "reprise de la connexion commencée avant la fermeture de l'application": "resuming the sign-in started before the app was closed",
   "requête d'un autre site refusée": "request from another site refused",
   "requête invalide": "invalid request",
   "requête invalide : %v": "invalid request: %v",
@@ -421,6 +422,7 @@
   "aperçu : %v": "preview: %v",
   "adresse de l'aperçu invalide %q : attendu hôte:port, :port ou port": "invalid preview address %q: expected host:port, :port or port",
   "l'aperçu et l'éditeur ne peuvent pas partager la même adresse": "the preview and the editor cannot share the same address",
+  "l'autorisation n'a pas été donnée": "the approval was not given",
   "voie %q : arrivée commune invalide (voie de référence, et relais ou point ≥ 1 attendus)": "route %q: invalid shared finish (reference route, and belay or point ≥ 1 expected)",
   "voie %q : une voie ne peut pas se rejoindre elle-même": "route %q: a route cannot join itself"
 }

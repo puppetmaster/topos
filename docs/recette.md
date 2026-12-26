@@ -127,6 +127,8 @@ Avec un compte connecté dans `~/.config/topo/` :
 4. Codeberg avec l'application enregistrée (`TOPO_CODEBERG_CLIENT_ID=…`) : « Se connecter à Codeberg » ouvre la page
    « Autoriser » ; après autorisation, l'onglet dit « Connecté à Codeberg » et l'assistant passe à la publication sans
    rien coller. Une heure plus tard, publier marche encore (jeton renouvelé).
+   Sur un téléphone Android (APK avec `CROQUIS_GITHUB_CLIENT_SECRET`) : Compte › GitHub ouvre la page « Authorize » ;
+   l'accord rouvre Croquis, connecté, aussi quand l'application a été fermée entre-temps (balayée des récentes).
 5. Conflit : modifier le même secteur sur deux copies, publier l'une puis l'autre : « Choisir les versions à garder… »
    montre les deux versions ; garder l'autre version, puis la publication se termine ; l'autre copie récupère le
    résultat.
