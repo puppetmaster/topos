@@ -122,10 +122,9 @@ function showPresence(people) {
   el.title = names.join(', ');
 }
 function liveEvents(where, onChange) {
-  if (typeof EventSource === 'undefined') return null;
+  if (typeof EventSource === 'undefined') return;
   LIVE.where = where;
-  const es = new EventSource('/api/events?where=' + encodeURIComponent(where));
-  es.onmessage = e => {
+  const onmessage = e => {
     if (e.data === 'github:data') { if (typeof pubBadgeRefresh === 'function') pubBadgeRefresh(); return; } // récupération automatique
     let m;
     try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -133,7 +132,20 @@ function liveEvents(where, onChange) {
     else if (m.type === 'change') { if (onChange) onChange(); }
     else if (m.type === 'presence' && m.where === LIVE.where) showPresence(m.people);
   };
-  return es;
+  // Un navigateur n'ouvre que 6 connexions par adresse et garde le flux d'une page quittée (retour arrière instantané) :
+  // au bout de 6 pages, plus aucune requête ne partait, enregistrement compris. Le flux se ferme donc avec la page, ou
+  // quand son onglet reste caché, et se rouvre à son retour (en vérifiant ce qui a changé entre-temps).
+  let es = null, timer = 0;
+  const open = () => { if (!es) { es = new EventSource('/api/events?where=' + encodeURIComponent(where)); es.onmessage = onmessage; } };
+  const close = () => { if (es) { es.close(); es = null; } };
+  const back = () => { if (!es) { open(); if (onChange) onChange(); } };
+  window.addEventListener('pagehide', close);
+  window.addEventListener('pageshow', ev => { if (ev.persisted) back(); });
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(timer);
+    if (document.visibilityState === 'hidden') timer = setTimeout(close, 5000); else back();
+  });
+  open();
 }
 
 const previewURL = p => ((topo || WS).previewOrigin || location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort) + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;

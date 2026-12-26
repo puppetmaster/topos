@@ -29,6 +29,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   accès) et un liseré blanc qui les détache du rocher. Les topos existants les reçoivent à leur prochaine création.
 
 ### Corrigé
+- Éditeur : après six pages ouvertes d'affilée, l'enregistrement pouvait rester bloqué sur « Enregistrement… ».
 - Éditeur, tablette en portrait et fenêtres de 760 à 850 px : « Compte » et le menu ⋯ sortaient de l'en-tête.
 - Éditeur, téléphone : la barre de l'outil Annoter débordait de l'écran. Un seul bouton la remplace : il montre le dessin
   choisi et ouvre la boîte à outils. La fenêtre « Annoter le panorama » tient aussi dans l'écran.
