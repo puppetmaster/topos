@@ -112,6 +112,10 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	v.mu.RLock()
 	root, berr, wanted := v.siteDir, v.buildErr, v.wanted
 	v.mu.RUnlock()
+	if s.opts.Remote {
+		http.Error(w, i18n.T(i18n.WriterLang(w), "La page web ne se construit pas sur cet appareil."), http.StatusNotImplemented)
+		return
+	}
 	if root == "" {
 		if !wanted {
 			s.requestBuild(v) // génération à la demande

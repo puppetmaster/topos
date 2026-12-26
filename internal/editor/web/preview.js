@@ -193,6 +193,7 @@ const PV = (function () {
   return {
     /* Attache le panneau à la page courante ; renvoie le bouton à placer dans son en-tête. */
     attach(c) {
+      if (noBuild()) return null;
       cfg = c;
       if (!pane) build();
       const kind = c.scope().split(':')[0];
@@ -214,6 +215,6 @@ const PV = (function () {
     notify() { if (st.open && cfg) schedule(false); },
     refresh() { clearTimeout(timer); return render(true); },
     isOpen: () => st.open,
-    toggle() { open(!st.open); },
+    toggle() { if (cfg) open(!st.open); },
   };
 })();

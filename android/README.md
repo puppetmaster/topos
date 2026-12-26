@@ -37,7 +37,13 @@ qui le contient sert de dossier des topos.
 
 « Mes topos › Ouvrir depuis GitHub ou Codeberg » récupère un topo sauvegardé dans le dossier des topos ; **Publier**,
 l'historique et le travail à plusieurs marchent comme sur l'ordinateur (voir [Publier et
-sauvegarder](../docs/guide/publier.md)). Seul l'accueil des autres versions n'existe pas sur Android.
+sauvegarder](../docs/guide/publier.md)).
+
+Le site et le PDF ne se construisent pas sur le téléphone, trop juste pour cela : **Publier** envoie vos données, et
+GitHub construit le tout en quelques minutes, même si vous fermez Croquis. L'aperçu PDF, le PDF complet et les fichiers
+pour l'imprimerie se font sur un ordinateur. Avec un compte Codeberg, l'application sauvegarde vos données ; le site se
+publie depuis un ordinateur.
+ Seul l'accueil des autres versions n'existe pas sur Android.
 
 ## Pour les développeurs
 
@@ -68,6 +74,9 @@ sauvegarder](../docs/guide/publier.md)). Seul l'accueil des autres versions n'ex
   `fr.topos.app://oauth?code=…&state=…`. `MainActivity` transmet cette réponse à `/oauth/callback` de l'éditeur. La
   connexion commencée est gardée dans `files/.config/topo/github-pending.json` : elle aboutit même si Android a fermé
   l'application entre-temps. Pourquoi Android l'a fermée est écrit au journal (Retour › Journal).
+- `serve --app` ne construit rien (`Options.Remote`, `internal/editor/publish_remote.go`) : ni page web d'aperçu, ni PDF, ni
+  mesure par Typst. « Publier » installe la publication automatique (`github_actions.go`), envoie les données et suit
+  la construction par GitHub Actions.
 - Le cache des images est dans le cache de l'application (`TOPO_CACHE_DIR`), qu'Android peut vider.
 - En arrière-plan, la page est mise en pause et le serveur surveille le dossier moins souvent (toutes les 5 s au lieu
   de 500 ms) : sur le stockage partagé, chaque passage coûte cher.

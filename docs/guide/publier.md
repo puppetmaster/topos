@@ -59,6 +59,11 @@ En un geste, croquis :
 
 Vous pouvez fermer la fenêtre pendant la publication : elle se poursuit.
 
+**Dans l'application Android**, c'est GitHub qui construit le site et le PDF, à partir des données envoyées : un téléphone n'a
+pas la mémoire qu'il faut. La première publication met la publication automatique en service ;
+ensuite, comptez quelques minutes, que Croquis soit ouvert ou non. Avec Codeberg, l'application ne fait que
+sauvegarder les données.
+
 ## Les publications suivantes
 
 Après chaque modification, le bouton **Publier** porte une pastille avec le nombre de modifications pas encore

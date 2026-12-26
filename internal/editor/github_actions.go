@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -22,6 +23,8 @@ import (
 	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
+	"github.com/puppetmaster/topos/internal/i18n"
+	"github.com/puppetmaster/topos/internal/model"
 )
 
 // Publication automatique par GitHub Actions : à chaque envoi des données, GitHub
@@ -271,32 +274,57 @@ func (s *scope) handlePublishAuto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	scopes, err := c.Scopes(ctx, acct.Token)
-	if err != nil {
-		apiError(w, 502, "%v", err)
+	if code, err := s.installAuto(ctx, acct, t, false, false); err != nil {
+		apiError(w, code, "%v", err)
 		return
 	}
+	s.broadcast("history")
+	writeJSON(w, 200, map[string]any{"auto": true})
+}
+
+// installAuto met en service la publication automatique du topo : clé de déploiement, secret, workflow versionné dans le
+// dépôt des données (l'envoi qui suit le met en service). Renvoie le code HTTP d'un échec. refresh : un workflow déjà
+// en service garde sa clé, seuls la version de topo (jamais plus ancienne) et le PDF sont mis à jour ; repair refait la clé.
+func (s *scope) installAuto(ctx context.Context, acct *github.Account, t *model.Topo, refresh, repair bool) (int, error) {
+	repo, err := s.repo()
+	if err != nil {
+		return 400, i18n.New("reliez d'abord les données à un dépôt GitHub")
+	}
+	dOwner, dName, ok := s.gh.repoOf(repo.Remote())
+	if !ok {
+		return 400, i18n.New("les données doivent être reliées à un dépôt GitHub (https) : reliez-les dans la partie « Données »")
+	}
+	if t.Publish == nil {
+		return 400, i18n.New("publiez d'abord le site une fois sur GitHub")
+	}
+	sOwner, sName, ok := s.gh.repoOf(t.Publish.Git)
+	if !ok {
+		return 400, i18n.New("le site doit être publié dans un dépôt GitHub (https) pour la publication automatique")
+	}
+	names := s.autoNames(dOwner + "/" + dName)
+	wfAbs := filepath.Join(repo.Root, filepath.FromSlash(names.File))
+	c := s.gh.cfg.Client
+	scopes, err := c.Scopes(ctx, acct.Token)
+	if err != nil {
+		return 502, err
+	}
 	if !github.HasScope(scopes, "workflow") {
-		apiError(w, 403, "votre connexion GitHub date d'avant cette option : déconnectez-vous puis reconnectez-vous (droit « workflow »)")
-		return
+		return 403, i18n.New("votre connexion GitHub date d'avant cette option : déconnectez-vous puis reconnectez-vous (droit « workflow »)")
 	}
 	branch, err := repo.Branch()
 	if err != nil {
-		apiError(w, 400, "%v", err)
-		return
+		return 400, err
 	}
 	rel, err := filepath.Rel(repo.Root, s.dir)
 	if err != nil {
-		apiError(w, 500, "%v", err)
-		return
+		return 500, err
 	}
 	topoPath := "data"
 	if rel = filepath.ToSlash(rel); rel != "." {
 		topoPath += "/" + rel
 	}
 	if strings.Contains(rel, "..") || !wfPathRe.MatchString(topoPath) {
-		apiError(w, 400, "chemin du topo dans le dépôt non pris en charge : %s", rel)
-		return
+		return 400, i18n.Errorf("chemin du topo dans le dépôt non pris en charge : %s", rel)
 	}
 	ref := "main"
 	if semverRe.MatchString(s.opts.Version) {
@@ -310,38 +338,61 @@ func (s *scope) handlePublishAuto(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = s.v.key
 	}
-	wf, err := renderWorkflow(workflowData{Title: title, File: names.File, Secret: names.Secret, TopoPath: topoPath,
-		SiteRepo: sOwner + "/" + sName, PagesBranch: t.Publish.BranchName(), DataBranch: branch, ToposRef: ref, BuildFlag: flag, HostKey: githubHostKey})
+	data := workflowData{Title: title, File: names.File, Secret: names.Secret, TopoPath: topoPath,
+		SiteRepo: sOwner + "/" + sName, PagesBranch: t.Publish.BranchName(), DataBranch: branch, ToposRef: ref, BuildFlag: flag, HostKey: githubHostKey}
+	keep := false
+	if cur, err := os.ReadFile(wfAbs); err == nil && refresh && !repair {
+		if m := wfRefRe.FindSubmatch(cur); m != nil {
+			old := data
+			old.ToposRef = string(m[1])
+			for _, old.BuildFlag = range []string{"-site", "-site-pdf"} {
+				if b, err := renderWorkflow(old); err == nil && bytes.Equal(b, cur) {
+					keep = true // même dépôt du site, même branche : la clé reste bonne
+				}
+			}
+			if newerRef(old.ToposRef, ref) {
+				data.ToposRef = old.ToposRef
+			}
+		}
+	}
+	wf, err := renderWorkflow(data)
 	if err != nil {
-		apiError(w, 500, "%v", err)
-		return
+		return 500, err
 	}
-	pub, priv, err := newDeployKey("topo " + names.KeyTitle)
-	if err != nil {
-		apiError(w, 500, "%v", err)
-		return
-	}
-	if err := c.AddDeployKey(ctx, acct.Token, sOwner, sName, names.KeyTitle, pub, false); err != nil {
-		apiError(w, 502, "clé de déploiement du dépôt du site : %v", err)
-		return
-	}
-	if err := c.SetSecret(ctx, acct.Token, dOwner, dName, names.Secret, priv); err != nil {
-		apiError(w, 502, "secret du dépôt des données : %v", err)
-		return
+	if !keep {
+		pub, priv, err := newDeployKey("topo " + names.KeyTitle)
+		if err != nil {
+			return 500, err
+		}
+		if err := c.AddDeployKey(ctx, acct.Token, sOwner, sName, names.KeyTitle, pub, false); err != nil {
+			return 502, i18n.Errorf("clé de déploiement du dépôt du site : %w", err)
+		}
+		if err := c.SetSecret(ctx, acct.Token, dOwner, dName, names.Secret, priv); err != nil {
+			return 502, i18n.Errorf("secret du dépôt des données : %w", err)
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(wfAbs), 0o755); err != nil {
-		apiError(w, 500, "%v", err)
-		return
+		return 500, err
 	}
 	if err := os.WriteFile(wfAbs, wf, 0o644); err != nil {
-		apiError(w, 500, "%v", err)
-		return
+		return 500, err
 	}
 	if _, err := repo.Commit(fmt.Sprintf("Publication automatique du site (%s)", sOwner+"/"+sName), s.author(), wfAbs); err != nil && !errors.Is(err, history.ErrNothing) {
-		apiError(w, 500, "%v", err)
-		return
+		return 500, err
 	}
-	s.logf("publication automatique de %s vers %s/%s activée", s.v.key, sOwner, sName)
-	s.broadcast("history")
-	writeJSON(w, 200, map[string]any{"auto": true})
+	s.logf("publication automatique de %s vers %s/%s en service", s.v.key, sOwner, sName)
+	return 200, nil
+}
+
+var wfRefRe = regexp.MustCompile(`(?m)^ +ref: (main|v[0-9]+\.[0-9]+\.[0-9]+)$`)
+
+// newerRef : version a de topo plus récente que b (vX.Y.Z ; faux si l'une n'en est pas une).
+func newerRef(a, b string) bool {
+	var x, y [3]int
+	if !semverRe.MatchString(a) || !semverRe.MatchString(b) {
+		return false
+	}
+	_, _ = fmt.Sscanf(a, "v%d.%d.%d", &x[0], &x[1], &x[2])
+	_, _ = fmt.Sscanf(b, "v%d.%d.%d", &y[0], &y[1], &y[2])
+	return slices.Compare(x[:], y[:]) > 0
 }

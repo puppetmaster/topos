@@ -20,6 +20,7 @@ import (
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/pages"
 )
 
 // Publication en un geste (bouton « Publier » de l'en-tête, compte GitHub connecté) :
@@ -75,6 +76,8 @@ func fixOf(err error) string {
 	case errors.Is(err, forge.ErrAuth), containsAny(msg, "authentication failed", "could not read username", "invalid username or password",
 		"returned error: 401", "returned error: 403"), strings.Contains(msg, "permission to") && strings.Contains(msg, "denied"):
 		return fixConnect // (403 : jeton sans droit d'écriture)
+	case errors.Is(err, errRemoteBuild), errors.Is(err, errRemoteStart):
+		return fixBuild
 	case errors.Is(err, history.ErrConflict):
 		return fixConflict
 	case errors.Is(err, errTopoInvalid):
@@ -201,7 +204,10 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	site := s.gh.forge(acct).PagesBranch() != "" || (t.Publish != nil && t.Publish.Git != "")
-	if site && req.PDF && !typstAvailable() {
+	if s.opts.Remote {
+		site = s.remoteSite(acct)
+	}
+	if site && req.PDF && !s.opts.Remote && !typstAvailable() {
 		apiFix(w, 400, fixTypst, "typst est introuvable : le PDF ne peut pas être joint")
 		return
 	}
@@ -224,6 +230,8 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 409, "une publication est déjà en cours")
 		return
 	}
+	last := s.pub.jobs[key]
+	repair := last != nil && last.Fix == fixBuild
 	if s.pub.jobs == nil {
 		s.pub.jobs = map[string]*pubJob{}
 	}
@@ -235,16 +243,20 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 		bg = context.Background()
 	}
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); defer s.recoverTask("runPublishAll"); s.runPublishAll(bg, key, req.PDF) }()
+	go func() {
+		defer s.wg.Done()
+		defer s.recoverTask("runPublishAll")
+		s.runPublishAll(bg, key, req.PDF, repair)
+	}()
 	writeJSON(w, 202, map[string]any{"job": s.pub.get(key)})
 }
 
-func (s *scope) runPublishAll(ctx context.Context, key string, withPDF bool) {
+func (s *scope) runPublishAll(ctx context.Context, key string, withPDF, repair bool) {
 	step := func(txt string) {
 		s.pub.update(key, func(j *pubJob) { j.Step = txt })
 		s.broadcast("publish:" + key)
 	}
-	err := s.safely("la publication", func() error { return s.publishAll(ctx, key, withPDF, step) })
+	err := s.safely("la publication", func() error { return s.publishAll(ctx, key, withPDF, repair, step) })
 	now := time.Now()
 	s.pub.update(key, func(j *pubJob) {
 		j.Finished, j.Step = &now, ""
@@ -262,7 +274,7 @@ func (s *scope) runPublishAll(ctx context.Context, key string, withPDF bool) {
 	s.broadcast("history")
 }
 
-func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step func(string)) error {
+func (s *scope) publishAll(ctx context.Context, key string, withPDF, repair bool, step func(string)) error {
 	acct := s.gh.account()
 	if acct == nil {
 		return forge.ErrAuth
@@ -281,7 +293,12 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	}
 	s.pub.update(key, func(j *pubJob) { j.DataRepo = dataRepo })
 	f := s.gh.forge(acct)
-	cfg, err := s.ensureSiteRepo(ctx, acct, t, withPDF, key)
+	var cfg model.Publish
+	if s.opts.Remote && !s.remoteSite(acct) {
+		err = errNoPages // seul GitHub construit le site à la place de l'appareil
+	} else {
+		cfg, err = s.ensureSiteRepo(ctx, acct, t, withPDF, key)
+	}
 	noSite := errors.Is(err, errNoPages) // hébergeur sans site : les données seulement
 	if err != nil && !noSite {
 		return err
@@ -300,6 +317,13 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 			}
 		}
 	})
+
+	var warnings []string
+	if s.opts.Remote && !noSite {
+		if warnings, err = s.prepareRemote(ctx, acct, cfg, owner, name, repair); err != nil {
+			return err
+		}
+	}
 
 	// 2. sauvegarde des données
 	step("Sauvegarde des données")
@@ -342,6 +366,21 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	}
 	if t.Publish != nil && t.Publish.Git == cfg.Git { // réglages éventuellement venus d'ailleurs (branche)
 		cfg.Branch = t.Publish.Branch
+	}
+	if s.opts.Remote {
+		s.pub.update(key, func(j *pubJob) { j.Result = &pages.Result{Warnings: warnings} })
+		step("Construction par GitHub")
+		done, err := s.followRemote(ctx, acct, key, res.Branch, res.Pushed > 0)
+		if err != nil || !done {
+			return err // pas finie ou remplacée par une plus récente : GitHub continue seul
+		}
+		commit, err := s.gh.cfg.Client.BranchHead(ctx, acct.Token, owner, name, cfg.BranchName())
+		if err != nil {
+			return err
+		}
+		step("Mise en ligne par " + f.Name())
+		s.waitPages(ctx, acct, owner, name, commit, siteURL, "", key)
+		return nil
 	}
 	// témoin de cette version, lu sur le site quand l'hébergeur ne dit pas lui-même où en
 	// est la mise en ligne
