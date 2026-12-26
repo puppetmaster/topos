@@ -158,6 +158,9 @@ Les workflows `android` et `android-release` le mettent dans l'APK. GitHub l'exi
 lisible par qui ouvre l'APK, comme dans toute application installée, et n'ouvre aucun compte (PKCE et `state` lient
 chaque réponse à l'appareil qui l'a demandée). Sans ce secret, l'application se connecte par code.
 
+Avant de construire, `android/check-secret.sh` demande à GitHub si cette clé va avec l'identifiant de `github_api.go` ; une clé
+refusée arrête la construction.
+
 ### git embarqué
 
 git est compilé en statique (musl, arm64) par le workflow `git-static`, lancé à la main (ou au push d'un changement de `scripts/git-release.env`), qui le publie dans la

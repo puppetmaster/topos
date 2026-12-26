@@ -34,6 +34,10 @@ jobs:
       - name: Version
         id: v
         run: scripts/ci-version.sh
+      - name: Clé de l'application GitHub (acceptée par GitHub)
+        env:
+          CROQUIS_GITHUB_CLIENT_SECRET: ${{ secrets.CROQUIS_GITHUB_CLIENT_SECRET }}
+        run: android/check-secret.sh
       - name: "Programmes embarqués : topo (arm64, sans cgo), typst et git statiques"
         env:
           VERSION: ${{ steps.v.outputs.version }}
