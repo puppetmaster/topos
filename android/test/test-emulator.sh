@@ -6,7 +6,8 @@
 #   1. démarrage : l'éditeur (libtopo.so serve --app) annonce TOPO_READY et sa page s'affiche dans la WebView ;
 #   2. reprise : le moteur de la page plante (Page.crash par DevTools) ; MainActivity.onRenderProcessGone
 #      recrée la WebView et rouvre la page, sans redémarrer l'application ni l'éditeur ;
-#   3. arrière-plan (navigateur devant) : l'application, l'éditeur et leur service au premier plan restent en vie ;
+#   3. arrière-plan (navigateur devant) : l'application, l'éditeur et leur service au premier plan restent en vie, sans
+#      dépendre des services Google Play (polices) ;
 #   4. retour d'une connexion (fr.topos.app://oauth) : transmis à l'éditeur, application ouverte ou fermée (ici un
 #      retour inconnu, que l'éditeur refuse : réponse 400).
 # Prérequis : adb, node 22 ; l'appareil n'a pas de données de fr.topos.app à garder (réinstallée).
@@ -89,6 +90,13 @@ sleep 15
 [ "$(server_pid)" = "$srv" ] || fail "l'éditeur ne survit pas à l'arrière-plan"
 adb shell dumpsys activity services "$pkg" > "$out/services.txt"
 grep -q "isForeground=true" "$out/services.txt" || fail "pas de service au premier plan (voir $out/services.txt)"
+
+# Android arrête aussi l'application quand s'arrête un autre processus dont elle utilise un fournisseur de contenu
+# (« depends on provider … in dying proc »). Une police cherchée par local() dans une feuille de style suffit : la WebView
+# la demande aux services Google Play, qui s'arrêtent à chacune de leurs mises à jour.
+adb shell dumpsys activity processes "$pkg" > "$out/processus.txt"
+grep -A8 "onnected providers" "$out/processus.txt" || echo "aucun fournisseur utilisé"
+if grep -q "FontsProvider" "$out/processus.txt"; then fail "l'application dépend des polices des services Google Play"; fi
 
 step "retour d'une connexion"
 back="am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'fr.topos.app://oauth?code=x&state=y'"
