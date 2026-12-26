@@ -321,7 +321,7 @@ async function publishDialog() {
   const STEPS = [['Préparation', tr('Préparation')], ['Sauvegarde', tr('Sauvegarde des données')], ['Construction', tr('Construction du site')], ['Envoi', tr('Envoi du site')], ['Mise en ligne', tr('Mise en ligne')]];
   const runLink = j => j.run_url ? h('p', { class: 'note' }, h('a', { href: j.run_url, target: '_blank', rel: 'noopener noreferrer' }, tr('Suivre la construction sur GitHub ↗'))) : null;
   function progress(j) {
-    const steps = info.remote ? STEPS.filter(([k]) => k !== 'Envoi') : STEPS;
+    const steps = info.remote ? STEPS.filter(([k]) => k !== 'Envoi').map(([k, t]) => [k, k === 'Construction' ? tr('Construction par GitHub') : t]) : STEPS;
     const cur = j.step || '';
     let at = steps.findIndex(([k]) => cur.startsWith(k) || (k === 'Construction' && /^(PDF|Construction)/.test(cur)) || (k === 'Envoi' && /^(Envoi|Activation)/.test(cur)));
     if (!j.all) at = -1;
