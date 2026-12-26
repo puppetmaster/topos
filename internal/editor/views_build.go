@@ -21,6 +21,9 @@ import (
 // requestBuild demande la reconstruction (page web, PDF) de la vue ; elle sera aussi
 // reconstruite quand les fichiers qui la concernent changeront.
 func (s *Server) requestBuild(v *topoView) {
+	if s.opts.Remote {
+		return
+	}
 	v.mu.Lock()
 	v.wanted = true
 	v.mu.Unlock()

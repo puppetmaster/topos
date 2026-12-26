@@ -38,16 +38,27 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   d'un format plus récent.
 
 ### Modifié
+- Application Android, connexion à GitHub : plus de code à recopier. « Authorize » dans le navigateur rouvre Croquis,
+  connecté. Le code reste proposé en secours.
+- Application Android : plus rien ne se construit sur le téléphone ou la tablette. « Publier » envoie les données, et
+  GitHub construit le site et le PDF ; on peut fermer Croquis pendant ce temps. L'aperçu PDF, le PDF complet, les
+  fichiers pour l'imprimerie et le site à télécharger restent sur ordinateur. Avec Codeberg, l'application sauvegarde
+  les données ; le site se publie depuis un ordinateur.
 - Annotations : tous les pictogrammes sont redessinés, avec une couleur par famille (interdit, danger, service, nature et
   accès) et un liseré blanc qui les détache du rocher. Les topos existants les reçoivent à leur prochaine création.
 
 ### Corrigé
+- Éditeur : après six pages ouvertes d'affilée, l'enregistrement pouvait rester bloqué sur « Enregistrement… ».
 - Éditeur, tablette en portrait et fenêtres de 760 à 850 px : « Compte » et le menu ⋯ sortaient de l'en-tête.
 - Éditeur, téléphone : la barre de l'outil Annoter débordait de l'écran. Un seul bouton la remplace : il montre le dessin
   choisi et ouvre la boîte à outils. La fenêtre « Annoter le panorama » tient aussi dans l'écran.
 - Zones : supprimer une zone pouvait déplacer le départ commun d'une voie, quand la voie de référence avait un autre
   tracé sur la vue d'ensemble. La voie garde sa forme.
 - Zones : annuler un renommage laisse choisi l'onglet de la photo affichée.
+- Application Android : l'éditeur reconstruisait le site et calculait des pages de PDF en arrière-plan, à l'ouverture d'un
+  topo et après chaque modification, au risque de manquer de mémoire. Il ne le fait plus.
+- Application Android : si Android ferme l'application pendant qu'on donne son accord dans le navigateur, la connexion
+  reprend à la réouverture, au lieu d'être à refaire.
 - Connexion à GitHub ou Codeberg : une coupure du réseau pendant l'accord donné dans le navigateur l'abandonnait
   (« injoignable […] operation not permitted » sur Android, qui coupe le réseau de l'application passée en arrière-plan).
   Croquis réessaie, et la connexion se termine au retour du réseau.

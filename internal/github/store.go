@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 )
 
@@ -69,9 +70,48 @@ func (s *Store) Load() (*Account, error) {
 
 // Save range le compte (remplace l'ancien).
 func (s *Store) Save(a Account) error {
+	b, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	dir := filepath.Dir(s.Path)
+	return writePrivate(s.Path, b)
+}
+
+// pendingPath : connexion commencée, pas encore aboutie (SavePending).
+func (s *Store) pendingPath() string { return strings.TrimSuffix(s.Path, ".json") + "-pending.json" }
+
+// SavePending garde une connexion commencée, que LoadPending rend après un redémarrage (Android ferme l'application
+// pendant que l'utilisateur donne son accord dans le navigateur). Même protection que le compte.
+func (s *Store) SavePending(v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return writePrivate(s.pendingPath(), b)
+}
+
+// LoadPending lit la connexion gardée dans v ; faux s'il n'y en a pas (ou illisible).
+func (s *Store) LoadPending(v any) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, err := os.ReadFile(s.pendingPath())
+	return err == nil && json.Unmarshal(b, v) == nil
+}
+
+// DeletePending oublie la connexion gardée.
+func (s *Store) DeletePending() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = os.Remove(s.pendingPath())
+}
+
+// writePrivate écrit un fichier lisible par l'utilisateur seul, par un temporaire renommé.
+func writePrivate(path string, b []byte) error {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -81,10 +121,6 @@ func (s *Store) Save(a Account) error {
 		if err := os.Chmod(dir, 0o700); err != nil {
 			return err
 		}
-	}
-	b, err := json.Marshal(a)
-	if err != nil {
-		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".github-*.json")
 	if err != nil {
@@ -107,7 +143,7 @@ func (s *Store) Save(a Account) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), s.Path)
+	return os.Rename(tmp.Name(), path)
 }
 
 // Delete oublie le compte (déconnexion).

@@ -45,4 +45,9 @@
     <string name="log_low_memory">low memory</string>
     <string name="log_not_written">%1$s: %2$s not written</string>
     <string name="log_certificates">certificates</string>
+    <string name="signed_in">Account connected</string>
+    <string name="sign_in_failed">The sign-in failed: try again</string>
+    <string name="log_sign_in">sign-in return: response %1$d</string>
+    <string name="log_last_exit">previous stop of the app: %1$s, reason %2$d, status %3$d, importance %4$d, %5$s</string>
+    <string name="log_background_restricted">Android restricts the app in the background (battery settings)</string>
 </resources>
