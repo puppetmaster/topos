@@ -21,7 +21,6 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Application Android : « Prendre une photo » ouvre l'appareil photo ; l'original reste dans la galerie.
 
 ### Corrigé
-- Éditeur : après six pages ouvertes d'affilée, l'enregistrement pouvait rester bloqué sur « Enregistrement… ».
 - Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est
   redressée à l'envoi. Les photos déjà ajoutées ne changent pas.
 
