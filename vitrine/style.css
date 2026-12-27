@@ -175,3 +175,13 @@ figcaption strong { color: var(--ink); font-family: var(--hand); font-size: 1.15
 .trio p { margin: 0; color: var(--ink-2); font-size: .97rem; }
 .phones { align-items: start; }
 @media (max-width: 760px) { .trio { grid-template-columns: 1fr; } }
+
+/* Vidéos */
+.films { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1.5rem; margin-top: 2.5rem; }
+.films video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--ink); border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.films figcaption { margin-top: .7rem; }
+.dur { font-size: .85rem; white-space: nowrap; }
+.film-1 { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+.film-1 figcaption strong { font-size: 1.6rem; }
+@media (max-width: 800px) { .film-1 { grid-template-columns: 1fr; gap: 0; } .film-1 figcaption strong { font-size: 1.15rem; } }
+@media (max-width: 860px) { .top ul { gap: .9rem; } }
