@@ -11,7 +11,7 @@ import (
 // largeur, en arrière-plan ; une vignette ne déclenche rien.
 func TestWarmDir(t *testing.T) {
 	s, dir := newTestServer(t)
-	s.bg = t.Context() // comme sous Serve
+	s.bg = t.Context()                                      // comme sous Serve
 	for i, n := range []string{"a.jpg", "b.jpg", "c.jpg"} { // contenus différents : trois variantes (le cache les range par empreinte)
 		if err := os.WriteFile(filepath.Join(dir, "images", n), jpegBytes(t, 1500+i, 1000), 0o644); err != nil {
 			t.Fatal(err)
