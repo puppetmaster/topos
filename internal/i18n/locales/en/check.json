@@ -555,5 +555,6 @@
   "thème : look.badge %q inconnu (%s)": "theme: unknown look.badge %q (%s)",
   "thème : look.pattern %q inconnu (%s)": "theme: unknown look.pattern %q (%s)",
   "thème : look.duotone attend deux couleurs [foncée, claire]": "theme: look.duotone expects two colours [dark, light]",
-  "thème : look.duotone : couleur %q invalide (#rrggbb)": "theme: look.duotone: invalid colour %q (#rrggbb)"
+  "thème : look.duotone : couleur %q invalide (#rrggbb)": "theme: look.duotone: invalid colour %q (#rrggbb)",
+  "pointe %q invalide (tracé fléché : %s)": "invalid arrowhead %q (arrow path: %s)"
 }

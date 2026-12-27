@@ -36,6 +36,40 @@ const (
 	StylePlain = "trait"   // trait plein sans pointe (vire, fissure, ruisseau, main courante…)
 )
 
+// Pointes d'un tracé fléché (Annotation.Head ; vide = HeadDefault). Leur taille suit l'épaisseur du trait, qui
+// s'arrête à leur base.
+const (
+	HeadTriangle = "triangle" // triangle plein compact
+	HeadStealth  = "effilee"  // triangle à base creusée, élancé
+	HeadChevron  = "chevron"  // deux traits en V, ouvert
+	HeadRound    = "arrondie" // triangle plein aux coins arrondis
+	HeadHarpoon  = "harpon"   // une seule barbe
+	HeadConcave  = "incurvee" // côtés concaves, pointe fine
+	HeadDot      = "point"    // chevron au bout, rond plein au départ
+	HeadDefault  = HeadStealth
+)
+
+// AnnotHeads liste les pointes d'un tracé fléché.
+func AnnotHeads() []string {
+	return []string{HeadStealth, HeadTriangle, HeadChevron, HeadRound, HeadHarpoon, HeadConcave, HeadDot}
+}
+
+// HasHead : le style de tracé finit par une pointe (fleche, double, rappel, linkup).
+func HasHead(style string) bool {
+	return style == StyleArrow || style == StyleBoth || style == StyleAbsei || style == StyleLink
+}
+
+// EffHead renvoie la pointe effective d'un tracé fléché (HeadDefault si vide), "" pour un autre tracé.
+func (a Annotation) EffHead() string {
+	if a.Kind != AnnotPath || !HasHead(a.EffStyle()) {
+		return ""
+	}
+	if a.Head == "" {
+		return HeadDefault
+	}
+	return a.Head
+}
+
 // Remplissages d'une zone (Annotation.Fill ; vide = hachures).
 const (
 	FillHatch   = "hachures"
@@ -76,6 +110,8 @@ const (
 //   - picto : At, Picto, Size, Text (précision facultative, légende) ;
 //   - belay : At, Belay (type de relais), Size, Text (précision facultative, légende).
 //
+// Head : forme de la pointe d'un tracé fléché (fleche, double, rappel, linkup ; vide : HeadDefault).
+//
 // Color (#rrggbb) change la couleur d'un tracé, d'une zone ou d'un texte (vide : celle
 // du style) ; Fill, le remplissage d'une zone.
 //
@@ -86,6 +122,7 @@ const (
 type Annotation struct {
 	Kind   string       `yaml:"kind" json:"kind"`
 	Style  string       `yaml:"style,omitempty" json:"style,omitempty"`
+	Head   string       `yaml:"head,omitempty" json:"head,omitempty"`
 	Picto  string       `yaml:"picto,omitempty" json:"picto,omitempty"`
 	Belay  string       `yaml:"belay,omitempty" json:"belay,omitempty"`
 	At     *[2]float64  `yaml:"at,omitempty" json:"at,omitempty"`
@@ -248,6 +285,9 @@ func (a Annotation) Validate() error {
 	if a.Color != "" && !ColorOK(a.Color) {
 		return i18n.Errorf("couleur %q invalide (#rrggbb)", a.Color)
 	}
+	if a.Head != "" && (a.Kind != AnnotPath || !HasHead(a.EffStyle()) || !slices.Contains(AnnotHeads(), a.Head)) {
+		return i18n.Errorf("pointe %q invalide (tracé fléché : %s)", a.Head, strings.Join(AnnotHeads(), "|"))
+	}
 	if a.Fill != "" && (a.Kind != AnnotZone || !slices.Contains(AnnotFills(), a.Fill)) {
 		return i18n.Errorf("remplissage %q invalide (zone : %s)", a.Fill, strings.Join(AnnotFills(), "|"))
 	}
@@ -324,7 +364,7 @@ func ValidateAnnotations(list []Annotation) error {
 	return nil
 }
 
-var annotKeyOrder = []string{"kind", "style", "picto", "belay", "at", "points", "text", "period", "size", "color", "fill", "font", "weight", "italic", "bg", "align", "rotate", "leader", "locked"}
+var annotKeyOrder = []string{"kind", "style", "head", "picto", "belay", "at", "points", "text", "period", "size", "color", "fill", "font", "weight", "italic", "bg", "align", "rotate", "leader", "locked"}
 
 // cleanAnnotations arrondit les coordonnées à 4 décimales et retire les espaces
 // superflus des textes (forme écrite dans le YAML).
@@ -335,6 +375,9 @@ func cleanAnnotations(list []Annotation) []Annotation {
 		c := Annotation{Kind: a.Kind, Style: a.Style, Picto: a.Picto, Belay: a.Belay, Color: strings.ToLower(a.Color), Fill: a.Fill, Text: strings.TrimSpace(a.Text), Period: strings.TrimSpace(a.Period), Size: math.Round(a.Size*100) / 100, Locked: a.Locked}
 		if c.Kind == AnnotPath && c.Style == defaultAnnotStyle {
 			c.Style = ""
+		}
+		if a.Head != HeadDefault {
+			c.Head = a.Head
 		}
 		c.Font, c.Italic, c.Align = strings.TrimSpace(a.Font), a.Italic, a.Align
 		if a.Weight == "regular" {
@@ -376,6 +419,7 @@ func annotNode(a Annotation) *yaml.Node {
 	m := &yaml.Node{Kind: yaml.MappingNode}
 	setStr(m, "kind", a.Kind, false, annotKeyOrder)
 	setStr(m, "style", a.Style, true, annotKeyOrder)
+	setStr(m, "head", a.Head, true, annotKeyOrder)
 	setStr(m, "picto", a.Picto, true, annotKeyOrder)
 	setStr(m, "belay", a.Belay, true, annotKeyOrder)
 	if a.At != nil {

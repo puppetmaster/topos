@@ -19,9 +19,14 @@ type AnnotView struct {
 	Kind, Style, Picto string
 	Belay              string // type de relais (belay)
 	Path               string // d du tracé ou du contour de la zone (viewBox)
-	Arrow, Arrow0      string // d des pointes d'une flèche (bout, départ)
-	Color              string // couleur effective (#rrggbb) : tracé, zone, texte
-	ZoneFill           string // remplissage d'une zone (motif hachuré, teinte ou none)
+	// Heads : pointes d'un tracé fléché (d des polygones pleins, d de la polyligne d'un chevron) ; Dot : rond plein
+	// au départ (centre et rayon, viewBox).
+	Heads      []HeadView
+	Dot        bool
+	DotX, DotY float64
+	DotR       float64
+	Color      string // couleur effective (#rrggbb) : tracé, zone, texte
+	ZoneFill   string // remplissage d'une zone (motif hachuré, teinte ou none)
 	// Texte : classes (fond, alignement, graisse, italique), police (déclaration CSS sûre), rotation (degrés),
 	// trait de rappel (d dans la viewBox, bout, couleur).
 	TextClass        string
@@ -35,6 +40,9 @@ type AnnotView struct {
 	Text             string
 	Label            string // libellé du pictogramme (title / aria)
 }
+
+// HeadView : une pointe de flèche dans la viewBox (Fill : polygones pleins ; Open : polyligne, chevron).
+type HeadView struct{ Fill, Open string }
 
 // AnnotSet : les annotations d'une image et leur légende.
 type AnnotSet struct {
@@ -112,13 +120,32 @@ func annotSet(list []model.Annotation, aspect float64, lang string) *AnnotSet {
 				b.WriteString(" C" + f(sg.C1.X, sg.C1.Y) + " " + f(sg.C2.X, sg.C2.Y) + " " + f(sg.P1.X, sg.P1.Y))
 			}
 			v.Path = b.String()
-			tri := func(a *[3][2]float64) string {
-				if a == nil {
-					return ""
+			poly := func(p [][2]float64, closed bool) string {
+				var b strings.Builder
+				for i, q := range p {
+					if i == 0 {
+						b.WriteString("M" + f(q[0], q[1]))
+					} else {
+						b.WriteString(" L" + f(q[0], q[1]))
+					}
 				}
-				return "M" + f(a[0][0], a[0][1]) + " L" + f(a[1][0], a[1][1]) + " L" + f(a[2][0], a[2][1]) + " Z"
+				if closed && len(p) > 0 {
+					b.WriteString(" Z")
+				}
+				return b.String()
 			}
-			v.Arrow, v.Arrow0 = tri(g.Arrow), tri(g.Arrow0)
+			for _, hg := range g.Heads {
+				var hv HeadView
+				var fill []string
+				for _, p := range hg.Fill {
+					fill = append(fill, poly(p, true))
+				}
+				hv.Fill, hv.Open = strings.Join(fill, " "), poly(hg.Open, false)
+				v.Heads = append(v.Heads, hv)
+			}
+			if g.Dot != nil {
+				v.Dot, v.DotX, v.DotY, v.DotR = true, g.Dot[0]*w, g.Dot[1]*h, 1.5*g.LineW*w
+			}
 		case model.AnnotZone:
 			var b strings.Builder
 			for i, p := range g.Poly {

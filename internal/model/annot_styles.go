@@ -27,6 +27,7 @@ type AnnotStyle struct {
 	// Kind : path | text | picto | belay | zone ; les autres champs, ceux d'Annotation.
 	Kind   string  `yaml:"kind" json:"kind"`
 	Style  string  `yaml:"style,omitempty" json:"style,omitempty"`
+	Head   string  `yaml:"head,omitempty" json:"head,omitempty"`
 	Picto  string  `yaml:"picto,omitempty" json:"picto,omitempty"`
 	Belay  string  `yaml:"belay,omitempty" json:"belay,omitempty"`
 	Size   float64 `yaml:"size,omitempty" json:"size,omitempty"`
@@ -39,7 +40,7 @@ type AnnotStyle struct {
 	Align  string  `yaml:"align,omitempty" json:"align,omitempty"`
 }
 
-var annotStyleKeyOrder = []string{"name", "kind", "style", "picto", "belay", "size", "color", "fill", "font", "weight", "italic", "bg", "align"}
+var annotStyleKeyOrder = []string{"name", "kind", "style", "head", "picto", "belay", "size", "color", "fill", "font", "weight", "italic", "bg", "align"}
 
 // Validate contrôle un style : nom, puis ses réglages comme ceux d'une annotation du même type.
 func (s AnnotStyle) Validate() error {
@@ -48,7 +49,7 @@ func (s AnnotStyle) Validate() error {
 		return i18n.Errorf("nom de style %q invalide (1 à %d caractères)", s.Name, MaxAnnotStyleName)
 	}
 	at := [2]float64{0.5, 0.5}
-	a := Annotation{Kind: s.Kind, Style: s.Style, Picto: s.Picto, Belay: s.Belay, Size: s.Size, Color: s.Color, Fill: s.Fill,
+	a := Annotation{Kind: s.Kind, Style: s.Style, Head: s.Head, Picto: s.Picto, Belay: s.Belay, Size: s.Size, Color: s.Color, Fill: s.Fill,
 		Font: s.Font, Weight: s.Weight, Italic: s.Italic, Bg: s.Bg, Align: s.Align}
 	switch s.Kind {
 	case AnnotPath:
@@ -91,6 +92,9 @@ func annotStyleNode(s AnnotStyle) *yaml.Node {
 	set("name", strings.TrimSpace(s.Name))
 	set("kind", s.Kind)
 	set("style", s.Style)
+	if s.Head != HeadDefault {
+		set("head", s.Head)
+	}
 	set("picto", s.Picto)
 	set("belay", s.Belay)
 	if s.Size != 0 && s.Size != DefaultAnnotSize {
@@ -138,6 +142,11 @@ func SaveTopoAnnotStyles(topoDir string, list []AnnotStyle, modTimeNano int64) (
 			seq.Content = append(seq.Content, annotStyleNode(s))
 		}
 		mapSet(root, "annot_styles", seq, topoKeyOrder)
+		for _, s := range list {
+			if s.Head != "" && s.Head != HeadDefault {
+				raiseFormat(root, FormatHead)
+			}
+		}
 	}
 	return writeDocValid(path, doc, base, func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
 }

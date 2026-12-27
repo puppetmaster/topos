@@ -67,6 +67,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 7 | 0.25 | Arrivée commune d'un [tracé](#tracé) (`join:`) : un départ variant qui rejoint une autre voie. L'éditeur écrit `format: 7` dès qu'un secteur enregistré en a une. |
 | 8 | 0.27 | Annotations : traits `linkup` et `trait` (`style`), panneaux `passage_interdit`, `secours`, `bivouac`, `soleil` et dessins du terrain, de `sapin` à `grimpeur` (`picto`), voir [Annotation](#annotation). L'éditeur écrit `format: 8` dès qu'un secteur ou un panorama enregistré en emploie un. |
 | 9 | 0.27 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`) ; sentier d'approche (`trail:` de `site.yaml`) et départ d'un secteur (`foot:`) ; identifiant caché des voies (`id:`). L'éditeur écrit `format: 9` dès qu'il en enregistre un, donc au premier enregistrement d'un secteur qui a des voies. |
+| 10 | 0.28 | Forme de la pointe d'un tracé fléché (`head:` d'une [annotation](#annotation) et d'un style d'annotation enregistré). L'éditeur écrit `format: 10` dès qu'une pointe autre que `effilee` (la pointe par défaut) est enregistrée. |
 
 ## Organisation des dossiers
 
@@ -529,6 +530,7 @@ la police des titres, avec un avertissement.
 | `kind` | `path` \| `text` \| `picto` \| `zone` \| `belay` | tous | **Obligatoire.** `belay` : relais posé hors des voies. |
 | `points` | liste de `[x, y]` | `path` (2 au moins), `zone` (3 au moins) | Tracé lissé, ou polygone fermé. 500 points au plus. |
 | `style` | `sentier` \| `fleche` \| `double` \| `rappel` \| `linkup` \| `limite` \| `trait` | `path` | Pointillés (défaut), trait terminé par une pointe, trait avec une pointe à chaque bout, descente en rappel (trait mixte, pointe au bout), linkup possible entre deux voies (points ronds, pointe au bout), tirets rouges, ou trait plein sans pointe. |
+| `head` | `effilee` \| `triangle` \| `chevron` \| `arrondie` \| `harpon` \| `incurvee` \| `point` | `path` fléché (`fleche`, `double`, `rappel`, `linkup`) | Forme de la pointe : triangle à base creusée (défaut), triangle plein compact, chevron ouvert, triangle aux coins arrondis, une seule barbe, côtés incurvés, ou chevron avec un rond plein au départ (pas sur une double flèche). Sa taille suit l'épaisseur du trait (`size`), et le trait s'arrête sous la pointe. |
 | `at` | `[x, y]` | `text`, `picto`, `belay` | Position. |
 | `text` | texte (200 caractères au plus ; 8 lignes au plus pour un `text`) | tous | Texte, précision du pictogramme ou du relais, libellé du tracé, ou motif de la zone. |
 | `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` \| `acces` \| `descente` \| `instable` \| `abri` \| `vue` \| `passage_interdit` \| `secours` \| `bivouac` \| `soleil` \| `sapin` \| `feuillu` \| `arbre_mort` \| `buisson` \| `herbe` \| `bloc` \| `eboulis` \| `grotte` \| `cairn` \| `echelle` \| `corde_fixe` \| `grimpeur` | `picto` | Panneau, ou dessin du terrain (à partir de `sapin`). |
@@ -555,7 +557,7 @@ la police des titres, avec un avertissement.
 |---|---|---|
 | `name` | texte (40 caractères au plus) | **Obligatoire.** Nom, unique sans égard à la casse. |
 | `kind` | `path` \| `text` \| `picto` \| `belay` \| `zone` | **Obligatoire.** |
-| `style`, `picto`, `belay`, `size`, `color`, `fill`, `font`, `weight`, `italic`, `bg`, `align` | | Comme une [annotation](#annotation) du même type. |
+| `style`, `head`, `picto`, `belay`, `size`, `color`, `fill`, `font`, `weight`, `italic`, `bg`, `align` | | Comme une [annotation](#annotation) du même type. |
 
 ## Avertissement
 

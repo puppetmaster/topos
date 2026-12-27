@@ -84,7 +84,7 @@ func TestSectorAnnotMarkup(t *testing.T) {
 	if strings.Contains(string(lg), "<span>Sapin</span>") || strings.Contains(string(lg), "Pied glissant") || strings.Contains(page, "annot-legend") {
 		t.Error("précision de la photo dans la légende, ou légende sous la photo")
 	}
-	if n := strings.Count(page, `class="ap-arrow"`); n != 4 {
+	if n := strings.Count(page, `class="ah"`); n != 4 {
 		t.Errorf("%d pointes, attendu 4 (double : 2, rappel : 1, linkup : 1)", n)
 	}
 	// police du thème : rien à publier ; police introuvable : signalée, texte dans la police des titres

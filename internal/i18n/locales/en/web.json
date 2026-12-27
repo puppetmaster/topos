@@ -2808,5 +2808,14 @@
   "Panneaux": "Signs",
   "Terrain": "Terrain",
   "Chemins et traits": "Paths and lines",
-  "facultatif, au survol sur la page web": "optional, shown on hover on the web page"
+  "facultatif, au survol sur la page web": "optional, shown on hover on the web page",
+  "Effilée": "Slender",
+  "Triangle": "Triangle",
+  "Chevron": "Chevron",
+  "Arrondie": "Rounded",
+  "Harpon": "Harpoon",
+  "Incurvée": "Curved",
+  "Chevron et point de départ": "Chevron and start dot",
+  "Pointe de la flèche": "Arrowhead",
+  "Pointe": "Arrowhead"
 }

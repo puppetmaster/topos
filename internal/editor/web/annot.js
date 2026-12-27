@@ -56,18 +56,108 @@ function annotSmooth(pts) {
 
 const annotD = segs => segs.map((s, i) => (i ? '' : `M${s.p0[0].toFixed(1)} ${s.p0[1].toFixed(1)} `) + `C${s.c1[0].toFixed(1)} ${s.c1[1].toFixed(1)} ${s.c2[0].toFixed(1)} ${s.c2[1].toFixed(1)} ${s.p1[0].toFixed(1)} ${s.p1[1].toFixed(1)}`).join(' ');
 
-// pointe de flèche au bout du dernier segment (pixels) ; L = 2,2 % de la largeur
-function annotArrow(seg, W) {
-  const tip = seg.p1;
-  let from = seg.c2;
-  if (Math.hypot(tip[0] - from[0], tip[1] - from[1]) < 1e-6) from = seg.c1;
-  if (Math.hypot(tip[0] - from[0], tip[1] - from[1]) < 1e-6) from = seg.p0;
-  let dx = tip[0] - from[0], dy = tip[1] - from[1];
-  const l = Math.hypot(dx, dy);
+// Pointes des tracés fléchés (comme internal/render/annot_head.go) : forme en épaisseurs de trait w (x vers l'arrière
+// depuis la pointe, y sur la normale) ; le trait est raccourci de trim pour finir sous la pointe, orientée sur la courbe.
+const ANNOT_HEAD_KINDS = [['effilee', tr('Effilée')], ['triangle', tr('Triangle')], ['chevron', tr('Chevron')], ['arrondie', tr('Arrondie')],
+  ['harpon', tr('Harpon')], ['incurvee', tr('Incurvée')], ['point', tr('Chevron et point de départ')]];
+const annotQuad = (a, c, b, n) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; });
+function annotRoundPoly(p, r) {
+  const out = [], n = p.length;
+  for (let i = 0; i < n; i++) {
+    const a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n];
+    let u1 = [a[0] - b[0], a[1] - b[1]], u2 = [c[0] - b[0], c[1] - b[1]];
+    const l1 = Math.hypot(...u1), l2 = Math.hypot(...u2);
+    u1 = [u1[0] / l1, u1[1] / l1]; u2 = [u2[0] / l2, u2[1] / l2];
+    const half = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]))) / 2, d = Math.min(r / Math.tan(half), Math.min(l1, l2) / 2);
+    const st = [b[0] + u1[0] * d, b[1] + u1[1] * d], en = [b[0] + u2[0] * d, b[1] + u2[1] * d];
+    out.push(st, ...annotQuad(st, b, en, 4));
+  }
+  return out;
+}
+function annotHeadShape(h) {
+  if (h === 'triangle') return { fill: [[[0, 0], [3.2, 1.6], [3.2, -1.6]]], len: 3.2, trim: 2.24 };
+  if (h === 'chevron' || h === 'point') return { open: [[3, 2.2], [0, 0], [3, -2.2]], len: 3, trim: 0.6 };
+  if (h === 'arrondie') { // l'arrondi recule le sommet : la forme est avancée jusqu'au bout du tracé
+    const p = annotRoundPoly([[0, 0], [3.6, 2], [3.6, -2]], 0.45), x0 = Math.min(...p.map(q => q[0]));
+    return { fill: [p.map(q => [q[0] - x0, q[1]])], len: 3.6, trim: 2.16 };
+  }
+  if (h === 'harpon') return { fill: [[[0, 0], [3.8, 2.1], [0.72 * 3.8, 0]]], len: 3.8, trim: 0.5 };
+  if (h === 'incurvee') {
+    const p = [[0, 0], ...annotQuad([0, 0], [1.8, 0.6], [4, 2], 8), [3.2, 0], [4, -2], ...annotQuad([4, -2], [1.8, -0.6], [0, 0], 8)];
+    return { fill: [p.slice(0, -1)], len: 4, trim: 2.6 };
+  }
+  return { fill: [[[0, 0], [4, 1.8], [2.8, 0], [4, -1.8]]], len: 4, trim: 2.4 }; // effilée (défaut)
+}
+const annotBezAt = (s, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * s.p0[k] + 3 * u * u * t * s.c1[k] + 3 * u * t * t * s.c2[k] + t * t * t * s.p1[k]); };
+function annotSplit(s, t) { // partie [0, t] du segment (de Casteljau)
+  const l = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const p01 = l(s.p0, s.c1), p12 = l(s.c1, s.c2), p23 = l(s.c2, s.p1), p012 = l(p01, p12), p123 = l(p12, p23);
+  return { p0: s.p0, c1: p01, c2: p012, p1: l(p012, p123) };
+}
+const annotRevSegs = segs => segs.slice().reverse().map(s => ({ p0: s.p1, c1: s.c2, c2: s.c1, p1: s.p0 }));
+// raccourcit segs de d pixels à la fin ; from : le point situé à back pixels de la fin (direction de la pointe)
+function annotTrimEnd(segs, d, back) {
+  const N = 64, pts = [], last = segs.length - 1;
+  pts.push({ i: last, t: 1, p: segs[last].p1 });
+  for (let i = last; i >= 0; i--) for (let k = N - 1; k >= 0; k--) pts.push({ i, t: k / N, p: annotBezAt(segs[i], k / N) });
+  const at = target => {
+    let acc = 0;
+    for (let j = 1; j < pts.length; j++) {
+      const sl = Math.hypot(pts[j].p[0] - pts[j - 1].p[0], pts[j].p[1] - pts[j - 1].p[1]);
+      if (acc + sl >= target) {
+        const f = sl ? (target - acc) / sl : 0, q = pts[j], t0 = pts[j - 1].i !== q.i ? 1 : pts[j - 1].t, t = t0 + (q.t - t0) * f;
+        return { i: q.i, t, p: annotBezAt(segs[q.i], t), ok: true };
+      }
+      acc += sl;
+    }
+    return { ...pts[pts.length - 1], ok: false };
+  };
+  const b = at(back), c = at(d);
+  if (!c.ok || d <= 0) return { segs, from: b.p };
+  const out = segs.slice(0, c.i);
+  if (c.t > 1e-6) out.push(annotSplit(segs[c.i], c.t));
+  return { segs: out.length ? out : segs, from: b.p };
+}
+// forme sh posée à la pointe tip, orientée de from vers tip, épaisseur w (pixels) : { fill: [d], open: d }
+function annotPlaceHead(sh, tip, from, w) {
+  let ux = tip[0] - from[0], uy = tip[1] - from[1];
+  const l = Math.hypot(ux, uy);
   if (l < 1e-9) return null;
-  dx /= l; dy /= l;
-  const L = 0.022 * W, w = L * 0.55, bx = tip[0] - dx * L, by = tip[1] - dy * L;
-  return `M${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L${(bx - dy * w).toFixed(1)} ${(by + dx * w).toFixed(1)} L${(bx + dy * w).toFixed(1)} ${(by - dx * w).toFixed(1)} Z`;
+  ux /= l; uy /= l;
+  const pt = q => [tip[0] - ux * q[0] * w - uy * q[1] * w, tip[1] - uy * q[0] * w + ux * q[1] * w];
+  const poly = (p, z) => p.map((q, i) => (i ? 'L' : 'M') + pt(q).map(v => v.toFixed(1)).join(' ')).join(' ') + (z ? ' Z' : '');
+  return { fill: (sh.fill || []).map(p => poly(p, true)), open: sh.open ? poly(sh.open, false) : null };
+}
+// tracé fléché : segments raccourcis, pointes et rond de départ (pointe « point », sauf double flèche)
+function annotHeads(segs, st, head, w) {
+  const sh = annotHeadShape(head), heads = [], len = segs.reduce((n, s) => n + Math.hypot(s.p1[0] - s.p0[0], s.p1[1] - s.p0[1]), 0);
+  const trim = len < (sh.len + sh.trim) * w * 1.5 ? 0 : sh.trim * w;
+  let r = annotTrimEnd(segs, trim, sh.len * w);
+  heads.push(annotPlaceHead(sh, segs[segs.length - 1].p1, r.from, w));
+  let out = r.segs, dot = null;
+  if (st === 'double') {
+    r = annotTrimEnd(annotRevSegs(out), trim, sh.len * w);
+    heads.push(annotPlaceHead(sh, segs[0].p0, r.from, w));
+    out = annotRevSegs(r.segs);
+  } else if (head === 'point') dot = segs[0].p0;
+  return { segs: out, heads: heads.filter(Boolean), dot };
+}
+
+// choix de la pointe : une rangée de boutons, chacun dessinant sa pointe à la couleur du texte (val : pointe
+// courante ; on(v) au clic)
+function annotHeadPicker(val, on) {
+  const col = 'currentColor';
+  return h('span', { class: 'anrow anheads', role: 'group', 'aria-label': tr('Pointe de la flèche') }, ...ANNOT_HEAD_KINDS.map(([v, label]) => {
+    const w = 2.2, seg = { p0: [4, 9], c1: [14, 9], c2: [24, 9], p1: [36, 9] }, hd = annotHeads([seg], 'fleche', v, w);
+    const kids = [sv('path', { d: annotD(hd.segs), fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' })];
+    for (const hh of hd.heads) {
+      for (const fd of hh.fill) kids.push(sv('path', { d: fd, fill: col, stroke: col, 'stroke-width': w * 0.25, 'stroke-linejoin': 'round' }));
+      if (hh.open) kids.push(sv('path', { d: hh.open, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    }
+    if (hd.dot) kids.push(sv('circle', { cx: hd.dot[0], cy: hd.dot[1], r: w * 1.5, fill: col }));
+    return h('button', { type: 'button', class: 'btn small anhead-btn', title: label, 'aria-label': label, 'aria-pressed': String(v === val), onclick: () => on(v) },
+      sv('svg', { width: 40, height: 18, viewBox: '0 0 40 18', 'aria-hidden': 'true', focusable: 'false' }, ...kids));
+  }));
 }
 
 let annotHatchN = 0;
@@ -138,12 +228,21 @@ function annotLayer(list, W, H, k, opt) {
       const dash = st === 'sentier' ? `${w * 2.6} ${w * 2}` : st === 'limite' ? `${w * 3.6} ${w * 2}` : st === 'rappel' ? `${w * 4} ${w * 1.6} ${w * 0.6} ${w * 1.6}` : st === 'linkup' ? `0.1 ${w * 2.1}` : null;
       if (opt.edit && !a.locked) g.append(sv('path', { ...data, d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * k, 'stroke-linecap': 'round', class: 'an-hit' }));
       if (isSel) g.append(sv('path', { d, fill: 'none', stroke: '#2b7cff', 'stroke-opacity': 0.45, 'stroke-width': w * 2.1 + 8 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
-      g.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': w * 2.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
-        sv('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dash, 'pointer-events': 'none' }));
-      if (ANNOT_HEADS.includes(st) && segs.length) {
-        const s0 = segs[0], heads = [annotArrow(segs[segs.length - 1], W)];
-        if (st === 'double') heads.push(annotArrow({ p0: s0.p1, c1: s0.c2, c2: s0.c1, p1: s0.p0 }, W));
-        for (const ad of heads) if (ad) g.append(sv('path', { ...data, d: ad, fill: col, stroke: '#fff', 'stroke-width': lw * 0.6, 'paint-order': 'stroke fill' }));
+      // tracé fléché : le trait finit sous la pointe ; liserés blancs des pointes sous le trait
+      const hd = ANNOT_HEADS.includes(st) && segs.length ? annotHeads(segs, st, a.head || 'effilee', w) : null, ld = hd ? annotD(hd.segs) : d;
+      const hp = { 'pointer-events': 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+      g.append(sv('path', { d: ld, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': w * 2.1, ...hp }));
+      if (hd) for (const h of hd.heads) {
+        for (const fd of h.fill) g.append(sv('path', { d: fd, fill: '#fff', stroke: '#fff', opacity: 0.85, 'stroke-width': w * 1.3, ...hp }));
+        if (h.open) g.append(sv('path', { d: h.open, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': w * 2.1, ...hp }));
+      }
+      g.append(sv('path', { d: ld, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-dasharray': dash, ...hp }));
+      if (hd) {
+        for (const h of hd.heads) {
+          for (const fd of h.fill) g.append(sv('path', { ...data, d: fd, fill: col, stroke: col, 'stroke-width': w * 0.25, 'stroke-linejoin': 'round' }));
+          if (h.open) g.append(sv('path', { ...data, d: h.open, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        }
+        if (hd.dot) g.append(sv('circle', { ...data, cx: hd.dot[0], cy: hd.dot[1], r: w * 1.5, fill: col, stroke: '#fff', 'stroke-width': w * 0.8 }));
       }
     } else if (a.kind === 'zone' && a.points && a.points.length) {
       const d = a.points.map((p, j) => (j ? 'L' : 'M') + px(p).map(v => v.toFixed(1)).join(' ')).join(' ') + (a.points.length >= 3 ? ' Z' : '');
@@ -222,7 +321,7 @@ function annotLayer(list, W, H, k, opt) {
 // plus dessinée dans l'éditeur.
 // Styles enregistrés (`annot_styles:` du topo) : réglages nommés, partagés par toutes les photos du topo.
 // Clés reprises par type : jamais la position, le texte ni la rotation.
-const ANNOT_SAVED_KEYS = { path: ['style', 'size', 'color'], text: ['size', 'color', 'font', 'weight', 'italic', 'bg', 'align'], picto: ['picto', 'size'], belay: ['belay', 'size'], zone: ['color', 'fill'] };
+const ANNOT_SAVED_KEYS = { path: ['style', 'head', 'size', 'color'], text: ['size', 'color', 'font', 'weight', 'italic', 'bg', 'align'], picto: ['picto', 'size'], belay: ['belay', 'size'], zone: ['color', 'fill'] };
 const ANNOT_SAVED_MAX = 50;
 let annotSavedP = null; // promesse de la liste
 function annotSaved() {
@@ -263,7 +362,7 @@ function annotSavedApply(a, s) {
 const ANNOT_CLIP = 'croquis-annot-clip';
 const ANNOT_SNAP_PX = 10; // rayon de l'aimant, en pixels d'écran
 function annotController(o) {
-  const C = { kind: 'path', style: 'sentier', picto: 'interdit', belay: 'rappel', fill: 'hachures', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1,
+  const C = { kind: 'path', style: 'sentier', head: 'effilee', picto: 'interdit', belay: 'rappel', fill: 'hachures', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1,
     saved: [], preset: {} }; // saved : styles enregistrés ; preset[type] : nom du style posé au prochain clic
   annotSaved().then(l => { C.saved = l; if (l.length) o.changed(true); });
   const onSaved = () => annotSaved().then(l => { C.saved = l; o.changed(true); });
@@ -402,7 +501,7 @@ function annotController(o) {
     if (C.sels.length) { C.sels = []; o.changed(true); return true; } // un clic sur le fond quitte d'abord la sélection
     if (C.kind === 'path' || C.kind === 'zone') {
       o.commit();
-      L.push(born(C.kind === 'path' ? { kind: 'path', style: C.style, points: [q] } : { kind: 'zone', points: [q], text: '', period: '', ...(C.fill === 'hachures' ? {} : { fill: C.fill }) }));
+      L.push(born(C.kind === 'path' ? { kind: 'path', style: C.style, ...(C.head !== 'effilee' ? { head: C.head } : {}), points: [q] } : { kind: 'zone', points: [q], text: '', period: '', ...(C.fill === 'hachures' ? {} : { fill: C.fill }) }));
       C.draft = L.length - 1; C.sel = C.draft; o.changed(true);
     } else if (C.kind === 'picto') {
       o.commit(); L.push(born({ kind: 'picto', picto: C.picto, at: q, size: 1 })); C.sel = L.length - 1; o.changed(true);
@@ -572,6 +671,15 @@ function annotController(o) {
       }, on.length ? cur + (on.length > 1 ? ' (' + on.length + ' choisis)' : '') : next));
     };
     if (C.kind === 'path') typeSel('style', ANNOT_STYLES, tr('Style du prochain chemin'), tr('Style du chemin choisi'));
+    if (C.kind === 'path' && ANNOT_HEADS.includes(C.style)) {
+      const L = list(), on = C.sels.filter(i => L[i] && L[i].kind === 'path' && !L[i].locked && ANNOT_HEADS.includes(L[i].style || 'sentier'));
+      box.append(annotHeadPicker(on.length ? (L[on[on.length - 1]].head || 'effilee') : C.head, v => {
+        C.head = v;
+        const LL = list(), sel = C.sels.filter(i => LL[i] && LL[i].kind === 'path' && !LL[i].locked && ANNOT_HEADS.includes(LL[i].style || 'sentier'));
+        if (sel.length) { o.commit(); sel.forEach(i => { if (v === 'effilee') delete LL[i].head; else LL[i].head = v; }); }
+        o.changed(true);
+      }));
+    }
     if (C.kind === 'picto') typeSel('picto', ANNOT_PICTOS_ALL, tr('Prochain pictogramme'), tr('Pictogramme choisi'));
     if (C.kind === 'belay') typeSel('belay', ANNOT_BELAYS, tr('Prochain relais'), tr('Type du relais choisi'));
     const mine = savedOf(C.kind);
@@ -677,7 +785,9 @@ function annotController(o) {
     const txt = (val, label, on, ph) => h('input', { type: 'text', value: val || '', maxlength: ANNOT_TEXT_MAX, placeholder: ph || '', 'aria-label': label, oninput: e => { touch(); on(e.target.value); o.changed(false); } });
     const size = label => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': label || tr('Taille'), oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
     const set = (key, v) => { o.commit(); if (v == null || v === '') delete a[key]; else a[key] = v; o.changed(true); };
-    if (a.kind === 'path') box.append(row(tr('Style'), annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, tr('Style du chemin'))), row(tr('Couleur'), annotSwatches(a, set)), row(tr('Épaisseur'), size(tr('Épaisseur'))),
+    if (a.kind === 'path') box.append(row(tr('Style'), annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, tr('Style du chemin'))),
+      ANNOT_HEADS.includes(a.style || 'sentier') ? h('div', { class: 'anfield' }, h('span', null, tr('Pointe')), annotHeadPicker(a.head || 'effilee', v => { C.head = v; set('head', v === 'effilee' ? null : v); })) : null,
+      row(tr('Couleur'), annotSwatches(a, set)), row(tr('Épaisseur'), size(tr('Épaisseur'))),
       row(tr('Légende'), txt(a.text, tr('Libellé dans la légende'), v => { a.text = v; }, tr('ex. Sentier d\'accès (facultatif)'))));
     if (a.kind === 'text') box.append(...C.textProps(a, row, size, set, touch));
     if (a.kind === 'belay') box.append(row(tr('Relais'), annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, tr('Type de relais'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('ex. 2 × 30 m, dans la légende'))));
@@ -742,6 +852,7 @@ function annotClean(list) {
     .map(a => {
       const o = { kind: a.kind };
       if (a.kind === 'path') o.style = a.style || 'sentier';
+      if (a.kind === 'path' && ANNOT_HEADS.includes(o.style) && a.head && a.head !== 'effilee') o.head = a.head;
       if (a.picto) o.picto = a.picto;
       if (a.kind === 'belay') o.belay = a.belay;
       if (a.at) o.at = a.at;
