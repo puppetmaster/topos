@@ -9,7 +9,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.27.0] - 2026-12-27
+
 ### Ajouté
+- Éditeur, outil Annoter : une boîte à outils flottante montre tout ce qui se pose sur la photo (chemins, texte, zones,
+  pictogrammes, relais, styles enregistrés), chaque chose avec son dessin. Elle se déplace et se ferme.
+- Annotations : dessins du terrain (sapin, arbre, arbre mort, buisson, herbe, bloc, éboulis, grotte, cairn, échelle, corde
+  fixe, grimpeur) et quatre panneaux (passage interdit, point de secours, bivouac, plein soleil).
+- Annotations : deux traits, « Linkup possible » (d'une voie à l'autre, avec son entrée de légende) et « Trait simple »
+  (vire, fissure, ruisseau…).
+- Format 8 : ces nouveaux traits, panneaux et dessins du terrain. L'éditeur écrit `format: 8` dans le fichier racine dès
+  qu'un secteur ou un panorama en emploie un ; une version plus ancienne de croquis dit alors clairement que le topo est
+  d'un format plus récent.
 - Page web, carnet personnel : une case à cocher sur chaque voie la note faite, à la date du jour ; on peut y ajouter une
   note ou la marquer à faire.
   « Toutes les voies » donne le bilan et un filtre, et garde une copie du carnet dans un fichier. Le carnet reste sur
@@ -27,23 +38,6 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Application Android : « Prendre une photo » ouvre l'appareil photo ; l'original reste dans la galerie.
 - Panorama : l'éditeur d'annotations a la même boîte à outils que les photos (chemins, zones, panneaux, arbres, blocs,
   relais, styles enregistrés), repliée derrière un bouton sur téléphone.
-
-### Corrigé
-- Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est
-  redressée à l'envoi. Les photos déjà ajoutées ne changent pas.
-
-## [0.27.0] - 2026-12-25
-
-### Ajouté
-- Éditeur, outil Annoter : une boîte à outils flottante montre tout ce qui se pose sur la photo (chemins, texte, zones,
-  pictogrammes, relais, styles enregistrés), chaque chose avec son dessin. Elle se déplace et se ferme.
-- Annotations : dessins du terrain (sapin, arbre, arbre mort, buisson, herbe, bloc, éboulis, grotte, cairn, échelle, corde
-  fixe, grimpeur) et quatre panneaux (passage interdit, point de secours, bivouac, plein soleil).
-- Annotations : deux traits, « Linkup possible » (d'une voie à l'autre, avec son entrée de légende) et « Trait simple »
-  (vire, fissure, ruisseau…).
-- Format 8 : ces nouveaux traits, panneaux et dessins du terrain. L'éditeur écrit `format: 8` dans le fichier racine dès
-  qu'un secteur ou un panorama en emploie un ; une version plus ancienne de croquis dit alors clairement que le topo est
-  d'un format plus récent.
 
 ### Modifié
 - Application Android, connexion à GitHub : plus de code à recopier. « Authorize » dans le navigateur rouvre Croquis,
@@ -72,6 +66,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   Croquis réessaie, et la connexion se termine au retour du réseau.
 - Fenêtre « Compte », connexion à Codeberg : l'attente s'arrêtait après quelques secondes, et le compte connecté n'y
   apparaissait qu'en la rouvrant.
+- Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est
+  redressée à l'envoi. Les photos déjà ajoutées ne changent pas.
 
 ## [0.26.2] - 2026-12-25
 
