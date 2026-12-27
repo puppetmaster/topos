@@ -327,7 +327,7 @@ place dans le carnet. Retirée du topo, elle y reste, listée à part. Si le sit
 
 La page web s'installe comme une application (sur l'écran d'accueil du téléphone). À la première visite, elle
 télécharge discrètement toutes ses pages et ses images en taille moyenne : sans réseau, au pied de la falaise, tout
-reste consultable. La mention « Disponible hors ligne » en bas de page dit quand c'est prêt. Chaque nouvelle
+reste consultable, sauf le PDF, à télécharger avant. La mention « Disponible hors ligne » en bas de page dit quand c'est prêt. Chaque nouvelle
 publication remplace l'ancienne version. Il faut que la page soit servie en HTTPS (c'est le cas sur GitHub Pages et
 Codeberg Pages).
 

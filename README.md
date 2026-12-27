@@ -9,7 +9,7 @@ souris, au doigt ou au stylet, vous remplissez les informations, et croquis prod
 - une **page web** qui se lit sur téléphone, même sans réseau au pied de la falaise, avec recherche de voies,
   itinéraire jusqu'au parking et interdictions bien visibles ;
 
-et les publie en ligne d'un clic, gratuitement, sur GitHub ou Codeberg.
+et les publie en ligne d'un clic, avec un compte gratuit GitHub ou Codeberg.
 
 Vos topos restent des fichiers à vous (texte, Markdown et photos), lisibles sans croquis, faciles à sauvegarder et à
 partager. Plusieurs topos peuvent partager les mêmes falaises : une correction se fait une seule fois. Un topo peut être
@@ -25,6 +25,9 @@ changement de langue dans son aide (« ? »).
 
 **Sur Android** (téléphones et tablettes), avec un **mode terrain** pour tracer au pied de la falaise ; le site et le PDF
 y sont construits par GitHub. Voir [android/README.md](android/README.md).
+
+Pour **publier** depuis un ordinateur, il faut aussi [git](https://git-scm.com) : s'il manque, croquis explique comment
+l'installer. L'application Android le contient.
 
 **En ligne de commande**, avec Go installé :
 
@@ -57,7 +60,8 @@ Des binaires prêts à l'emploi, les paquets de bureau et l'APK Android sont sur
 6. Regardez le résultat avec le bouton **PDF** (l'aperçu à côté de la page) ou **Aperçu › Page web**.
 7. Cliquez sur **Publier** : connectez votre compte GitHub ou Codeberg, et votre topo est en ligne.
 
-Tout s'enregistre tout seul, et chaque étape s'annule avec `Ctrl+Z`.
+Tout s'enregistre tout seul, et le travail sur un secteur s'annule avec `Ctrl+Z`. Un site, un secteur ou un topo supprimé
+part dans une corbeille, jamais effacé.
 
 Pour voir un topo complet : `croquis build examples/demo`, puis ouvrez `examples/demo/build/site/index.html` dans un
 navigateur. La démo est publiée en français et en anglais.
@@ -118,5 +122,6 @@ Copyright © 2026 Philippe Caseiro et les contributeurs de croquis.
 - **Le thème par défaut** (`themes/default`), recopié dans chaque PDF et chaque page web, est sous
   [MIT](themes/default/LICENSE) : vous publiez vos topos comme vous l'entendez, sans obligation liée à l'AGPL.
 - **Les polices** : Kalam sous [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans sous
-  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt).
+  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt) ; celles des styles Balisage, Relief et Affiche sous SIL OFL
+  (licence à côté de chacune).
 - **Vos topos** (textes, photos, tracés) restent les vôtres : leur licence se choisit dans les informations du topo.
