@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Tronçon commun de deux voies de couleurs différentes (une voie qui en rejoint une autre, ou une variante qui part
+  d'une voie) : il est maintenant dessiné en tirets alternés des deux couleurs, sur le site, dans le PDF et dans
+  l'éditeur. On voit ainsi que la voie la plus dure continue jusqu'au relais, au lieu de disparaître sous l'autre.
+  Rien ne change quand les deux voies ont la même couleur.
+
 ## [0.27.3] - 2026-12-27
 
 ### Modifié

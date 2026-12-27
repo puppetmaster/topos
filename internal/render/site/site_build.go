@@ -471,6 +471,9 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	}
 	if c := lv.Common; c != nil {
 		cv := &CommonView{Path: segPath(c.Segs), Color: c.Color}
+		if c.Mixed(lv.Color) {
+			cv.Shared = lv.Color
+		}
 		for _, pc := range c.Pieces {
 			cv.Pieces = append(cv.Pieces, PieceView{Path: segPath(c.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color})
 			if pc.Index >= 0 {

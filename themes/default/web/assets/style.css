@@ -238,6 +238,9 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 /* départ commun : copie de la partie commune (dessinée par la référence), visible seulement quand la voie dérivée est active */
 .line.common { visibility: hidden; }
 .photo-wrap .line.common.is-active { visibility: visible; }
+/* tronçon commun de deux voies de couleurs différentes (arrivée ou départ commun) : la voie
+   repasse sur la référence en tirets de sa couleur, alternés avec ceux de la référence */
+.line.shared .stroke { stroke-linecap: butt; stroke-dasharray: calc(var(--lw) * 3) calc(var(--lw) * 3); }
 .line .halo.dotted { stroke-dasharray: 0.1 calc(var(--lw) * 3.6); stroke-width: calc(var(--lw) * 2.5); }
 .line .stroke.dotted { stroke-dasharray: 0.1 calc(var(--lw) * 3.6); stroke-width: calc(var(--lw) * 1.56); }
 /* voie d'un secteur voisin : tirets, plus discrète ; pastille au numéro de sa couleur */

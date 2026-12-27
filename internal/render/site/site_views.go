@@ -404,8 +404,11 @@ type LineView struct {
 // Pieces colorés par longueur), et un surlignage par longueur commune (Pitches :
 // N « L1 », liés à la voie dérivée par data-pr pour le survol de sa ligne du nom).
 type CommonView struct {
-	Path    string
-	Color   string
+	Path  string
+	Color string
+	// Shared : couleur de la voie quand la partie commune est d'une autre couleur
+	// (render.CommonPart.Mixed) : elle y est repassée en tirets alternés ; vide sinon.
+	Shared  string
 	Halo    bool
 	Pieces  []PieceView
 	Pitches []PitchSegView
