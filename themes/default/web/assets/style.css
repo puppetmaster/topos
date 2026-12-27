@@ -535,13 +535,19 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .pano-wrap { position: relative; container-type: inline-size; }
 .pano-wrap img { display: block; }
 .annot-path path, .annot-zone path { stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.annot-path path:not(.ap-arrow), .annot-zone .az-halo { fill: none; }
+.annot-path path:not(.ah, .ah-halo), .annot-zone .az-halo { fill: none; }
 .annot-path { --w: calc(3.5px * var(--s, 1)); }
 .annot-path:is(.s-fleche, .s-double, .s-limite, .s-rappel, .s-trait) { --w: calc(4px * var(--s, 1)); }
 .annot-path .ap-halo { stroke: #fff; stroke-width: calc(var(--w) * 2.05); stroke-opacity: .85; }
 .annot-path .ap { stroke: var(--c, #7a4a12); stroke-width: var(--w); }
 .annot-path.s-sentier .ap { stroke-dasharray: calc(var(--w) * 2.6) calc(var(--w) * 2); }
-.annot-path .ap-arrow { fill: var(--c, #111); stroke: #fff; stroke-width: 2.5px; paint-order: stroke fill; }
+/* pointes : taille calculée d'après l'épaisseur du trait ; leur liseré blanc est posé sous le trait, qui finit sous la pointe */
+.annot-path .ah { fill: var(--c, #111); stroke: var(--c, #111); stroke-width: calc(var(--w) * .25); }
+.annot-path .ah-halo { fill: #fff; stroke: #fff; opacity: .85; stroke-width: calc(var(--w) * 1.3); }
+.annot-path .ao { stroke: var(--c, #111); stroke-width: var(--w); stroke-dasharray: none; }
+.annot-path .ao-halo { stroke: #fff; stroke-opacity: .85; stroke-width: calc(var(--w) * 2.05); }
+.annot-path .ad { fill: var(--c, #111); stroke: #fff; stroke-width: calc(var(--w) * .8); }
+.annot-path .ad-halo { display: none; }
 .annot-path.s-limite .ap { stroke-dasharray: calc(var(--w) * 3.5) calc(var(--w) * 2); }
 .annot-path.s-rappel .ap { stroke-dasharray: calc(var(--w) * 4) calc(var(--w) * 1.6) calc(var(--w) * .6) calc(var(--w) * 1.6); }
 /* linkup possible : points ronds (tirets de longueur nulle à bouts ronds) */

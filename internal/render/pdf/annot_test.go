@@ -70,7 +70,7 @@ func TestAnnotationsCompile(t *testing.T) {
 		t.Fatal(err)
 	}
 	b = buf.Bytes()
-	for _, want := range []string{`"kind":"belay","at":`, `"arrow0":`, `"style":"linkup"`, `"picto":"sapin"`, `"fill":"teinte"`, `"font":"Open Sans","bold":false,"italic":true`, `"leader":[0.3,0.6]`, `"rotate":20`} {
+	for _, want := range []string{`"kind":"belay","at":`, `"heads":[{"fill":`, `"style":"linkup"`, `"picto":"sapin"`, `"fill":"teinte"`, `"font":"Open Sans","bold":false,"italic":true`, `"leader":[0.3,0.6]`, `"rotate":20`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("data.json sans %s", want)
 		}

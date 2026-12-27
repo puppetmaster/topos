@@ -22,11 +22,17 @@ func TestAnnotLayoutAndLegend(t *testing.T) {
 	if len(gs) != 6 {
 		t.Fatalf("%d annotations dessinées, attendu 6 (l'invalide est ignorée)", len(gs))
 	}
-	a := gs[0].Arrow
-	if a == nil || a[0] != [2]float64{0.3, 0.5} || !(a[1][0] < 0.3 && a[2][0] < 0.3) {
+	// pointe effilée par défaut : sommet au bout du tracé, barbes en arrière ; le trait finit sous la pointe
+	if len(gs[0].Heads) != 1 || len(gs[0].Heads[0].Fill) != 1 {
+		t.Fatalf("pointe : %+v", gs[0].Heads)
+	}
+	if a := gs[0].Heads[0].Fill[0]; a[0] != [2]float64{0.3, 0.5} || !(a[1][0] < 0.3 && a[3][0] < 0.3) {
 		t.Errorf("pointe : %v", a)
 	}
-	if gs[1].Arrow != nil || gs[1].Style != model.StyleTrail || len(gs[1].Segs) != 2 {
+	if end := gs[0].Segs[len(gs[0].Segs)-1].P1; !(end.X < 0.3) {
+		t.Errorf("le trait doit finir sous la pointe : %+v", end)
+	}
+	if gs[1].Heads != nil || gs[1].Style != model.StyleTrail || len(gs[1].Segs) != 2 {
 		t.Errorf("sentier : %+v", gs[1])
 	}
 	if c := gs[5].At; c[0] < 0.79 || c[0] > 0.81 || c[1] < 0.19 || c[1] > 0.21 {
@@ -74,8 +80,8 @@ func TestAnnotBelayDoubleAndZones(t *testing.T) {
 		{Kind: model.AnnotZone, Points: z, Text: "Faucon"},
 	}
 	gs := AnnotLayout(list, 2)
-	if a, b := gs[0].Arrow, gs[0].Arrow0; a == nil || b == nil || b[0] != [2]float64{0.1, 0.5} || !(b[1][0] > 0.1) {
-		t.Errorf("double flèche : %v %v", a, b)
+	if hs := gs[0].Heads; len(hs) != 2 || hs[1].Fill[0][0] != [2]float64{0.1, 0.5} || !(hs[1].Fill[0][1][0] > 0.1) {
+		t.Errorf("double flèche : %+v", hs)
 	}
 	var got []string
 	for _, it := range AnnotLegend(gs, "fr") {
@@ -104,7 +110,7 @@ func TestAnnotLinkupAndLand(t *testing.T) {
 		{Kind: model.AnnotPicto, Picto: "sapin", At: &at, Text: "gros pin"},
 		{Kind: model.AnnotPicto, Picto: "echelle", At: &at},
 	}, 2)
-	if len(gs) != 5 || gs[0].Arrow == nil || gs[1].Arrow != nil || gs[0].Color != "#8e24aa" {
+	if len(gs) != 5 || len(gs[0].Heads) != 1 || gs[1].Heads != nil || gs[0].Color != "#8e24aa" {
 		t.Fatalf("géométrie : %+v", gs)
 	}
 	var got []string

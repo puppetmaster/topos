@@ -39,7 +39,11 @@ import (
 // `bivouac`, `soleil` et dessins du terrain (`sapin`… `grimpeur`), voir AnnotFormat.
 // Format 9 : où signaler une erreur (`report:` de topo.yaml, voir report.go), sentier d'approche (`trail:` de site.yaml)
 // et départ d'un secteur (`foot:`), voir trail.go.
-const FormatVersion = 9
+// Format 10 : forme de la pointe d'un tracé fléché (`head:` d'une annotation et d'un style enregistré), voir AnnotHeads.
+const FormatVersion = 10
+
+// FormatHead : premier format qui connaît `head:` (annotations).
+const FormatHead = 10
 
 // FormatAnnot : premier format qui connaît les traits et pictogrammes ajoutés aux annotations (AnnotFormat).
 const FormatAnnot = 8
@@ -52,9 +56,14 @@ var annotNew8 = map[string]bool{
 	picto.Eboulis: true, picto.Grotte: true, picto.Cairn: true, picto.Echelle: true, picto.Corde: true, picto.Grimpeur: true,
 }
 
-// AnnotFormat : format qu'exigent ces annotations (FormatAnnot si l'une emploie un trait ou un pictogramme du
-// format 8, 1 sinon).
+// AnnotFormat : format qu'exigent ces annotations (FormatHead si l'une a une pointe choisie, FormatAnnot si l'une
+// emploie un trait ou un pictogramme du format 8, 1 sinon).
 func AnnotFormat(list []Annotation) int {
+	for _, a := range list {
+		if a.Head != "" && a.Head != HeadDefault {
+			return FormatHead
+		}
+	}
 	for _, a := range list {
 		if (a.Kind == AnnotPath && annotNew8[a.Style]) || (a.Kind == AnnotPicto && annotNew8[a.Picto]) {
 			return FormatAnnot
@@ -77,6 +86,11 @@ const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
+	for i := range s.Photos {
+		if AnnotFormat(s.Photos[i].Annotations) >= FormatHead {
+			return FormatHead
+		}
+	}
 	if s.Foot != nil {
 		return FormatAccess
 	}

@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Annotations : sept formes de pointe pour les flèches (effilée, triangle, chevron, arrondie, harpon, incurvée, chevron
+  avec un point de départ), au choix dans l'éditeur (rangée de boutons dessinés sous le style du chemin, aussi dans la
+  barre de la boîte à outils et dans les styles enregistrés). Clé `head:` d'une annotation ; format 10 dès qu'une pointe
+  autre que l'effilée est enregistrée.
+
 ### Modifié
 - Tronçon commun de deux voies de couleurs différentes (une voie qui en rejoint une autre, ou une variante qui part
   d'une voie) : il est maintenant dessiné en tirets alternés des deux couleurs, sur le site, dans le PDF et dans
@@ -19,6 +25,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Éditeur en plein écran : les outils Simplifier et Départ commun ouvraient leur panneau dans le panneau latéral, masqué
   en plein écran, si bien qu'on ne pouvait ni régler ni appliquer. Le panneau flotte maintenant sur la photo, sans
   changer la mise en page ; il revient dans le panneau latéral quand on ouvre Infos ou qu'on quitte le plein écran.
+- Flèches des annotations : la pointe ne grossit plus avec la photo (sa taille suit l'épaisseur du trait), le trait
+  s'arrête sous elle au lieu de dépasser, et elle suit la vraie direction de la courbe. Site, PDF et éditeur.
 
 ## [0.27.3] - 2026-12-27
 

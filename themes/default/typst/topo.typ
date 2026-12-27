@@ -484,13 +484,27 @@
       let lw = lw * a.at("size", default: 1)
       let (col, th, dash) = if st == "fleche" or st == "double" { (rgb("#111111"), lw * 1.15, none) } else if st == "limite" { (annot-red, lw * 1.15, (array: (lw * 3.6, lw * 2), phase: 0pt)) } else if st == "rappel" { (rgb("#1565c0"), lw * 1.15, (array: (lw * 4, lw * 1.6, lw * 0.6, lw * 1.6), phase: 0pt)) } else if st == "linkup" { (rgb("#8e24aa"), lw * 1.5, (array: (0pt, lw * 3.2), phase: 0pt)) } else if st == "trait" { (rgb("#111111"), lw * 1.15, none) } else { (rgb("#7a4a12"), lw, (array: (lw * 2.6, lw * 2), phase: 0pt)) }
       let col = annot-col(a, col)
-      cv((paint: white.transparentize(15%), thickness: th * 2.1, cap: "round", join: "round"))
+      // tracé fléché : épaisseur à l'échelle de l'image (line_w), comme ses pointes ; le trait finit sous la pointe
+      let heads = a.at("heads", default: ())
+      let th = if heads.len() > 0 { a.line_w * w } else { th }
+      let dash = if heads.len() > 0 and dash != none { (array: dash.array.map(v => v / lw / (if st == "linkup" { 1.5 } else { 1.15 }) * th), phase: 0pt) } else { dash }
+      let halo = white.transparentize(15%)
+      cv((paint: halo, thickness: th * 2.1, cap: "round", join: "round"))
+      for hd in heads {
+        for p in hd.at("fill", default: ()) { place(top + left, polygon(fill: halo, stroke: (paint: halo, thickness: th * 1.3, join: "round"), ..p.map(q => pt(..q)))) }
+        let o = hd.at("open", default: ())
+        if o.len() > 0 { place(top + left, curve(stroke: (paint: halo, thickness: th * 2.1, cap: "round", join: "round"), curve.move(pt(..o.at(0))), ..o.slice(1).map(q => curve.line(pt(..q))))) }
+      }
       cv((paint: col, thickness: th, cap: "round", join: "round", dash: dash))
-      for key in ("arrow", "arrow0") {
-        let ar = a.at(key, default: none)
-        if ar != none {
-          place(top + left, polygon(fill: col, stroke: (paint: white, thickness: lw * 0.6, join: "round"), ..ar.map(q => pt(..q))))
-        }
+      for hd in heads {
+        for p in hd.at("fill", default: ()) { place(top + left, polygon(fill: col, stroke: (paint: col, thickness: th * 0.25, join: "round"), ..p.map(q => pt(..q)))) }
+        let o = hd.at("open", default: ())
+        if o.len() > 0 { place(top + left, curve(stroke: (paint: col, thickness: th, cap: "round", join: "round"), curve.move(pt(..o.at(0))), ..o.slice(1).map(q => curve.line(pt(..q))))) }
+      }
+      let dot = a.at("dot", default: none)
+      if dot != none {
+        let r = th * 1.5
+        place(top + left, dx: dot.at(0) * w - r, dy: dot.at(1) * h - r, circle(radius: r, fill: col, stroke: (paint: white, thickness: th * 0.8)))
       }
     } else if layer == "shapes" and a.kind == "zone" {
       let pts = a.poly.map(q => pt(..q))

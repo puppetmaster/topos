@@ -9,20 +9,23 @@ import (
 // Annot : une annotation libre (coordonnées normalisées ; segments = c1x c1y
 // c2x c2y x y comme ceux des voies). Textes bruts (jamais évalués par Typst).
 type Annot struct {
-	Kind   string       `json:"kind"`
-	Style  string       `json:"style,omitempty"`
-	Start  *[2]float64  `json:"start,omitempty"`
-	Segs   [][6]float64 `json:"segs,omitempty"`
-	Poly   [][2]float64 `json:"poly,omitempty"`
-	Arrow  [][2]float64 `json:"arrow,omitempty"`
-	Arrow0 [][2]float64 `json:"arrow0,omitempty"`
-	At     [2]float64   `json:"at"`
-	Size   float64      `json:"size"`
-	Text   string       `json:"text,omitempty"`
-	Picto  string       `json:"picto,omitempty"`
-	Belay  string       `json:"belay,omitempty"`
-	Color  string       `json:"color,omitempty"`
-	Fill   string       `json:"fill,omitempty"`
+	Kind  string       `json:"kind"`
+	Style string       `json:"style,omitempty"`
+	Start *[2]float64  `json:"start,omitempty"`
+	Segs  [][6]float64 `json:"segs,omitempty"`
+	Poly  [][2]float64 `json:"poly,omitempty"`
+	// Heads : pointes d'un tracé fléché (polygones pleins, polyligne d'un chevron) ; Dot : rond plein au départ ;
+	// LineW : épaisseur du trait d'un tracé fléché, en fraction de la largeur de l'image (pointes à l'échelle).
+	Heads []Head      `json:"heads,omitempty"`
+	Dot   *[2]float64 `json:"dot,omitempty"`
+	LineW float64     `json:"line_w,omitempty"`
+	At    [2]float64  `json:"at"`
+	Size  float64     `json:"size"`
+	Text  string      `json:"text,omitempty"`
+	Picto string      `json:"picto,omitempty"`
+	Belay string      `json:"belay,omitempty"`
+	Color string      `json:"color,omitempty"`
+	Fill  string      `json:"fill,omitempty"`
 	// texte : police, gras, italique, fond, alignement, rotation, trait de rappel
 	Font   string      `json:"font,omitempty"`
 	Bold   bool        `json:"bold"` // toujours écrit : absent vaudrait gras dans le gabarit
@@ -31,6 +34,12 @@ type Annot struct {
 	Align  string      `json:"align,omitempty"`
 	Rotate float64     `json:"rotate,omitempty"`
 	Leader *[2]float64 `json:"leader,omitempty"`
+}
+
+// Head : une pointe de flèche (render.HeadGeom).
+type Head struct {
+	Fill [][][2]float64 `json:"fill,omitempty"`
+	Open [][2]float64   `json:"open,omitempty"`
 }
 
 // AnnotLegendItem : entrée de la légende (render.TopoLegend) : belay | halo | project |
@@ -59,11 +68,11 @@ func annots(list []model.Annotation, aspect float64) []Annot {
 				a.Segs = append(a.Segs, [6]float64{s.C1.X, s.C1.Y, s.C2.X, s.C2.Y, s.P1.X, s.P1.Y})
 			}
 		}
-		if g.Arrow != nil {
-			a.Arrow = g.Arrow[:]
+		for _, h := range g.Heads {
+			a.Heads = append(a.Heads, Head{Fill: h.Fill, Open: h.Open})
 		}
-		if g.Arrow0 != nil {
-			a.Arrow0 = g.Arrow0[:]
+		if len(g.Heads) > 0 {
+			a.Dot, a.LineW = g.Dot, g.LineW
 		}
 		out = append(out, a)
 	}

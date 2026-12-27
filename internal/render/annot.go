@@ -23,8 +23,14 @@ type AnnotGeom struct {
 	// Segs : tracé lissé (path) ; Poly : contour fermé (zone).
 	Segs []geom.Bezier
 	Poly [][2]float64
-	// Arrow : pointe d'une flèche (sommet, côté gauche, côté droit) ; Arrow0 : celle du départ (double).
-	Arrow, Arrow0 *[3][2]float64
+	// Head : forme des pointes d'un tracé fléché (model.Head*, vide sans pointe) ; Heads : les pointes (bout, puis
+	// départ d'une double flèche), Segs étant raccourcis pour finir sous elles ; Dot : rond plein au départ (pointe
+	// « point », rayon 1,5 LineW) ; LineW : épaisseur nominale du trait (fraction de la largeur, AnnotLineW × Size),
+	// dont dépendent les pointes.
+	Head  string
+	Heads []HeadGeom
+	Dot   *[2]float64
+	LineW float64
 	// At : position (text, picto) ; centre approximatif d'une zone.
 	At [2]float64
 	// Texte : lignes, police (vide : celle des titres), gras, italique, fond, alignement, rotation (degrés),
@@ -41,7 +47,6 @@ type AnnotGeom struct {
 const (
 	AnnotPictoSize = 0.045  // côté d'un pictogramme
 	AnnotTextSize  = 0.0175 // corps d'un texte (celui des cotations)
-	annotArrowLen  = 0.022  // longueur de la pointe d'une flèche
 )
 
 // AnnotLayout calcule la géométrie des annotations d'une image de rapport
@@ -82,12 +87,9 @@ func AnnotLayout(list []model.Annotation, aspect float64) []AnnotGeom {
 			if len(g.Segs) == 0 {
 				continue
 			}
-			switch g.Style {
-			case model.StyleArrow, model.StyleAbsei, model.StyleLink:
-				g.Arrow = arrowHead(g.Segs[len(g.Segs)-1], aspect)
-			case model.StyleBoth:
-				g.Arrow = arrowHead(g.Segs[len(g.Segs)-1], aspect)
-				g.Arrow0 = arrowHead(reverse(g.Segs[0]), aspect)
+			g.LineW = AnnotLineW(g.Style) * g.Size
+			if h := a.EffHead(); h != "" {
+				arrowHeads(&g, h, aspect)
 			}
 		case model.AnnotZone:
 			g.Poly = append([][2]float64(nil), a.Points...)
@@ -106,32 +108,6 @@ func AnnotLayout(list []model.Annotation, aspect float64) []AnnotGeom {
 // reverse : le segment b parcouru à l'envers (pointe au départ d'un tracé).
 func reverse(b geom.Bezier) geom.Bezier {
 	return geom.Bezier{P0: b.P1, C1: b.C2, C2: b.C1, P1: b.P0}
-}
-
-// arrowHead : pointe au bout du segment b, orientée selon sa tangente finale
-// (calculée en pixels : x multiplié par aspect).
-func arrowHead(b geom.Bezier, aspect float64) *[3][2]float64 {
-	tip := b.P1
-	from := b.C2
-	if math.Hypot((tip.X-from.X)*aspect, tip.Y-from.Y) < 1e-6 {
-		from = b.C1
-	}
-	if math.Hypot((tip.X-from.X)*aspect, tip.Y-from.Y) < 1e-6 {
-		from = b.P0
-	}
-	dx, dy := (tip.X-from.X)*aspect, tip.Y-from.Y
-	l := math.Hypot(dx, dy)
-	if l < 1e-9 {
-		return nil
-	}
-	dx, dy = dx/l, dy/l
-	// longueur en fraction de la largeur : en pixels normalisés par la hauteur, × aspect
-	L := annotArrowLen * aspect
-	W := L * 0.55
-	bx, by := tip.X*aspect-dx*L, tip.Y-dy*L
-	left := [2]float64{(bx - dy*W) / aspect, by + dx*W}
-	right := [2]float64{(bx + dy*W) / aspect, by - dx*W}
-	return &[3][2]float64{{tip.X, tip.Y}, left, right}
 }
 
 // AnnotLegendItem : une entrée de légende des annotations.
