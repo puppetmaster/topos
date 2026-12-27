@@ -436,6 +436,10 @@ type Line struct {
 	// couleur de sa cotation (absents : trait d'une seule couleur, Color) ; la voie
 	// reçoit alors le halo (PitchHalo).
 	Pieces []Piece `json:"pieces,omitempty"`
+	// Shared : tronçons communs avec une voie d'une autre couleur (départ ou arrivée
+	// commune, render.CommonPart.Mixed), repassés en tirets de la couleur de la voie,
+	// alternés avec ceux de la référence ; absents sinon.
+	Shared []Piece `json:"shared,omitempty"`
 }
 
 // Piece : un morceau du tracé d'une grande voie (même forme que Line.Start/Segs).

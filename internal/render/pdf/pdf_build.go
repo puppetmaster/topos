@@ -487,6 +487,15 @@ func pdfLine(lv render.LineView) Line {
 		}
 		l.Pieces = append(l.Pieces, p)
 	}
+	if c := lv.Common; c.Mixed(lv.Color) {
+		for _, run := range render.Runs(c.Segs) {
+			p := Piece{Color: lv.Color, Start: [2]float64{run[0].P0.X, run[0].P0.Y}}
+			for _, b := range run {
+				p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
+			}
+			l.Shared = append(l.Shared, p)
+		}
+	}
 	for _, pl := range lv.PitchLabels {
 		l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
 	}

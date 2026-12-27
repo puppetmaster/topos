@@ -360,6 +360,21 @@ function renderSvg() {
     if (mkey) routeMemo.set(r.id, { common, key: mkey, g, leaders: leaders.slice(leaders0), tags: tags.slice(tags0) });
     else routeMemo.delete(r.id);
   }
+  // tronçon commun avec une voie d'une autre couleur (départ ou arrivée commune) : la voie y repasse en tirets
+  // de sa couleur, alternés avec ceux de la référence, au-dessus de tous les tracés (comme le PDF et la page web)
+  const colOf = x => (x.status === 'closed' && !x.ext) ? CLOSED_COLOR : x.color || unknownBand().color;
+  for (const r of routes) {
+    const l = r.line;
+    if (r.ext || !l || l.points.length < 2 || !(l.from || l.join)) continue;
+    const col = colOf(r), fj = l.from && fromAt(r), ja = l.join && joinAt(r);
+    const parts = [fj && colOf(fj.ref) !== col && commonSegs(r, fj.idx), ja && colOf(ja.ref) !== col && tailSegs(ja.ref, ja.idx)];
+    const lwr = lw * effLineStyle(r, photo()).w, dim = sel != null && r.id !== sel;
+    for (const cs of parts) {
+      if (!cs || !cs.length) continue;
+      out.push(sv('path', { class: 'sharedline', d: segsD(cs), fill: 'none', stroke: col, 'stroke-width': lwr, 'stroke-linecap': 'butt', 'stroke-linejoin': 'round',
+        'stroke-dasharray': `${lwr * 3} ${lwr * 3}`, opacity: dim ? (narrow ? 0.12 : 0.4) : 1, 'pointer-events': 'none' }));
+    }
+  }
   for (const id of routeMemo.keys()) if (!seen.has(id)) routeMemo.delete(id);
   if (S.magnet) top.push(...magnetMarks(S.magnet, k));
   if (S.startDraw) top.push(...startDrawMarks(k));

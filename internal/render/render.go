@@ -200,6 +200,40 @@ type CommonPart struct {
 	Pieces []PitchPiece
 }
 
+// Mixed : la partie commune n'est pas entièrement de la couleur own (celle de la
+// voie qui la partage) ; la voie la repasse alors en tirets de sa couleur,
+// alternés avec ceux de la référence, pour que les deux itinéraires restent visibles.
+func (c *CommonPart) Mixed(own string) bool {
+	if c == nil || len(c.Segs) == 0 {
+		return false
+	}
+	if len(c.Pieces) == 0 {
+		return !strings.EqualFold(c.Color, own)
+	}
+	for _, pc := range c.Pieces {
+		if !strings.EqualFold(pc.Color, own) {
+			return true
+		}
+	}
+	return false
+}
+
+// Runs découpe segs en morceaux continus (la partie commune de départ puis
+// celle d'arrivée ne se touchent pas).
+func Runs(segs []geom.Bezier) [][]geom.Bezier {
+	var out [][]geom.Bezier
+	start := 0
+	for i := 1; i <= len(segs); i++ {
+		if i == len(segs) || segs[i].P0 != segs[i-1].P1 {
+			if i > start {
+				out = append(out, segs[start:i])
+			}
+			start = i
+		}
+	}
+	return out
+}
+
 // Scales : facteurs effectifs de taille du texte d'une photo (thème × photo ;
 // 0 = 1). Name est le facteur des noms avant celui de la voie (LineInput.NameSize).
 type Scales struct{ Grade, Name, Badge float64 }

@@ -655,6 +655,13 @@
         let pcs = ln.at("pieces", default: ())
         if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color)) } } else { path(ln, st(ln.color)) }
       }
+      // tronçon commun avec une voie d'une autre couleur : la voie y repasse en tirets
+      // de sa couleur, alternés avec ceux de la référence (au-dessus de tous les tracés)
+      for ln in ph.lines {
+        for s in ln.at("shared", default: ()) {
+          path(s, (paint: rgb(s.color), thickness: lw-of(ln), cap: "butt", dash: (array: (lw-of(ln) * 3, lw-of(ln) * 3), phase: 0pt)))
+        }
+      }
     }
     if ov == "full" {
       // cotations écrites sur le tracé, à la couleur de la voie, avec un halo blanc
