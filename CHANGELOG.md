@@ -9,6 +9,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Sécurité
+- Intégration continue : la clé de signature des versions Android publiées n'est plus déchiffrée pour une PR. Le code
+  d'une PR (Gradle compris) ne peut plus l'emporter ni faire signer un APK non relu ; les essais de PR sont signés avec
+  une clé de débogage.
+- Intégration continue : les actions GitHub officielles sont épinglées par empreinte, comme les autres.
+- Outils de développement (ESLint) : dépendances mises à jour (`cross-spawn`, `minimatch`).
+
+### Corrigé
+- `croquis check` en anglais : l'emplacement d'un avertissement sur une voie disait encore « voie "12" ».
+- Éditeur, écran tactile : les fenêtres de suppression indiquent le bouton ↶ pour annuler, au lieu de Ctrl+Z.
+- Page web, carnet : le fichier enregistré porte le nom du topo, et non le titre de la page d'où il est parti.
+
 ## [0.27.0] - 2026-12-27
 
 ### Ajouté

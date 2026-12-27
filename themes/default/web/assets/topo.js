@@ -50,7 +50,9 @@
     };
     var text = function (m) {
       // pas d'affectation out[k] : une clé « __proto__ » venue d'un fichier s'y perdrait
-      return JSON.stringify({ v: 1, topo: document.title, routes: Object.fromEntries(m) });
+      // nom du topo (et non le titre de la page où l'on est), pour qui retrouve le fichier plus tard
+      var site = $('meta[property="og:site_name"]');
+      return JSON.stringify({ v: 1, topo: site ? site.getAttribute('content') : document.title, routes: Object.fromEntries(m) });
     };
     var write = function (m) { localStorage.setItem(KEY, text(m)); };
     var usable = true;
