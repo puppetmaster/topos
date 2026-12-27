@@ -11,8 +11,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 
 	"gopkg.in/yaml.v3"
@@ -345,31 +347,46 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 // loadSectors charge les secteurs listés (chemins relatifs au dossier du site ;
 // un nom sans dossier désigne un fichier de sectors/).
 func (st *Site) loadSectors(root string, d *Draft, files []string, sys grade.System, where, scope string) error {
-	for _, f := range files {
+	// Chaque secteur se lit seul (fichier, YAML, dimensions des photos) : en parallèle, un téléphone ouvre un gros topo
+	// plusieurs fois plus vite. L'ordre des secteurs et la première erreur (dans l'ordre des fichiers) ne changent pas.
+	out, errs := make([]*Sector, len(files)), make([]error, len(files))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, max(1, runtime.GOMAXPROCS(0)))
+	for i, f := range files {
 		f = filepath.ToSlash(f)
 		if !strings.Contains(f, "/") {
 			f = "sectors/" + f
 		}
 		sp, err := safefs.Resolve(root, st.Dir, f)
 		if err != nil {
-			return refErrScope(scope, where, "sectors", f, err)
+			errs[i] = refErrScope(scope, where, "sectors", f, err)
+			break // les suivants ne comptent plus : cette erreur est la première
 		}
-		var s *Sector
-		if b, ok := d.Sectors[sp]; ok {
-			s, err = loadSectorData(root, sp, b, sys, scope)
-		} else {
-			var b []byte
-			var mt int64
-			if b, mt, err = ReadFileStable(sp); err == nil {
-				if s, err = loadSectorData(root, sp, b, sys, scope); err == nil {
-					s.MTime = mt
-				}
+		b, draft := d.Sectors[sp]
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			if draft {
+				out[i], errs[i] = loadSectorData(root, sp, b, sys, scope)
+				return
 			}
-		}
+			b, mt, err := ReadFileStable(sp)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			if out[i], errs[i] = loadSectorData(root, sp, b, sys, scope); errs[i] == nil {
+				out[i].MTime = mt
+			}
+		}()
+	}
+	wg.Wait()
+	for i, err := range errs {
 		if err != nil {
 			return err
 		}
-		st.Sectors = append(st.Sectors, s)
+		st.Sectors = append(st.Sectors, out[i])
 	}
 	return nil
 }

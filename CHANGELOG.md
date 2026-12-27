@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Ouverture d'un topo plus rapide, surtout sur téléphone : les secteurs se lisent en parallèle, et les nœuds et relais
+  des tracés sans relecture du YAML (topo de 46 secteurs : 1,1 s → 0,12 s sur ordinateur). Les scripts de l'éditeur
+  ne sont plus renvoyés en entier à chaque page (1,3 Mo → 70 Ko) : le navigateur garde aussi leur code compilé.
+
 ## [0.27.1] - 2026-12-27
 
 ### Sécurité
