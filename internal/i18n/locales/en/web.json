@@ -2758,6 +2758,7 @@
   "Supprimer la zone…": "Delete the area…",
   "Une zone s'appelle déjà « {0} »": "An area is already called “{0}”",
   "Vous pouvez annuler (Ctrl+Z).": "You can undo (Ctrl+Z).",
+  "(bouton ↶)": "(↶ button)",
   "Zone renommée « {1} » (sa photo)": [
     "Area renamed “{1}” (its photo)",
     "Area renamed “{1}” (its {0} photos)"

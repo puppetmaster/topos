@@ -20,8 +20,8 @@ async function deletePhoto(id) {
   const refs = S.routes.filter(r => r.lines.some(l => l.photo === id));
   const body = refs.length
     ? [h('p', null, trn(refs.length, '{0} voie a un tracé sur cette photo ({1}).', '{0} voies ont un tracé sur cette photo ({1}).', refs.length, refs.map(r => r.num).join(', '))),
-      h('p', null, tr('Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée. Vous pouvez annuler (Ctrl+Z).'))]
-    : [h('p', null, tr('La photo est retirée du secteur ; l\'image n\'est pas supprimée. Vous pouvez annuler (Ctrl+Z).'))];
+      h('p', null, undoHint(tr('Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée. Vous pouvez annuler (Ctrl+Z).')))]
+    : [h('p', null, undoHint(tr('La photo est retirée du secteur ; l\'image n\'est pas supprimée. Vous pouvez annuler (Ctrl+Z).')))];
   const r = await dialog({ title: tr('Retirer cette photo ?'), body, danger: true, confirm: refs.length ? tr('Retirer la photo et les tracés') : tr('Retirer la photo') });
   if (!r) return;
   pushHistory();

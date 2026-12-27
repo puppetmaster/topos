@@ -217,7 +217,7 @@ async function deleteZone(name) {
   if (moved.length) body.push(h('p', null, trn(moved.length, '{0} voie tracée sur la zone revient sur la vue d\'ensemble.', '{0} voies tracées sur la zone reviennent sur la vue d\'ensemble.', moved.length)));
   if (kept.length) body.push(h('p', null, trn(kept.length, 'Sa photo, qui n\'est pas un zoom, reste dans le secteur, sans nom de zone.', 'Ses {0} photos qui ne sont pas des zooms restent dans le secteur, sans nom de zone.', kept.length)));
   if (lost) body.push(h('p', { class: 'warn' }, trn(lost, '{0} annotation dessinée sur la zone est retirée avec elle.', '{0} annotations dessinées sur la zone sont retirées avec elle.', lost)));
-  body.push(h('p', { class: 'note' }, tr('Vous pouvez annuler (Ctrl+Z).')));
+  body.push(h('p', { class: 'note' }, undoHint(tr('Vous pouvez annuler (Ctrl+Z).'))));
   const ok = await dialog({ title: tr('Supprimer la zone « {0} » ?', name), body, danger: true, confirm: tr('Supprimer la zone') });
   if (!ok) return;
   pushHistory();
