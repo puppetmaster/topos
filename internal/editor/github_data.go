@@ -229,6 +229,9 @@ func (s *Server) syncData(ctx context.Context, step func(string)) (history.SyncR
 	}
 	s.gh.smu.Lock()
 	defer s.gh.smu.Unlock()
+	if err := s.refreshWorkflows(ctx, repo); err != nil {
+		s.logf("publication automatique : version de croquis non mise à jour : %v", err)
+	}
 	res, err := repo.Sync(ctx, s.syncOptions(repo, step))
 	if err == nil {
 		s.gh.setPull(pullState{At: time.Now()}) // à jour avec le dépôt

@@ -13,6 +13,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Cotations UIAA et YDS : toute l'échelle est lue (I, III+, IV+, XI à XII+ ; 5.0 à 5.5, 5.9+, 5.10 sans lettre, 5.15a…). Une
   de ces cotations empêchait de construire le topo, et le pavé de cotation en proposait. Fontainebleau : 1, 2 et les
   cotations doubles (6C/6C+).
+- Publication automatique activée depuis un ordinateur : GitHub gardait la version de croquis du jour où la case avait été
+  cochée, et refusait ensuite un topo passé à un format plus récent (0.27 : format 9). Chaque envoi des données la remet
+  maintenant à jour. D'ici là, décocher puis recocher la case suffit.
 
 ## [0.27.0] - 2026-12-27
 
