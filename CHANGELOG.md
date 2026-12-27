@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.27.2] - 2026-12-27
+
 ### Modifié
 - Ouverture d'un topo plus rapide, surtout sur téléphone : les secteurs se lisent en parallèle, et les nœuds et relais
   des tracés sans relecture du YAML (topo de 46 secteurs : 1,1 s → 0,12 s sur ordinateur). Les scripts de l'éditeur
@@ -1281,7 +1283,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.2...HEAD
+[0.27.2]: https://github.com/puppetmaster/topos/compare/v0.27.1...v0.27.2
 [0.27.1]: https://github.com/puppetmaster/topos/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/puppetmaster/topos/compare/v0.26.2...v0.27.0
 [0.26.2]: https://github.com/puppetmaster/topos/compare/v0.26.1...v0.26.2
