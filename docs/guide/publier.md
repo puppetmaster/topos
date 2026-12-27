@@ -16,7 +16,7 @@ croquis s'occupe de tout le reste.
 - [Quand quelque chose bloque](#quand-quelque-chose-bloque)
 - [Codeberg, Forgejo, Gitea](#codeberg-forgejo-gitea)
 - [Utiliser des dépôts existants](#utiliser-des-dépôts-existants)
-- [Ouvrir un topo depuis GitHub ou Codeberg](#ouvrir-un-topo-depuis-github-ou-codeberg)
+- [Ouvrir un topo depuis un compte en ligne](#ouvrir-un-topo-depuis-un-compte-en-ligne)
 - [Publication automatique à plusieurs](#publication-automatique-à-plusieurs)
 - [Héberger la page web soi-même](#héberger-la-page-web-soi-même)
 - [Comment ça marche](#comment-ça-marche)
@@ -43,7 +43,8 @@ Publier se sert du même compte, et le demande s'il n'y en a pas encore.
 2. Si git n'est pas installé sur la machine, la fenêtre explique comment faire, puis « C'est installé, continuer ».
 3. **Connectez votre compte**, une fois pour toutes sur cet appareil (les mêmes cartes que la fenêtre Compte) :
    - **GitHub** : « Se connecter à GitHub » affiche un code de 8 caractères ; « Copier le code et ouvrir GitHub »,
-     collez-le, cliquez sur *Authorize*. La fenêtre continue toute seule ;
+     collez-le, cliquez sur *Authorize*. La fenêtre continue toute seule. Dans l'application Android, il n'y a pas de
+     code : *Authorize*, et Croquis se rouvre, connecté ;
    - **Codeberg** : voir [plus bas](#codeberg-forgejo-gitea).
 4. La fenêtre montre l'adresse qu'aura votre site, par exemple `https://moi.github.io/bouilland/`. Cochez « Proposer
    aussi le PDF » si vous voulez qu'il soit téléchargeable, puis **Publier**.
@@ -144,7 +145,7 @@ existant… », à côté des données ou du site. La liste montre les dépôts 
   par tous). S'il contient déjà des données de topo, elles sont réunies avec les vôtres à la publication suivante ; si
   elles se contredisent, rien ne change et croquis propose d'en choisir un autre.
 
-## Ouvrir un topo depuis GitHub ou Codeberg
+## Ouvrir un topo depuis un compte en ligne
 
 Sur une nouvelle machine, ou pour travailler sur le topo d'un ami : **Ouvrir depuis un compte en ligne** (accueil, ou
 menu « Mes topos »). Un assistant connecte votre compte s'il ne l'est pas encore (le même que pour Publier), puis
@@ -158,7 +159,7 @@ liste **vos topos** :
 - un topo déjà copié sur l'appareil s'**ouvre** directement, sans nouvelle copie.
 
 Les autres dépôts du compte n'apparaissent pas. Pour un dépôt qui n'est pas à vous (le topo public d'un ami), « Copier
-un autre dépôt par son adresse » : collez l'adresse du dépôt des données.
+un autre topo par son adresse » : collez l'adresse du dépôt des données.
 
 En ligne de commande :
 
@@ -177,7 +178,7 @@ dossier de destination être vide.
 Quand plusieurs personnes travaillent sur un même topo, chacune publie ses données ; il serait pratique que le site
 suive tout seul. Cochez **Publication automatique** (Options de Publier, sur GitHub, une fois le site publié) : à
 chaque sauvegarde des données par n'importe qui, GitHub reconstruit et republie le site, même si votre machine est
-éteinte.
+éteinte. GitHub le construit avec la version de croquis du dernier envoi.
 
 croquis installe pour cela un petit programme (un « workflow » GitHub Actions) dans le dépôt des données, avec une clé qui
 ne donne accès qu'au dépôt du site. Décocher retire tout.

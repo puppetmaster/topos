@@ -23,7 +23,8 @@ changement de langue dans son aide (« ? »).
 **L'application de bureau** (Linux, macOS, Windows) est le plus simple : une fenêtre, rien à lancer à côté. Voir
 [desktop/README.md](desktop/README.md).
 
-**Sur Android** (téléphones et tablettes) : voir [android/README.md](android/README.md).
+**Sur Android** (téléphones et tablettes), avec un **mode terrain** pour tracer au pied de la falaise ; le site et le PDF
+y sont construits par GitHub. Voir [android/README.md](android/README.md).
 
 **En ligne de commande**, avec Go installé :
 
@@ -109,7 +110,7 @@ lancer les tests et proposer une modification ; [docs/architecture.md](docs/arch
 
 ## Licence
 
-Copyright © 2026 Philippe Caseiro et les contributeurs de topo.
+Copyright © 2026 Philippe Caseiro et les contributeurs de croquis.
 
 - **Le code** est sous [GNU AGPL v3 ou ultérieure](LICENSE) : vous pouvez l'utiliser, le modifier et le redistribuer ;
   une version modifiée distribuée **ou mise à disposition sur le réseau** doit l'être sous la même licence, avec son

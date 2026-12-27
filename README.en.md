@@ -23,7 +23,8 @@ editor has a language switch in its help (“?”).
 **The desktop application** (Linux, macOS, Windows) is the simplest: one window, nothing else to start. See
 [desktop/README.md](desktop/README.md).
 
-**On Android** (phones and tablets): see [android/README.md](android/README.md).
+**On Android** (phones and tablets), with a **field mode** to draw routes at the foot of the crag; there, GitHub builds
+the website and the PDF. See [android/README.md](android/README.md).
 
 **From the command line**, with Go installed:
 
@@ -115,7 +116,7 @@ code, and [DESIGN.md](DESIGN.md) the detailed specification. What's new in each 
 
 ## Licence
 
-Copyright © 2026 Philippe Caseiro and the topo contributors.
+Copyright © 2026 Philippe Caseiro and the croquis contributors.
 
 - **The code** is under the [GNU AGPL v3 or later](LICENSE): you may use, modify and redistribute it; a modified
   version that is distributed **or made available over a network** must be under the same licence, with its source

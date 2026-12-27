@@ -293,7 +293,7 @@ foot:     { lat: 47.09934, lon: 4.77705 }   # pied de la falaise
 - **Page web** : une section **Accès**, repliée sur téléphone, avec une ligne par point : ses coordonnées (un toucher
   les copie), un bouton **Itinéraire** (OpenStreetMap) et un menu ⋯ (application de cartes du téléphone, Google Maps,
   voir sur la carte). Ce ne sont que des liens : rien n'est chargé depuis ces services.
-- **Départ d'un secteur** : le champ du même nom, dans l'onglet Infos du secteur (`foot: { lat, lon }`), ajoute cette
+- **Départ d'un secteur** : le champ « Départ du secteur », dans l'onglet Infos du secteur (`foot: { lat, lon }`), ajoute cette
   ligne à la page du secteur.
 - **Sentier** : dans les informations du site, « Importer un fichier GPX… » reprend la trace d'une marche enregistrée avec
   une application de randonnée. Elle est allégée (écarts de 3 m) et sa longueur s'affiche sur la page.

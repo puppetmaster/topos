@@ -67,7 +67,7 @@ Avec un compte connecté dans `~/.config/topo/` :
 
 ### Dans l'application de bureau
 
-1. Accueil › « Ouvrir depuis GitHub ou Codeberg… » sans compte connecté : l'assistant propose GitHub, Codeberg ou
+1. Accueil › « Ouvrir depuis un compte en ligne… » sans compte connecté : l'assistant propose GitHub, Codeberg ou
    un autre hébergeur. Se connecter (GitHub : code ; Codeberg : jeton, ou page « Autoriser » si l'application OAuth
    est inscrite) : la liste arrive sans fermer l'assistant.
 2. La liste ne montre que les **topos** : chaque dépôt de données avec son site (`compte/dépôt` et adresse en ligne) ;
@@ -79,7 +79,7 @@ Avec un compte connecté dans `~/.config/topo/` :
    le bouton Compte de l'en-tête repasse à « Se connecter ».
 5. « Copier et ouvrir » : un sous-dossier au nom du dépôt (sans « -donnees ») est créé dans le dossier des topos et
    ouvert dans l'éditeur ; il apparaît dans « Récemment ouverts ».
-6. Avec un topo ouvert : menu « Mes topos › Ouvrir depuis GitHub ou Codeberg… » : le même assistant.
+6. Avec un topo ouvert : menu « Mes topos › Ouvrir depuis un compte en ligne… » : le même assistant.
 7. Les liens (page de GitHub, page des jetons, sites) s'ouvrent dans le navigateur du système.
 
 ## 4. Naviguer entre les topos (menu « Mes topos »)
@@ -89,7 +89,7 @@ Avec un compte connecté dans `~/.config/topo/` :
 1. Lancez `croquis serve` sur un dossier : le menu « Mes topos » (à gauche de l'en-tête) porte son nom.
 2. « Ouvrir un dossier… », chemin d'un autre topo : l'éditeur passe à ce dossier sans rechargement manuel, même
    adresse ; le premier reste dans la liste. Revenez-y d'un clic.
-3. « Ouvrir depuis GitHub ou Codeberg… » : liste des dépôts du compte connecté (ou adresse), dossier où ranger la
+3. « Ouvrir depuis un compte en ligne… » : liste des dépôts du compte connecté (ou adresse), dossier où ranger la
    copie ; la copie s'ouvre.
 4. « Nouveau topo… », titre « Essai » (dossier proposé d'après le titre) : le topo s'ouvre, sans erreur (un site,
    un secteur vide) ; `croquis check` sur son dossier ne signale rien.
@@ -97,13 +97,13 @@ Avec un compte connecté dans `~/.config/topo/` :
    formulaire de l'onglet Topos), et le topo créé s'ouvre.
 6. `croquis serve <dossier> --addr 0.0.0.0:8080` (avec le jeton) : le menu ne propose que les dossiers récents ; un
    chemin tapé est refusé.
-7. Un dossier récent supprimé du disque : grisé, « introuvable » ; « Retirer les dossiers introuvables ».
+7. Un dossier récent supprimé du disque : grisé, « introuvable » ; « Les retirer tous de la liste ».
 
 ### Application de bureau
 
 1. Le menu « Mes topos » liste les mêmes dossiers récents que `croquis serve`.
 2. « Ouvrir un dossier… » ouvre le dialogue du système ; la fenêtre passe à l'autre dossier.
-3. « Ouvrir depuis GitHub ou Codeberg… » : choix du dépôt, puis dialogue du dossier parent.
+3. « Ouvrir depuis un compte en ligne… » : choix du dépôt, puis dialogue du dossier parent.
 
 ### Service hébergé
 
@@ -117,9 +117,9 @@ Avec un compte connecté dans `~/.config/topo/` :
 
 ## 5. Accueil, premiers pas, connexion et conflits
 
-1. `croquis serve` lancé dans un dossier vide : l'accueil (Nouveau topo, Ouvrir depuis GitHub ou Codeberg, Ouvrir un
+1. `croquis serve` lancé dans un dossier vide : l'accueil (Nouveau topo, Ouvrir depuis un compte en ligne, Ouvrir un
    dossier, Nouvelle bibliothèque, dossiers récents). « Nouveau topo », titre « Essai » : le topo s'ouvre ;
-   « Mes topos › Accueil » y ramène. `croquis serve --addr 0.0.0.0:8080` sans dossier : refus clair.
+   « Mes topos › Tous mes topos » y ramène. `croquis serve --addr 0.0.0.0:8080` sans dossier : refus clair.
 2. Le topo neuf montre « Premiers pas » 0 sur 5 ; ajouter une photo, tracer une voie, renseigner le parking, changer
    les auteurs : chaque ligne se coche ; « Masquer » la retire pour ce topo.
 3. Un secteur qui cite une photo absente : bandeau « Une image est introuvable dans le secteur … » et bouton « Ouvrir
@@ -173,18 +173,22 @@ par-dessus l'ancien). Un compte de test GitHub ou Codeberg.
    dossier… » › un dossier **vide** (`Documents/topos-essai`) : « Mon topo » y est créé et s'ouvre.
 2. **Mes topos** : le menu liste les topos du dossier ; « Nouveau topo… » (un titre) crée et ouvre le topo, sans
    relancer l'application ; revenir au premier par le menu. Aucune page « jeton d'accès manquant ».
-3. **Ouvrir depuis GitHub ou Codeberg** : l'assistant connecte le compte (la page de connexion s'ouvre dans le
+3. **Ouvrir depuis un compte en ligne** : l'assistant connecte le compte (la page de connexion s'ouvre dans le
    navigateur ; revenir à Croquis), liste vos topos ; « Copier et ouvrir » un topo privé : il s'ouvre, rangé dans le
    dossier des topos. Puis un topo **public** d'un autre compte par son adresse `https://…`.
 4. **Publier** depuis la tablette, en Wi-Fi puis en 4G (le réseau change pendant que l'application tourne) : jusqu'à
-   « C'est en ligne ! ». Codeberg : « Se connecter » ouvre le navigateur ; après « Autoriser », revenir à Croquis :
-   le compte apparaît tout seul.
+   « C'est en ligne ! », le site et le PDF construits par GitHub (étape « Construction par GitHub »). Aucun aperçu PDF ni
+   « PDF complet » proposé. Avec un compte Codeberg : « Données sauvegardées », sans site.
 5. **Historique** : modifier un secteur, ouvrir l'historique, une version apparaît ; revenir à une version.
 6. **Travail à plusieurs** : modifier le même secteur sur l'ordinateur, publier ; sur la tablette, publier : la fusion
    (ou la résolution d'un conflit) se fait.
-7. **Liens** : dans les informations d'un topo, un lien `https://…` s'ouvre dans le navigateur ; le PDF complet
-   arrive dans Téléchargements.
+7. **Liens** : dans les informations d'un topo, un lien `https://…` s'ouvre dans le navigateur ; le catalogue
+   « Exporter (.po) » de l'onglet Traductions arrive dans Téléchargements.
 8. En cas d'échec, Retour (tout en haut) affiche les dernières lignes du journal : notez-les.
+
+9. **Mode terrain** (téléphone) : « Terrain » sous la photo d'un secteur ; « Prendre une photo » ouvre l'appareil photo ;
+   glisser le doigt du pied au sommet crée la voie, puis cotation et « Voie suivante » ; deux doigts zooment ; tourner le
+   téléphone ne perd rien ; « Quitter » : les voies sont dans l'éditeur.
 
 ## 10. Topos multilingues
 
@@ -210,6 +214,18 @@ Un topo publié avec une adresse de site (`url:`, ou GitHub Pages devinée).
 
 1. Coller le lien d'une page de secteur dans une vraie messagerie : titre, description et photo s'affichent.
 2. `<adresse>/sitemap.xml` répond et liste les pages (et les langues).
+
+## 13. Carnet, signalement et sentier sur le site publié
+
+Sur un vrai téléphone, le site d'un topo enregistré avec la version à essayer.
+
+1. **Carnet** : cocher une voie, recharger : elle reste cochée, à la date du jour ; « Mon carnet » dans « Toutes les
+   voies » la compte. « Garder une copie » donne un fichier ; « Reprendre une copie » le relit sur un autre appareil.
+2. Renuméroter ou renommer cette voie dans l'éditeur, publier : elle est toujours cochée.
+3. **Signaler** : Informations › « Signaler une erreur » avec une adresse e-mail, publier ; le lien d'une voie ouvre la
+   messagerie, message déjà rempli. Champ vidé, publier : plus aucun lien.
+4. **GPX** : importer la trace d'une marche dans les informations du site, publier ; le fichier GPX de la section Accès
+   s'ouvre dans une application de randonnée, avec le parking et le sentier.
 
 ## Après la recette
 

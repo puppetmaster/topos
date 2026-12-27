@@ -80,9 +80,8 @@ Nouveaux paquets (aucun n'est importé par `cmd/croquis`) :
 | `internal/store/mirror` | `Store` hébergé : écrit le `Store` distant puis la copie locale (date = version) |
 | `internal/store/pgstore` | implémentation PostgreSQL (pgx) |
 | `internal/store/pgstore` + S3 | binaires (photos) rangés en S3 par l'implémentation hébergée, même interface |
-| `internal/auth` | comptes, sessions, mots de passe, OIDC |
-| `internal/authz` | rôles, décision « tel utilisateur peut-il faire telle action sur telle ressource » |
-| `internal/jobs` | rendus PDF et site en tâches de fond (River) |
+| `internal/auth` | comptes, sessions, mots de passe ; rôles et décision « tel utilisateur peut-il faire telle action sur telle ressource » (`Allow`) |
+| `internal/hosting` | service web, et rendus des sites en tâches de fond (River) |
 | `cmd/croquis-host` | binaire du service : `serve`, `worker`, `migrate-db`, `import`, `export`, `user` |
 
 `internal/model`, `internal/render`, `internal/editor` sont **partagés** : ils lisent toujours un dossier (le miroir en
@@ -161,7 +160,7 @@ Comment le code existant s'y branche — **miroir local** (décision du 2026-12-
   matérialiser (le miroir est déjà un dossier). **Ce que l'on paie** : l'espace disque du miroir sur chaque instance,
   et un court délai de propagation entre instances (couvert par le contrôle de version).
 
-## 4. Schéma PostgreSQL (pgstore, auth, authz)
+## 4. Schéma PostgreSQL (pgstore, auth)
 
 ```sql
 -- espaces : une bibliothèque par club, comité, personne
@@ -344,11 +343,11 @@ Une panique dans une tâche de fond (rendu, publication, notification) est journ
 
 ## 10. Passage de l'un à l'autre
 
-- `croquis-host import <dossier> --workspace club-x` : charge une bibliothèque ou un topo autonome (validé par
+- `croquis-host import club-x <dossier>` : charge une bibliothèque ou un topo autonome (validé par
   `model.Check`).
 - `croquis-host export club-x <dossier>` : produit un dossier que `croquis serve` ouvre tel quel. Les révisions peuvent
   devenir un dépôt Git (un commit par révision).
-- Dans l'interface : « Télécharger l'espace (.zip) » pour les propriétaires, « Importer un dossier (.zip) » à la
+- Dans l'interface, pas encore fait : télécharger l'espace en archive pour les propriétaires, importer un dossier à la
   création.
 - **Depuis un dépôt** (page Administration, « Créer un espace ») : adresse `https://` du dépôt des données d'un topo ou
   d'une bibliothèque (GitHub, Codeberg…), et son jeton s'il est privé. Le serveur en fait une copie (hôte public

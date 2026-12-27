@@ -25,6 +25,7 @@
     <nav aria-label="Sections">
       <ul>
         <li class="sec"><a href="#apercu">Aperçu</a></li>
+        <li class="sec"><a href="#videos">Vidéos</a></li>
         <li class="sec"><a href="#fonctions">Fonctions</a></li>
         <li class="sec"><a href="#exemple">Exemple</a></li>
         <li><a class="lang" href="en/" hreflang="en" lang="en" title="English version">EN</a></li>
@@ -115,6 +116,39 @@
   </div>
 </section>
 
+<section id="videos" aria-labelledby="videos-t">
+  <div class="wrap">
+    <h2 id="videos-t">Regarde comment on fait</h2>
+    <p class="intro">Six petites vidéos sans son, avec le texte à l'écran : à regarder au relais ou au bureau, personne n'entendra rien.</p>
+    <div class="films">
+      <figure class="film film-1">
+        <video controls preload="none" playsinline width="1280" height="720" poster="video/premier-topo.webp" src="video/premier-topo.mp4" aria-label="Ton premier topo"></video>
+        <figcaption><strong>Ton premier topo</strong> <span class="dur">3 min</span><br>De la photo au site en ligne, en trois étapes.</figcaption>
+      </figure>
+      <figure class="film">
+        <video controls preload="none" playsinline width="1280" height="720" poster="video/retoucher.webp" src="video/retoucher.mp4" aria-label="Retouche tes tracés"></video>
+        <figcaption><strong>Retouche tes tracés</strong> <span class="dur">1 min 26</span><br>Ajouter un point, monter plus haut, rejoindre une voie.</figcaption>
+      </figure>
+      <figure class="film">
+        <video controls preload="none" playsinline width="1280" height="720" poster="video/topo-papier.webp" src="video/topo-papier.mp4" aria-label="Recopie ton vieux topo"></video>
+        <figcaption><strong>Recopie ton vieux topo</strong> <span class="dur">1 min 37</span><br>Le classeur du club, tapé à la chaîne puis tracé.</figcaption>
+      </figure>
+      <figure class="film">
+        <video controls preload="none" playsinline width="1280" height="720" poster="video/baliser.webp" src="video/baliser.mp4" aria-label="Balise la photo"></video>
+        <figcaption><strong>Balise la photo</strong> <span class="dur">1 min 34</span><br>Le sentier, un arbre, un linkup, la zone interdite.</figcaption>
+      </figure>
+      <figure class="film">
+        <video controls preload="none" playsinline width="1280" height="720" poster="video/allure.webp" src="video/allure.mp4" aria-label="Choisis l'allure de ton topo"></video>
+        <figcaption><strong>Choisis l'allure de ton topo</strong> <span class="dur">1 min 06</span><br>Les styles, les couleurs, la taille du texte.</figcaption>
+      </figure>
+      <figure class="film">
+        <video controls preload="none" playsinline width="1280" height="720" poster="video/sans-risque.webp" src="video/sans-risque.mp4" aria-label="Trompe-toi sans risque"></video>
+        <figcaption><strong>Trompe-toi sans risque</strong> <span class="dur">1 min 37</span><br>Annuler, garder une version, revenir en arrière.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
 <section id="fonctions" class="band" aria-labelledby="fonctions-t">
   <div class="wrap">
     <h2 id="fonctions-t">Dans le sac</h2>
@@ -123,11 +157,14 @@
       <li><h3>Sous-secteurs</h3><p>Une vue d'ensemble et des zooms ; chaque zone garde sa place et ses numéros.</p></li>
       <li><h3>Interdictions bien en vue</h3><p>Voie fermée, nidification, accès réglementé : en rouge, impossible de passer à côté. Les faucons disent merci.</p></li>
       <li><h3>Zéro réseau ? Pas grave</h3><p>Le site s'installe sur le téléphone et marche au fond de la combe, recherche comprise.</p></li>
-      <li><h3>Accès et parking</h3><p>Où est la falaise, où se garer, et l'itinéraire en un geste. Fini l'approche en mode exploration.</p></li>
+      <li><h3>Accès et parking</h3><p>Où est la falaise, où se garer, l'itinéraire en un geste et le sentier en GPX. Fini l'approche en mode exploration.</p></li>
       <li><h3>Cotes à ta sauce</h3><p>Française, UIAA, YDS ou Fontainebleau, une cote par longueur, et les projets bien marqués.</p></li>
       <li><h3>Bibliothèques</h3><p>Plusieurs topos qui partagent les mêmes falaises : tu corriges une fois, tout le monde suit.</p></li>
       <li><h3>En ligne en un clic</h3><p>Sur GitHub ou Codeberg, gratuit. À plusieurs, avec l'historique de qui a touché quoi.</p></li>
       <li><h3>Tes fichiers, à toi</h3><p>Du texte, du Markdown et des photos : lisibles sans croquis, faciles à sauvegarder. Aucun enfermement.</p></li>
+      <li><h3>Mode terrain</h3><p>Au pied du mur, sur ton téléphone : une photo, le doigt du pied au sommet, la cote, et voie suivante.</p></li>
+      <li><h3>Ton carnet</h3><p>Sur le site, coche les voies faites ou à faire. Ça reste dans ton téléphone : ni compte, ni envoi.</p></li>
+      <li><h3>Un relais abîmé ?</h3><p>Un lien « Signaler » sur chaque voie, si tu veux&nbsp;: le message arrive chez toi, déjà à moitié écrit.</p></li>
     </ul>
   </div>
 </section>
@@ -141,8 +178,8 @@
     <div>
       <h2 id="exemple-t">Pour de vrai : les topos du PNCC</h2>
       <p><strong>Le pays beaunois</strong> : 4 falaises en Côte-d'Or, 46 secteurs, 819 voies, toutes tracées avec
-        croquis. À l'arrivée, un PDF de 111 pages et un site à garder dans la poche. Toutes les images de cette page
-        viennent de là.</p>
+        croquis. À l'arrivée, un PDF de 111 pages et un site à garder dans la poche. Toutes les captures de cette page
+        viennent de là (la falaise des vidéos, elle, est dessinée).</p>
       <p class="cta">
         <a class="btn" href="https://topos.dijon-escalade.org/">Aller voir le site</a>
         <a class="btn btn-ghost" href="https://topos.dijon-escalade.org/les-topos-du-pncc.pdf">Feuilleter le PDF</a>
@@ -177,7 +214,7 @@
       </li>
       <li class="dl-card">
         <h3>Android</h3>
-        <p>Téléphone ou tablette arm64, Android 11 ou plus.</p>
+        <p>Téléphone ou tablette arm64, Android 11 ou plus. Tu traces sur place ; le site et le PDF, c'est GitHub qui les construit. Aperçu PDF, impression et publication sur Codeberg : depuis un ordi.</p>
         <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.27.0/croquis-v0.27.0-android-arm64.apk">Fichier APK</a>
       </li>
     </ul>
