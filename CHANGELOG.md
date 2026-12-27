@@ -17,6 +17,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Outils de développement (ESLint) : dépendances mises à jour (`cross-spawn`, `minimatch`).
 
 ### Corrigé
+- Cotations UIAA et YDS : toute l'échelle est lue (I, III+, IV+, XI à XII+ ; 5.0 à 5.5, 5.9+, 5.10 sans lettre, 5.15a…). Une
+  de ces cotations empêchait de construire le topo, et le pavé de cotation en proposait. Fontainebleau : 1, 2 et les
+  cotations doubles (6C/6C+).
 - `croquis check` en anglais : l'emplacement d'un avertissement sur une voie disait encore « voie "12" ».
 - Éditeur, écran tactile : les fenêtres de suppression indiquent le bouton ↶ pour annuler, au lieu de Ctrl+Z.
 - Page web, carnet : le fichier enregistré porte le nom du topo, et non le titre de la page d'où il est parti.
