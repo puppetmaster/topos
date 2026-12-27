@@ -125,7 +125,7 @@ Copyright © 2026 Philippe Caseiro and the croquis contributors.
 - **The code** is under the [GNU AGPL v3 or later](LICENSE): you may use, modify and redistribute it; a modified
   version that is distributed **or made available over a network** must be under the same licence, with its source
   code.
-- **The default theme** (`themes/default`), copied into every PDF and every web page, is under
+- **The default theme and the bundled styles** (`themes/`), copied into every PDF and web page, are under
   [MIT](themes/default/LICENSE): you publish your topos as you wish, with no obligation from the AGPL.
 - **The fonts**: Kalam under [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans under
   [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt); those of the Balisage, Relief and

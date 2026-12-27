@@ -205,4 +205,4 @@ Ne signalez pas une faille dans une issue publique : voir [SECURITY.md](SECURITY
 ## Licence
 
 En contribuant, vous acceptez que votre contribution soit publiée sous la licence du projet :
-[GNU AGPL v3 ou ultérieure](LICENSE) pour le code, [MIT](themes/default/LICENSE) pour le thème par défaut.
+[GNU AGPL v3 ou ultérieure](LICENSE) pour le code, [MIT](themes/default/LICENSE) pour les thèmes fournis (`themes/`).

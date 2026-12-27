@@ -119,7 +119,7 @@ Copyright © 2026 Philippe Caseiro et les contributeurs de croquis.
 - **Le code** est sous [GNU AGPL v3 ou ultérieure](LICENSE) : vous pouvez l'utiliser, le modifier et le redistribuer ;
   une version modifiée distribuée **ou mise à disposition sur le réseau** doit l'être sous la même licence, avec son
   code source.
-- **Le thème par défaut** (`themes/default`), recopié dans chaque PDF et chaque page web, est sous
+- **Le thème par défaut et les styles fournis** (`themes/`), recopiés dans chaque PDF et chaque page web, sont sous
   [MIT](themes/default/LICENSE) : vous publiez vos topos comme vous l'entendez, sans obligation liée à l'AGPL.
 - **Les polices** : Kalam sous [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans sous
   [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt) ; celles des styles Balisage, Relief et Affiche sous SIL OFL

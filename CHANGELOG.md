@@ -16,6 +16,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Intégration continue : les actions GitHub officielles sont épinglées par empreinte, comme les autres.
 - Outils de développement (ESLint) : dépendances mises à jour (`cross-spawn`, `minimatch`).
 
+### Modifié
+- Styles fournis (Sobre, Compact, Balisage, Relief, Affiche) : sous licence MIT, comme le thème par défaut. Un topo qui les
+  utilise se publie sous la licence de votre choix.
+
 ### Corrigé
 - Cotations UIAA et YDS : toute l'échelle est lue (I, III+, IV+, XI à XII+ ; 5.0 à 5.5, 5.9+, 5.10 sans lettre, 5.15a…). Une
   de ces cotations empêchait de construire le topo, et le pavé de cotation en proposait. Fontainebleau : 1, 2 et les
