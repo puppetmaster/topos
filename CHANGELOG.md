@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Photos d'un secteur plus rapides à la première ouverture, surtout sur téléphone : dès qu'une photo est affichée, les
+  autres photos du site sont réduites à la même taille en arrière-plan (sur ordinateur, ~0,2 s par photo gagnées ; un
+  téléphone y gagne une à deux secondes par secteur ouvert pour la première fois). Pas en mode hébergé.
+
 ## [0.27.2] - 2026-12-27
 
 ### Modifié
