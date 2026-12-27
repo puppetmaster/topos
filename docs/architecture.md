@@ -40,10 +40,10 @@ depuis le navigateur. Aucune base de données : les fichiers sont la source de v
 | `internal/hosting` | service hébergé seulement : aiguillage par sous-domaine (comptes sur la base, éditeur sur `<espace>.`, aperçu sur `<espace>--pages.`), pages de connexion, d'invitation, de mot de passe et des membres, éditeurs embarqués (`editor.Start` + `Authorizer`), synchronisation des miroirs et présence par `NOTIFY`, publication des sites par la file River (worker, fichiers par empreinte, domaines propres, TLS à la demande), recherche, quotas, page d'administration, santé et métriques, e-mails SMTP facultatifs |
 | `Dockerfile`, `compose.yaml`, `deploy/` | images `croquis` et `croquis-host` (Typst inclus), environnement de développement en conteneurs, exemple de production (Caddy) |
 | `cmd/croquis-host` | binaire du service hébergé : `migrate-db`, `create`, `import`, `export`, `user`, `member`, `invite`, `domain`, `backup`, `serve`, `worker` |
-| `internal/safefs` | toutes les opérations de fichiers sûres : écriture atomique, confinement, refus des liens |
+| `internal/safefs`, `pathlock` | toutes les opérations de fichiers sûres : écriture atomique, confinement, refus des liens ; un verrou par fichier |
 | `internal/grade`, `belay`, `picto`, `qr`, `mdtypst`, `urlpolicy` | cotations, types de relais, pictogrammes, codes QR, Markdown → Typst, liens autorisés |
 | `internal/i18n` | traduction de l'interface et des libellés générés (catalogues `locales/<langue>/*.json`, le texte français sert de clé) |
-| `internal/forge`, `github`, `history`, `pages`, `recent` | hébergeurs de dépôts git (GitHub, Codeberg, Forgejo), connexion par code à GitHub, historique des topos par Git, publication d'un site sur une branche de dépôt, dossiers ouverts récemment |
+| `internal/forge`, `github`, `history`, `pages`, `recent` | hébergeurs de dépôts git (GitHub, Codeberg, Forgejo), connexion à GitHub (par code, ou sans code sur Android), historique des topos par Git, publication d'un site sur une branche de dépôt, dossiers ouverts récemment |
 | `internal/fonts`, `sysdns`, `cipublication`, `testimg` | polices utilisables sur les couvertures, résolution DNS sans libc (Android), vérification du modèle de workflow de publication, images de test |
 | `desktop/`, `android/` | l'application de bureau (module Go séparé) et l'application Android (Termux/WebView), qui embarquent `croquis` : voir leurs README |
 | `themes/default` | thème embarqué : `typst/topo.typ` (gabarit PDF), `web/` (gabarits, CSS, JS du site), polices |
@@ -71,7 +71,9 @@ d'abord les utilitaires (`i18n.js`, `align.js`, `renum.js`, `orient.js`, `mdser.
 `common.js` (DOM, API, boîtes de dialogue), `manage.js`, `autosave.js`, `preview.js`, `history.js`, `publish.js`, puis une
 page par domaine (`library.js`, `topo.js`, `site.js`, `theme.js`, `pages.js`, `translate.js`, `cover-editor.js`) et l'éditeur
 de secteur découpé en `sector-*.js` (état et historique, rendu SVG, pointeur et clavier, outils, poignées, photos,
-grandes voies, voies choisies), jusqu'à `edit.js`. `annot.js` porte les annotations libres,
+grandes voies, voies choisies, mode terrain dans `sector-field.js`), jusqu'à `edit.js`. S'y ajoutent `openrepo.js`
+(ouvrir un topo depuis un compte en ligne), `sortable.js` (ordonner une liste), `linestyle.js` (style d'un trait),
+`choice-zoom.js` et `pdf-blocks.js` (aperçus de mise en page). L'accueil (`home.js`) est une page à part. `annot.js` porte les annotations libres,
 partagées par l'éditeur de secteur et celui des panoramas. Le flux d'une modification :
 
 1. l'action change l'état `S` après `pushHistory()` (annuler / rétablir) ;
@@ -79,6 +81,12 @@ partagées par l'éditeur de secteur et celui des panoramas. Le flux d'une modif
 3. `AS.touch()` (enregistrement automatique) envoie l'état complet du secteur à l'API, qui le valide et réécrit le YAML.
 
 `TestEditorPagesChromium` charge toutes les pages dans Chromium sans fenêtre et rejoue un parcours d'édition.
+
+**Sans construction** (`Options.Remote`, `publish_remote.go`) : dans l'application Android, l'éditeur ne construit ni site ni
+PDF ; « Publier » envoie les données et GitHub Actions construit (`github_actions.go`).
+
+**Carnet personnel** : il n'est pas dans l'éditeur mais dans le site publié (`themes/default/web/assets/topo.js`), et ne quitte
+pas le navigateur du visiteur. Il suit chaque voie par son identifiant caché (`internal/model/routeid.go`).
 
 ## Le PDF
 

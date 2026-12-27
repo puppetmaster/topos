@@ -554,6 +554,12 @@ function initDom() {
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
   el.sabbr = h('input', { type: 'text', id: 'f-sabbr', maxlength: 4, size: 5, 'aria-describedby': 'f-sabbr-note', oninput: ev => field(() => { S.abbr = ev.target.value.trim(); }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: tr('ex. 5 min depuis le parking'), oninput: ev => field(() => { S.approach = ev.target.value; }) });
+  // départ du secteur (point GPS) ; une saisie invalide garde la dernière valeur valide (S.footOk) à l'enregistrement
+  const footField = { get foot() { return S.foot; }, set foot(v) { if (v !== S.foot) field(() => { S.foot = v; }); } };
+  el.footErr = Autosave.fieldErrors();
+  el.sfoot = geoField({ get: () => footField, key: 'foot', label: tr('Départ du secteur'), errSlot: el.footErr.slot, near: () => S.near,
+    note: tr('Au pied des voies : la page du secteur en tire un itinéraire et un fichier GPX.'),
+    changed: now => { syncFoot(); if (now) S.typing = false; } });
   el.orientRose = buildOrientRose();
   el.orientNote = h('p', { class: 'note', id: 'f-orient-note', 'aria-live': 'polite' });
   el.orientClear = h('button', { class: 'btn sm', type: 'button', id: 'f-orient-clear', hidden: true, title: tr('Retirer l\'orientation du secteur'),
@@ -630,6 +636,7 @@ function initDom() {
       h('div', { class: 'orientfield', role: 'group', 'aria-labelledby': 'f-orient-k', 'aria-describedby': 'f-orient-note' }, h('span', { class: 'k', id: 'f-orient-k' }, tr('Orientation')),
         h('div', { class: 'orientrow' }, el.orientRose, h('div', { class: 'orientout' }, el.orientNote, el.orientClear)))),
     h('div', { class: 'docfield' }, h('span', { class: 'k' }, tr('Description')), el.sdesc.root),
+    el.sfoot,
     // interdiction propre au secteur (en plus de celles du site et des voies) ; sa portée (PDF, page web) en infobulle
     h('label', { class: 'warnfield', title: WARN_HELP }, tr('Interdiction / avertissement du secteur'), el.swarn),
     h('p', { class: 'note', id: 'f-swarn-note' }, tr('Vaut pour tout le secteur, en plus de celui du site et de ceux des voies.')),

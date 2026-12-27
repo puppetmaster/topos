@@ -100,7 +100,7 @@ async function openTab(width = 1366, height = 768) {
       if (b) calm = 0; else if (!calm) calm = Date.now(); else if (Date.now() - calm >= quiet) return;
       await sleep(50);
     }
-    throw new Error('page jamais au repos (' + ms + ' ms)');
+    throw new Error('page jamais au repos (' + ms + ' ms) : ' + await ev(`(document.querySelector('.status') || {}).textContent`));
   };
   const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
   return { tiles, ev, send, waitFor, settle, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
@@ -584,6 +584,34 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('carte : Échap ferme sans rien changer', await P.ev(`!document.querySelector('#gmap') && document.querySelector('input[aria-label="Pied de la falaise"]').value===''`));
   await P.send('Fetch.disable');
+  // boîte à outils de l'éditeur du panorama : un clic choisit l'outil, le suivant pose
+  await P.ev(`window.__pano = null, annotPanoramaDialog('/_edit/belays.svg', []).then(r => { window.__pano = r; }), 0`);
+  await P.waitFor(`!!document.querySelector('.anpal [data-tool="picto:sapin"]')`);
+  await P.ev(`(() => { const im = document.querySelector('.anstage img'); im.style.height = '300px'; })()`);
+  await P.click('.anpal [data-tool="picto:sapin"]'); await P.click('.anstage');
+  ok('panorama : la boîte à outils pose un sapin', await P.ev(`document.querySelectorAll('.annotdlg .anitem').length === 1 && document.querySelector('.anpal .antool[aria-pressed="true"]').dataset.tool === 'picto:sapin'`));
+  await P.ev(`document.querySelector('.annotdlg .dlgactions .primary').click()`);
+  await P.waitFor(`!!window.__pano`);
+  ok('panorama : OK rend l\'annotation', await P.ev(`window.__pano.length === 1 && window.__pano[0].picto === 'sapin'`));
+  // Sentier d'approche importé d'un GPX (allégé dans la page), puis départ d'un secteur : saisie, erreur, annulation
+  await P.ev(`(() => { const pts = Array.from({ length: 2000 }, (_, i) => '<trkpt lat="' + (45 + i * 1e-6) + '" lon="5.0"><ele>3</ele></trkpt>').join('');
+    const dt = new DataTransfer(); dt.items.add(new File(['<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' + pts + '</trkseg></trk></gpx>'], 'a.gpx'));
+    const f = document.querySelector('#f-trail-file'); f.files = dt.files; f.dispatchEvent(new Event('change')); })()`);
+  await P.waitFor(`!!document.querySelector('#f-trail-del')`); await P.settle();
+  ok('sentier : trace droite de 2000 points réduite à 2, longueur affichée', await P.ev(`document.querySelector('#f-trail-state').textContent`) === 'Sentier importé : 220 m, 2 points.', await P.ev(`document.querySelector('#f-trail-state').textContent`));
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await P.settle();
+  ok('sentier : écrit dans site.yaml', /trail: \[\[45\.00000, 5\.00000\], \[45\.00200, 5\.00000\]\]/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')));
+  await P.goto(BASE + '/edit/site/demo/pilier-vigie');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
+  const foot = v => P.ev(`(() => { const i = el.sfoot.querySelector('input'); i.value = '${v}'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); return JSON.stringify([S.foot, payload().foot, el.sfoot.querySelector('.fielderr').hidden]); })()`);
+  ok('départ du secteur : valeur normalisée', await foot('45,001 5,002') === '["45.001, 5.002",{"lat":45.001,"lon":5.002},true]');
+  ok('départ du secteur : saisie invalide signalée, dernière valeur valide gardée', await foot('45.0') === '["45.0",{"lat":45.001,"lon":5.002},false]');
+  await P.ev(`(() => { S.typing = false; })()`); // séance de saisie suivante : un autre point d'annulation
+  await foot('');
+  ok('départ du secteur : champ vidé, retiré', await P.ev(`payload().foot === null`));
+  await P.ev(`(() => { S.typing = false; undo(); })()`);
+  ok('départ du secteur : annuler revient en arrière', await P.ev(`el.sfoot.querySelector('input').value === S.foot && S.foot !== ''`));
+  await P.settle();
   // Onglet « Pages » d'un site : liste, page en pleine largeur, enregistrement automatique et Ctrl+S, conflit sans perte
   // de texte, aperçu PDF de la page seule, deuxième page, ordre, suppression
   const pg = await P.ev(`jsonPost('/api/site/demo/pages', { title: 'Histoire' }).then(r => r.slug)`);

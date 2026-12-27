@@ -62,7 +62,6 @@ const (
 
 // Renderer produit une sortie à partir d'un topo.
 type Renderer interface {
-	Name() string
 	Render(ctx context.Context, rc *Context) error
 }
 

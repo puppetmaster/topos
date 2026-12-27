@@ -6,7 +6,8 @@ ouvrir. C'est la façon la plus simple d'utiliser croquis.
 ## Installer
 
 Téléchargez le paquet de votre système sur la [page des versions](https://github.com/puppetmaster/topos/releases).
-Typst, qui fabrique le PDF, est fourni : il n'y a rien d'autre à installer.
+Typst, qui fabrique le PDF, est fourni. Pour publier ou garder un historique, il faut aussi git : s'il manque, la fenêtre Publier explique comment
+l'installer.
 
 **Windows** (`Croquis-<version>-windows-x86_64.zip`) : décompressez le dossier où vous voulez, puis lancez `Croquis.exe`.
 L'application n'est pas signée : Windows peut afficher un avertissement SmartScreen ; cliquez sur « Informations
@@ -58,7 +59,7 @@ Le fichier `SHA256SUMS-desktop` donne l'empreinte de chaque paquet, pour vérifi
 Au premier lancement, l'**accueil** s'ouvre :
 
 - **Nouveau topo** : donnez un titre, croquis crée le topo dans votre dossier des topos (`~/Topos`) et l'ouvre ;
-- **Ouvrir depuis GitHub ou Codeberg** : retrouver un topo déjà sauvegardé, sur une nouvelle machine ou pour
+- **Ouvrir depuis un compte en ligne** (GitHub, Codeberg) : retrouver un topo déjà sauvegardé, sur une nouvelle machine ou pour
   travailler à plusieurs ;
 - **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur votre ordinateur ;
 - **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs falaises ;

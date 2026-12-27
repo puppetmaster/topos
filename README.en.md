@@ -9,7 +9,7 @@ in the information, and croquis produces at once:
 - a **web page** that reads well on a phone, even with no signal at the foot of the crag, with route search,
   directions to the car park and clearly visible restrictions;
 
-and publishes them online in one click, for free, on GitHub or Codeberg.
+and publishes them online in one click, with a free GitHub or Codeberg account.
 
 Your topos stay your own files (text, Markdown and photos), readable without croquis, easy to back up and share.
 Several topos can share the same crags: a correction is made only once. A topo can be published in several languages,
@@ -23,7 +23,11 @@ editor has a language switch in its help (“?”).
 **The desktop application** (Linux, macOS, Windows) is the simplest: one window, nothing else to start. See
 [desktop/README.md](desktop/README.md).
 
-**On Android** (phones and tablets): see [android/README.md](android/README.md).
+**On Android** (phones and tablets), with a **field mode** to draw routes at the foot of the crag; there, GitHub builds
+the website and the PDF. See [android/README.md](android/README.md).
+
+To **publish** from a computer you also need [git](https://git-scm.com): if it is missing, croquis explains how to install
+it. The Android application includes it.
 
 **From the command line**, with Go installed:
 
@@ -56,7 +60,8 @@ Ready-made binaries, desktop packages and the Android APK are on the
 6. Look at the result with the **PDF** button (the preview next to the page) or **Preview › Web page**.
 7. Click **Publish**: connect your GitHub or Codeberg account, and your topo is online.
 
-Everything saves itself, and every step can be undone with `Ctrl+Z`.
+Everything saves itself, and work on a sector can be undone with `Ctrl+Z`. A deleted site, sector or topo goes to a trash
+folder and is never erased.
 
 To see a complete topo: `croquis build examples/demo`, then open `examples/demo/build/site/index.html` in a browser.
 The demo is published in French and English.
@@ -115,13 +120,14 @@ code, and [DESIGN.md](DESIGN.md) the detailed specification. What's new in each 
 
 ## Licence
 
-Copyright © 2026 Philippe Caseiro and the topo contributors.
+Copyright © 2026 Philippe Caseiro and the croquis contributors.
 
 - **The code** is under the [GNU AGPL v3 or later](LICENSE): you may use, modify and redistribute it; a modified
   version that is distributed **or made available over a network** must be under the same licence, with its source
   code.
-- **The default theme** (`themes/default`), copied into every PDF and every web page, is under
+- **The default theme and the bundled styles** (`themes/`), copied into every PDF and web page, are under
   [MIT](themes/default/LICENSE): you publish your topos as you wish, with no obligation from the AGPL.
 - **The fonts**: Kalam under [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans under
-  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt).
+  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt); those of the Balisage, Relief and
+  Affiche styles under SIL OFL (licence next to each).
 - **Your topos** (texts, photos, lines) remain yours: their licence is chosen in the topo information.

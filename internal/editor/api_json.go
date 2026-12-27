@@ -52,7 +52,9 @@ type lineJSON struct {
 }
 
 type routeJSON struct {
-	Orig        int      `json:"orig"`
+	Orig int `json:"orig"`
+	// UID : identifiant caché de la voie (model.Route.ID) ; à l'enregistrement, vide = inchangé.
+	UID         string   `json:"uid"`
 	Num         string   `json:"num"`
 	Name        string   `json:"name"`
 	Grade       string   `json:"grade"`
@@ -165,7 +167,11 @@ type sectorJSON struct {
 	Description string `json:"description"`
 	Approach    string `json:"approach"`
 	Orientation string `json:"orientation"`
-	PDFLayout   string `json:"pdf_layout"`
+	// Foot : départ du secteur ; SiteParking, SiteFoot (lecture seule) : repères de la carte où le choisir.
+	Foot        *locJSON `json:"foot"`
+	SiteParking *locJSON `json:"site_parking"`
+	SiteFoot    *locJSON `json:"site_foot"`
+	PDFLayout   string   `json:"pdf_layout"`
 	// PDFPhotos : mise en page des photos (model.SectorPhotoLayouts ; vide = auto).
 	PDFPhotos string `json:"pdf_photos"`
 	// PageBreaks : voies avant lesquelles la liste change de page (toujours présent).

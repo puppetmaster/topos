@@ -125,6 +125,10 @@ func banner(items []render.WarningItem, lang string, labels map[string]string) *
 type AccessView struct {
 	Labels map[string]string
 	Points []PointView
+	// Trail : longueur du sentier (« 850 m »), vide sans sentier ; GPX : fichier d'accès, relatif à la page.
+	Trail, GPX string
+	// Folded : section repliée au départ (page d'un secteur : la photo passe avant).
+	Folded bool
 }
 
 // PointView : un point (parking, pied de la falaise, position du site) et ses liens.
@@ -198,7 +202,9 @@ type SectorView struct {
 	Site                              *SiteView
 	Slug, Name, Approach, Orientation string
 	// OrientIcon : petite rose de l'orientation (vide si elle n'est pas reconnue).
-	OrientIcon    template.HTML
+	OrientIcon template.HTML
+	// Access : départ du secteur (nil sans `foot:`).
+	Access        *AccessView
 	Description   template.HTML
 	NumRoutes     int
 	Histogram     []HistView
@@ -432,6 +438,8 @@ type PctPoint struct{ X, Y float64 }
 
 // RouteView : voie.
 type RouteView struct {
+	// UID : identifiant caché de la voie (model.Topo.RouteIDs), clé du carnet personnel
+	UID                                          string
 	ID, Num, Name, Grade, Band, Color, TextColor string
 	Desc                                         template.HTML
 	Openers, Meta, Status                        string

@@ -181,6 +181,7 @@
   "dépôt injoignable : vérifiez la connexion à Internet": "repository unreachable: check the Internet connection",
   "dépôt introuvable (ou ce compte n'y a pas accès)": "repository not found (or this account has no access to it)",
   "dépôt introuvable : vérifiez son nom et vos droits": "repository not found: check its name and your permissions",
+  "départ du secteur : %v": "sector start: %v",
   "dépôt à copier vide": "empty repository to copy",
   "en attente de la validation sur GitHub": "waiting for approval on GitHub",
   "enregistrement du compte : %v": "saving the account: %v",
@@ -294,6 +295,7 @@
   "pour GitHub, utilisez « Se connecter à GitHub »": "for GitHub, use “Sign in with GitHub”",
   "ppi hors de [%d, %d]": "ppi outside [%d, %d]",
   "précisez le topo : /api/t/<topo>/…": "specify the topo: /api/t/<topo>/…",
+  "publication automatique : version de croquis non mise à jour : %v": "automatic publishing: croquis version not updated: %v",
   "publication automatique de %s vers %s/%s en service": "automatic publishing of %s to %s/%s enabled",
   "publication de %s : %s, %d fichiers, branche %s": "publishing %s: %s, %d files, branch %s",
   "publication de %s : %v": "publishing %s: %v",
@@ -431,5 +433,6 @@
   "l'aperçu et l'éditeur ne peuvent pas partager la même adresse": "the preview and the editor cannot share the same address",
   "l'autorisation n'a pas été donnée": "the approval was not given",
   "voie %q : arrivée commune invalide (voie de référence, et relais ou point ≥ 1 attendus)": "route %q: invalid shared finish (reference route, and belay or point ≥ 1 expected)",
+  "voie %q : identifiant %q invalide": "route %q: invalid identifier %q",
   "voie %q : une voie ne peut pas se rejoindre elle-même": "route %q: a route cannot join itself"
 }

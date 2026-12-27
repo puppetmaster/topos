@@ -179,7 +179,8 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
   topo dense, puis compare le nombre de pages et les pages peu remplies à `testdata/layout.golden`. Si votre
   changement modifie la mise en page exprès : `go test ./internal/render/pdf -run TestPDFLayout -update`, relisez les
   pages (`TOPO_LAYOUT_KEEP=/tmp/pages` garde leurs images) et commitez le fichier de référence avec la PR.
-- `task cover` produit `coverage.html`. La couverture est de 70 à 99 % selon les paquets : on ne la fait pas baisser.
+- `task cover` produit `coverage.html`. La couverture est de 60 à 99 % selon les paquets (le service
+  hébergé se mesure avec `task test:host`) : on ne la fait pas baisser.
 
 ## Publier une version
 
@@ -204,4 +205,4 @@ Ne signalez pas une faille dans une issue publique : voir [SECURITY.md](SECURITY
 ## Licence
 
 En contribuant, vous acceptez que votre contribution soit publiée sous la licence du projet :
-[GNU AGPL v3 ou ultérieure](LICENSE) pour le code, [MIT](themes/default/LICENSE) pour le thème par défaut.
+[GNU AGPL v3 ou ultérieure](LICENSE) pour le code, [MIT](themes/default/LICENSE) pour les thèmes fournis (`themes/`).

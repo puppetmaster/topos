@@ -29,8 +29,8 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: desktop/go.mod
           cache: true
@@ -46,7 +46,7 @@ jobs:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ steps.v.outputs.version }}
         run: scripts/package-desktop.sh "$TARGET" "$VERSION" dist-desktop
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.target }}
           path: dist-desktop/*
@@ -66,7 +66,7 @@ jobs:
           for f in "$d"/Croquis.app/Contents/MacOS/croquis-desktop "$d"/Croquis.app/Contents/Resources/typst; do
             lipo -archs "$f" | grep -qx x86_64 || { echo "::error::$f n'est pas x86_64 : $(lipo -archs "$f")"; exit 1; }
           done
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.extra != ''
         with:
           name: desktop-${{ matrix.extra }}
@@ -81,7 +81,7 @@ jobs:
     steps:
       - name: Dépendances
         run: pacman -Syu --noconfirm --needed git go gtk4 webkitgtk-6.0 typst
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Version
         id: v
         run: scripts/ci-version.sh
@@ -101,7 +101,7 @@ jobs:
           useradd -m builder
           chown -R builder: .
           su builder -c "scripts/package-arch.sh '$VERSION' dist-arch"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-arch-x86_64
           path: dist-arch/*.pkg.tar.zst
@@ -122,8 +122,8 @@ jobs:
     steps:
       - name: Dépendances
         run: pacman -Syu --noconfirm --needed git github-cli gnupg
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop-arch-x86_64
           path: pkg
@@ -171,7 +171,7 @@ jobs:
     permissions:
       contents: write # joindre les paquets à la release
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: desktop-*
           path: artifacts

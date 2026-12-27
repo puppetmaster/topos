@@ -293,6 +293,12 @@ foot:     { lat: 47.09934, lon: 4.77705 }   # pied de la falaise
 - **Page web** : une section **Accès**, repliée sur téléphone, avec une ligne par point : ses coordonnées (un toucher
   les copie), un bouton **Itinéraire** (OpenStreetMap) et un menu ⋯ (application de cartes du téléphone, Google Maps,
   voir sur la carte). Ce ne sont que des liens : rien n'est chargé depuis ces services.
+- **Départ d'un secteur** : le champ « Départ du secteur », dans l'onglet Infos du secteur (`foot: { lat, lon }`), ajoute cette
+  ligne à la page du secteur.
+- **Sentier** : dans les informations du site, « Importer un fichier GPX… » reprend la trace d'une marche enregistrée avec
+  une application de randonnée. Elle est allégée (écarts de 3 m) et sa longueur s'affiche sur la page.
+- **Fichier GPX** : un bouton de la section Accès donne le parking, le pied, le départ de chaque secteur et le sentier, à
+  ouvrir dans une application de randonnée. Il fait partie de la lecture hors ligne.
 - **PDF** : sur la page d'ouverture du site, un **code QR** de l'itinéraire vers le parking, avec les coordonnées.
 
 ### Recherche
@@ -305,11 +311,23 @@ longueur, et peut ne garder que les grandes voies, les voies sous avertissement,
 recherche de l'en-tête (la loupe, sur téléphone) y mène. Au clavier : `/` pour chercher. Les filtres sont dans
 l'adresse (`voies.html?q=dalle&gmin=6a&gv=1`) : une recherche se partage par un lien.
 
+### Carnet personnel
+
+Sur la page d'un secteur, chaque voie a une **case** : la cocher la note faite, à la date du jour. La date à côté (ou
+« ⋯ » tant que la case est vide) ouvre le détail : une autre date, une note, ou « à faire ». Dans « Toutes les voies », **Mon carnet** donne le bilan et n'affiche, au choix, que les voies faites, à faire ou pas encore
+notées. Il n'y a rien à régler dans le topo.
+
+Le carnet appartient à la personne qui grimpe : il reste dans le navigateur de son appareil, sans compte ni envoi, et
+marche hors ligne. Il ne passe donc pas d'un appareil à l'autre, et disparaît si on efface les données du navigateur :
+**Garder une copie** l'enregistre dans un fichier, **Reprendre une copie** le remet, ici ou sur un autre appareil. Une
+voie est suivie par un identifiant caché, écrit par l'éditeur : renommée, renumérotée ou changée de secteur, elle garde sa
+place dans le carnet. Retirée du topo, elle y reste, listée à part. Si le site change d'adresse, le carnet se reprend aussi par une copie.
+
 ### Lecture hors ligne
 
 La page web s'installe comme une application (sur l'écran d'accueil du téléphone). À la première visite, elle
 télécharge discrètement toutes ses pages et ses images en taille moyenne : sans réseau, au pied de la falaise, tout
-reste consultable. La mention « Disponible hors ligne » en bas de page dit quand c'est prêt. Chaque nouvelle
+reste consultable, sauf le PDF, à télécharger avant. La mention « Disponible hors ligne » en bas de page dit quand c'est prêt. Chaque nouvelle
 publication remplace l'ancienne version. Il faut que la page soit servie en HTTPS (c'est le cas sur GitHub Pages et
 Codeberg Pages).
 

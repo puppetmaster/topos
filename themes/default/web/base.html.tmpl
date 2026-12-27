@@ -66,6 +66,41 @@
 </footer>
 {{end}}
 
+{{/* Carnet personnel (topo.js) : fenêtre d'une voie, sur la page d'un secteur ; bilan et filtre, dans l'index. */}}
+{{define "logdialog"}}<dialog class="log-dialog" data-log-dialog aria-labelledby="log-title" data-l-open="{{.Labels.log}}" data-l-done="{{.Labels.log_done}}" data-l-todo="{{.Labels.log_todo}}" data-l-error="{{.Labels.log_error}}">
+  <form method="dialog">
+    <h2 id="log-title"></h2>
+    <fieldset><legend class="sr-only">{{.Labels.log}}</legend>
+      <label><input type="radio" name="s" value="done"> {{.Labels.log_done}}</label>
+      <label><input type="radio" name="s" value="todo"> {{.Labels.log_todo}}</label>
+      <label><input type="radio" name="s" value=""> {{.Labels.log_none}}</label>
+    </fieldset>
+    <label class="log-date">{{.Labels.log_date}} <input type="date" name="d"></label>
+    <label class="log-note">{{.Labels.log_note}} <textarea name="n" rows="3" maxlength="2000"></textarea></label>
+    <p class="log-private">{{.Labels.log_private}}</p>
+    <p class="log-actions"><button type="button" class="button secondary" data-log-cancel>{{.Labels.cancel}}</button> <button type="submit" class="button">{{.Labels.save}}</button></p>
+  </form>
+</dialog>{{end}}
+
+{{define "logbook"}}<details class="logbook" data-logbook hidden data-l-done="{{.Labels.log_done}}" data-l-todo="{{.Labels.log_todo}}" data-l-count-done="{{.Labels.log_count_done}}{{.Labels.colon}}" data-l-count-todo="{{.Labels.log_todo}}{{.Labels.colon}}" data-l-bad="{{.Labels.log_bad}}" data-l-loaded="{{.Labels.log_loaded}}{{.Labels.colon}}">
+    <summary>{{.Labels.log_mine}}<span data-log-sum></span></summary>
+    <p class="log-private" data-log-empty>{{.Labels.log_empty}}</p>
+    <div class="log-tools">
+    <label data-log-filter-box>{{.Labels.log_show}} <select data-log-filter>
+      <option value="">{{.Labels.route_index}}</option>
+      <option value="done">{{.Labels.log_count_done}}</option>
+      <option value="todo">{{.Labels.log_todo}}</option>
+      <option value="new">{{.Labels.log_new}}</option>
+    </select></label>
+    <button type="button" class="log-link" data-log-export>{{.Labels.log_export}}</button>
+    <button type="button" class="log-link" data-log-import>{{.Labels.log_import}}</button>
+    <input type="file" accept=".json,application/json" data-log-file hidden>
+    </div>
+    <p class="log-private" role="status" data-log-status></p>
+    <p class="log-private">{{.Labels.log_private}} {{.Labels.log_backup}}</p>
+    <details data-log-lost hidden><summary>{{.Labels.log_lost}}</summary><ul></ul></details>
+  </details>{{end}}
+
 {{define "warnbanner"}}<div class="warning" role="note" aria-label="{{.Label}}"><span class="warn-sign" aria-hidden="true"></span><div class="warn-body"><strong class="warn-word">{{.Label}}</strong><ul>{{range .Items}}<li>{{if .Prefix}}<strong>{{.Prefix}}{{$.Colon}}</strong> {{end}}{{.Text}}</li>{{end}}</ul></div></div>{{end}}
 
 {{define "warnsign"}}<span class="warn-sign" role="img" aria-label="{{.}}" title="{{.}}"></span>{{end}}
@@ -74,9 +109,9 @@
 {{define "draws"}}<span class="draws" role="img" aria-label="{{.DrawsLabel}}" title="{{.DrawsLabel}}">{{range .DrawSlots}}<svg class="qd{{if .}} on{{end}}" viewBox="0 0 10 40" aria-hidden="true"><rect class="qd-band" x="2.9" y="11" width="4.4" height="18" rx="1.4"/><rect class="qd-end" x="2.4" y="11" width="5.4" height="3.4" rx="1.6"/><rect class="qd-end" x="2.4" y="25.6" width="5.4" height="3.4" rx="1.6"/><g class="qd-metal"><path d="M7.6 1.3C4.8-.4 1.8.6 1.7 4.4V9.6C1.8 13.2 5.6 13.9 8.2 12.5 9.3 11.9 9.5 10.8 9.2 9.9M8.9 9.4 8.3 2.1"/><path d="M7.6 38.7C4.8 40.4 1.8 39.4 1.7 35.6V30.4C1.8 26.8 5.6 26.1 8.2 27.5 9.3 28.1 9.5 29.2 9.2 30.1M8.9 30.6C7 32.8 7.2 35.8 8.3 37.9"/></g></svg>{{end}}</span>{{end}}
 {{define "gradebadge"}}<span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}
 
-{{define "access"}}<details class="access" open data-access>
+{{define "access"}}<details class="access"{{if not .Folded}} open{{end}} data-access>
   <summary><h2 id="access-title">{{.Labels.access}}</h2></summary>
-  <ul class="points">
+  {{if .Points}}<ul class="points">
     {{range .Points}}
     <li class="point">
       <strong class="point-name">{{.Title}}</strong>
@@ -92,7 +127,8 @@
       </details>
     </li>
     {{end}}
-  </ul>
+  </ul>{{end}}
+  {{if .GPX}}<p class="access-gpx">{{with .Trail}}<span>{{$.Labels.trail}}{{$.Labels.colon}} <strong>{{.}}</strong></span>{{end}}<a class="button" href="{{.GPX}}" download type="application/gpx+xml" title="{{.Labels.gpx_hint}}">{{.Labels.gpx}}</a></p>{{end}}
 </details>{{end}}
 
 {{define "annot-shapes"}}{{range .Shapes}}{{if eq .Kind "zone"}}<g class="annot-zone" style="--c:{{.Color}}"><path class="az-halo" d="{{.Path}}"/><path class="az" d="{{.Path}}" fill="{{.ZoneFill}}" fill-opacity="{{.FillOpacity}}"/></g>{{else}}<g class="annot-path s-{{.Style}}" style="--c:{{.Color}};--s:{{.Size}}"><path class="ap-halo" d="{{.Path}}"/><path class="ap" d="{{.Path}}"/>{{if .Arrow}}<path class="ap-arrow" d="{{.Arrow}}"/>{{end}}{{if .Arrow0}}<path class="ap-arrow" d="{{.Arrow0}}"/>{{end}}</g>{{end}}

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
@@ -279,6 +280,31 @@ func TestGitHubConnectAndPublish(t *testing.T) {
 	histJSON(t, s, "GET", "/api/publish", "", &pinfo)
 	if !pinfo.Auto {
 		t.Error("publication automatique non signalée")
+	}
+	// envoi par une version plus récente que celle du jour de l'activation (ici un second topo du même dépôt aussi) :
+	// GitHub doit construire avec elle, sans quoi il refuserait un format plus récent ; jamais avec une plus ancienne
+	cur, _ := os.ReadFile(wfs[0])
+	other := filepath.Join(filepath.Dir(wfs[0]), "topo-site-autre.yml")
+	setRef := func(f, v string) {
+		b := strings.ReplaceAll(strings.ReplaceAll(string(cur), "ref: main", "ref: "+v), "topo (main)", "topo ("+v+")")
+		if err := os.WriteFile(f, []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setRef(wfs[0], "v0.26.2")
+	setRef(other, "v0.99.0")
+	s.opts.Version = "v0.27.1"
+	if _, err := s.syncData(context.Background(), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	for f, want := range map[string]string{filepath.Base(wfs[0]): "v0.27.1", "topo-site-autre.yml": "v0.99.0"} {
+		out, err := exec.Command("git", "-C", dataBare, "show", "main:.github/workflows/"+f).CombinedOutput()
+		if err != nil || !strings.Contains(string(out), " ref: "+want+"\n") || !strings.Contains(string(out), "topo ("+want+")") {
+			t.Errorf("%s : version %s attendue dans les données envoyées (%v)\n%s", f, want, err, out)
+		}
+	}
+	if err := os.Remove(other); err != nil {
+		t.Fatal(err)
 	}
 	histJSON(t, s, "POST", "/api/publish/auto", `{"enabled":false}`, &auto)
 	mu.Lock()

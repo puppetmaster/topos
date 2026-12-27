@@ -4,7 +4,7 @@ Référence du modèle de données : chaque fichier, chaque clé, son type, sa v
 guides expliquent l'usage : [l'éditeur](guide/editeur.md), et [le PDF et la page web](guide/contenu.md) pour ce que
 font les réglages, avec des exemples commentés. Ce document dit ce qu'un fichier peut contenir.
 
-**Format actuel : 8.** `croquis version` affiche la version de croquis et celle du format qu'il lit.
+**Format actuel : 9.** `croquis version` affiche la version de croquis et celle du format qu'il lit.
 
 ## Principes
 
@@ -31,7 +31,7 @@ title: Bouilland
 ```
 
 - Un fichier d'un **format plus récent** que celui de la version installée est refusé avec un message clair : « topo.yaml
-  est au format 99, plus récent que celui que lit cette version de croquis (format 6) : mettez croquis à jour : … » (le message
+  est au format 99, plus récent que celui que lit cette version de croquis (format 9) : mettez croquis à jour : … » (le message
   se termine par la cause : format plus récent que cette version de croquis). Sans ce
   contrôle, l'ancienne version buterait sur la première clé nouvelle avec une erreur obscure.
 - Une valeur qui n'est pas un entier de 1 ou plus est une erreur.
@@ -60,13 +60,13 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 |---|---|---|
 | 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
 | 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
-| 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
+| 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`), abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
 | 4 | 0.18 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
 | 5 | 0.22 | Langues publiées en plus de la langue principale (`langs:` de `topo.yaml`, voir [Traductions](#traductions)). Les fichiers de traduction eux-mêmes ne demandent aucun format : une version plus ancienne les ignore. |
 | 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |
 | 7 | 0.25 | Arrivée commune d'un [tracé](#tracé) (`join:`) : un départ variant qui rejoint une autre voie. L'éditeur écrit `format: 7` dès qu'un secteur enregistré en a une. |
 | 8 | 0.27 | Annotations : traits `linkup` et `trait` (`style`), panneaux `passage_interdit`, `secours`, `bivouac`, `soleil` et dessins du terrain, de `sapin` à `grimpeur` (`picto`), voir [Annotation](#annotation). L'éditeur écrit `format: 8` dès qu'un secteur ou un panorama enregistré en emploie un. |
-| 9 | 0.28 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`). L'éditeur écrit `format: 9` dès qu'il l'enregistre. |
+| 9 | 0.27 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`) ; sentier d'approche (`trail:` de `site.yaml`) et départ d'un secteur (`foot:`) ; identifiant caché des voies (`id:`). L'éditeur écrit `format: 9` dès qu'il en enregistre un, donc au premier enregistrement d'un secteur qui a des voies. |
 
 ## Organisation des dossiers
 
@@ -136,7 +136,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `date` | texte | | Date d'édition, libre (`2026-01`). |
 | `lang` | `fr` \| `en` | `fr` (clé absente) | Langue principale : celle dans laquelle le topo est écrit, et celle des textes générés (libellés du PDF et du site). Une des langues traduites (`internal/i18n/locales/`) ; toute autre valeur est refusée. Un topo créé (`croquis init`, `new-topo`, éditeur) reçoit la langue de l'**interface** : `lang: en` si elle est en anglais. |
 | `langs` | liste de langues | | Langues dans lesquelles le topo est publié en plus de `lang` (format 5), voir [Traductions](#traductions). `croquis check` signale une langue sans catalogue, en double ou égale à `lang`. |
-| `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo. |
+| `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo, un seul par topo : française (2 à 9c+), UIAA (I à XII+, en chiffres romains ou non), YDS (5.0 à 5.15d ; 5.10, 5.10- et 5.10+ aussi), Fontainebleau (1 à 9C+). Une cotation double s'écrit avec une barre (`6b+/c`, `V/V+`, `5.10a/b`, `6C/6C+`). |
 | `theme` | texte | `default` | Thème : `default` \| `sobre` \| `compact` \| `balisage` \| `relief` \| `affiche` (thèmes embarqués), ou chemin d'un dossier de thème (dans le topo ; hors du topo : `--allow-external-theme`). |
 | `cover` | chemin | | Image de couverture du PDF, imprimée telle quelle (rien n'y est écrit). Sans elle ni `cover_design`, couverture générée (titre, auteurs et date sur une mosaïque de photos, sinon le panorama, sinon un aplat). |
 | `cover_design` | [Couverture composée](#couverture-composée) | | Cadrage de l'image, fond sans image et textes de la couverture. |
@@ -195,6 +195,7 @@ machine.
 | `location` | `{ lat, lon }` | | Position générale du site (lien « Voir sur la carte »). |
 | `parking` | `{ lat, lon }` | | Parking de départ de l'approche. |
 | `foot` | `{ lat, lon }` | | Point d'accès au pied de la falaise. |
+| `trail` | liste de points `[lat, lon]` | | Sentier d'approche, du parking à la falaise (format 9) : 2 à 500 points. L'éditeur l'importe d'un fichier GPX. |
 | `panorama` | [Panorama](#panorama) | | Vue d'ensemble du site. |
 | `thumb` | chemin | première photo des secteurs | Vignette du site (accueil, en-tête). |
 | `cover` | chemin | | Couverture du site : ouvre le site dans le PDF du topo complet (une page pleine avant sa présentation) et fait la couverture du PDF du site seul. Sans elle ni `cover_design` : pas de page de couverture, et le PDF du site seul a une couverture générée. |
@@ -202,7 +203,8 @@ machine.
 | `pages` | liste de [Page](#page-libre) | | Pages libres du site. |
 | `sectors` | liste de noms de fichiers | ordre alphabétique | Ordre des secteurs (`01-mur.yaml`). |
 
-Avec `parking` ou `foot`, le site web a une section « Accès » et le PDF un code QR d'itinéraire.
+Avec `parking` ou `foot`, le site web a une section « Accès » et le PDF un code QR d'itinéraire. Avec l'un d'eux, `trail` ou
+le `foot` d'un secteur, le site web publie aussi un fichier GPX (`acces.gpx`).
 
 ### Page libre
 
@@ -226,6 +228,7 @@ pages:
 | `description` | Markdown | | Présentation. |
 | `approach` | Markdown | | Accès au secteur. |
 | `orientation` | texte | | Orientation de la paroi (`Sud-Est`). |
+| `foot` | `{ lat, lon }` | | Départ du secteur, au pied de ses voies (format 9). |
 | `pdf_layout` | `auto` \| `compact` \| `split` \| `above` | `auto` | Disposition photo et liste dans le PDF. |
 | `pdf_photos` | `auto` \| `together` \| `each` | `auto` | Mise en page d'un secteur à plusieurs photos. |
 | `page_breaks` | liste de numéros de voie | | La liste du PDF change de page avant ces voies. |
@@ -355,6 +358,7 @@ Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'�
 
 | Clé | Type | Défaut | Description |
 |---|---|---|---|
+| `id` | texte | calculé | Identifiant caché, écrit par l'éditeur (format 9) : une lettre, puis des lettres minuscules et des chiffres, unique dans le topo. Le carnet de la page web s'en sert pour suivre la voie ; ne le changez pas, et retirez-le d'une voie que vous copiez. |
 | `num` | texte | **obligatoire** | Numéro, unique dans le secteur. À guillemeter (`"12"`, `"12b"`). |
 | `name` | texte | **obligatoire** | Nom. |
 | `grade` | cotation | cotation la plus haute des longueurs | Cotation, dans le système du topo (`6a+`, `V+`, `5.10a`, `7A`). |

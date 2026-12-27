@@ -395,6 +395,8 @@ function setStatus(el, kind, text) {
 // (flèches dessinées en SVG : les caractères ↶ ↷ sont minuscules dans la plupart des polices)
 const arrowIco = d => sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 18, height: 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
   sv('path', { d: d[0] }), sv('path', { d: d[1] }));
+// « (Ctrl+Z) » d'un message : sur un écran tactile, sans clavier, c'est le bouton ↶ qui annule
+const undoHint = s => (window.matchMedia && matchMedia('(pointer: coarse)').matches ? s.replace('(Ctrl+Z)', tr('(bouton ↶)')) : s);
 const undoBtn = fn => ibtn(arrowIco(['M5.5 3.5L2.5 6.5l3 3', 'M2.8 6.5H9.5a3.5 3.5 0 0 1 0 7H7']), tr('Annuler'), { c: 'c0', aria: tr('Annuler la dernière modification'), title: tr('Annuler (Ctrl+Z)'), onclick: fn });
 const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5 0 0 0 0 7H9']), tr('Rétablir'), { c: 'c0', title: tr('Rétablir (Ctrl+Maj+Z)'), onclick: fn });
 

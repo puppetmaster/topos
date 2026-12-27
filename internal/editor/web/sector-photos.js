@@ -20,8 +20,8 @@ async function deletePhoto(id) {
   const refs = S.routes.filter(r => r.lines.some(l => l.photo === id));
   const body = refs.length
     ? [h('p', null, trn(refs.length, '{0} voie a un tracé sur cette photo ({1}).', '{0} voies ont un tracé sur cette photo ({1}).', refs.length, refs.map(r => r.num).join(', '))),
-      h('p', null, tr('Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée. Vous pouvez annuler (Ctrl+Z).'))]
-    : [h('p', null, tr('La photo est retirée du secteur ; l\'image n\'est pas supprimée. Vous pouvez annuler (Ctrl+Z).'))];
+      h('p', null, undoHint(tr('Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée. Vous pouvez annuler (Ctrl+Z).')))]
+    : [h('p', null, undoHint(tr('La photo est retirée du secteur ; l\'image n\'est pas supprimée. Vous pouvez annuler (Ctrl+Z).')))];
   const r = await dialog({ title: tr('Retirer cette photo ?'), body, danger: true, confirm: refs.length ? tr('Retirer la photo et les tracés') : tr('Retirer la photo') });
   if (!r) return;
   pushHistory();
@@ -235,8 +235,16 @@ function renderPhotoPdf() {
   el.photoPdf.replaceChildren(...pdfLayoutControls(mut => { S.typing = false; field(mut); S.typing = false; renderPhotoPdf(); }));
 }
 
+// départ du secteur : champ, message d'erreur et dernière valeur valide, d'après S.foot (rechargement, annulation, saisie)
+function syncFoot() {
+  const i = el.sfoot.querySelector('input'), err = geoErr(S.foot);
+  if (i !== document.activeElement && i.value !== S.foot) { i.value = S.foot; el.sfoot.querySelector('.mount').update(); }
+  if (!err) S.footOk = S.foot;
+  el.footErr.paint({ foot: err });
+}
+
 function renderAll() {
-  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.swarn.value = S.warning; el.sabbr.value = S.abbr || ''; el.sabbr.placeholder = S.short || ''; syncOrient();
+  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.swarn.value = S.warning; el.sabbr.value = S.abbr || ''; el.sabbr.placeholder = S.short || ''; syncOrient(); syncFoot();
   refSync(); syncOverlay(); syncText(); syncLineStyle(); renderPhotosPanel(); renderPhotoPdf(); renderPdfThumb(); renderIllPanel(); syncSectorSel();
   renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();
 }

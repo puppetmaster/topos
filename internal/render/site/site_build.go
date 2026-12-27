@@ -82,7 +82,7 @@ func (b *builder) build() (*Page, error) {
 		if !p.Multi {
 			p.HomeBanner = stv.Banner
 		}
-		stv.Access = accessView(st, p.Labels)
+		stv.Access = accessView(st, t.Lang, p.Labels)
 		if !p.Multi {
 			p.Access = stv.Access
 		}
@@ -179,6 +179,11 @@ func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Se
 		imgPrefix = st.Slug + "-" + s.Slug
 		sv.URL = st.Slug + "/" + s.Slug + ".html"
 	}
+	gpx := gpxFile // la page d'un secteur est dans le dossier de son site, ou dans secteurs/ pour un topo à un seul site
+	if !p.Multi {
+		gpx = "../" + gpxFile
+	}
+	sv.Access = sectorAccess(s, gpx, p.Labels)
 	for _, h := range t.Histogram(s) {
 		if h.Count == 0 {
 			continue
@@ -310,6 +315,14 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 	return nil
 }
 
+// routeUID : l'identifiant caché de la voie r, calculé une fois pour tout le topo.
+func (b *builder) routeUID(t *model.Topo, r *model.Route) string {
+	if b.uidsOf != t {
+		b.uids, b.uidsOf = t.RouteIDs(), t
+	}
+	return b.uids[r]
+}
+
 // routeView : une voie pour le site : cotation et couleur de son niveau, ouvreurs, tracée sur une photo du
 // secteur ou non, longueurs, avertissement, texte de recherche ; clé de secteur préfixée du site si multi.
 func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *model.Route, photoByID map[string]*PhotoView, multi bool) *RouteView {
@@ -325,7 +338,7 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 		op = strings.Join(r.Openers, ", ")
 	}
 	rv := &RouteView{
-		ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
+		ID: routeID(r.Num), UID: b.routeUID(t, r), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
 		TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
 		Status: r.Status, Sector: sv, HasLine: slices.ContainsFunc(r.AllLines(), func(l *model.Line) bool { return photoByID[l.Photo] != nil }), Rank: r.Parsed.Rank,
 		SectorKey: s.Name, SectorLabel: s.Name, Length: r.EffLength(),
@@ -513,6 +526,8 @@ var siteLabels = map[string]string{
 	"explore_sites":     i18n.K("Explorer les sites"),
 	"filter":            i18n.K("Filtrer par cotation"),
 	"filters":           i18n.K("Filtres"),
+	"gpx":               i18n.K("Fichier GPX"),
+	"gpx_hint":          i18n.K("Les points d'accès et le sentier, à ouvrir dans une application de randonnée"),
 	"foot":              i18n.K("Pied de la falaise"),
 	"google_maps":       i18n.K("Google Maps"),
 	"grade":             i18n.K("Cotation"),
@@ -566,6 +581,9 @@ var siteLabels = map[string]string{
 	"more_filters":      i18n.K("Filtres"),
 	"reset":             i18n.K("Effacer les filtres"),
 	"route":             i18n.K("voie"),
+	"route_sector":      i18n.K("Itinéraire vers le départ du secteur"),
+	"sector_foot":       i18n.K("Départ du secteur"),
+	"trail":             i18n.K("Sentier d'approche"),
 	"route_foot":        i18n.K("Itinéraire vers le pied de la falaise"),
 	"route_index":       i18n.K("Toutes les voies"),
 	"route_parking":     i18n.K("Itinéraire vers le parking"),
@@ -602,6 +620,27 @@ var siteLabels = map[string]string{
 	"parts":             i18n.K("Sous-secteurs"),
 	"view_routes":       i18n.K("Toutes les voies"),
 	"warning":           i18n.K("Attention"),
+	"cancel":            i18n.K("Annuler"),
+	"save":              i18n.K("Enregistrer"),
+	"log":               i18n.K("Carnet"),
+	"log_mine":          i18n.K("Mon carnet"),
+	"log_done":          i18n.K("Faite"),
+	"log_todo":          i18n.K("À faire"),
+	"log_none":          i18n.K("Pas dans mon carnet"),
+	"log_new":           i18n.K("Pas encore dans mon carnet"),
+	"log_count_done":    i18n.K("Faites"),
+	"log_date":          i18n.K("Date"),
+	"log_note":          i18n.K("Note"),
+	"log_show":          i18n.K("Afficher"),
+	"log_private":       i18n.K("Votre carnet reste sur cet appareil : personne d'autre ne le voit."),
+	"log_backup":        i18n.K("Effacer les données du navigateur l'efface aussi : gardez-en une copie dans un fichier."),
+	"log_empty":         i18n.K("Cochez les voies que vous avez faites, dans la page de leur secteur."),
+	"log_export":        i18n.K("Garder une copie"),
+	"log_import":        i18n.K("Reprendre une copie"),
+	"log_loaded":        i18n.K("Voies reprises"),
+	"log_bad":           i18n.K("Ce fichier n'est pas un carnet."),
+	"log_lost":          i18n.K("Voies de votre carnet qui ne sont plus dans le topo"),
+	"log_error":         i18n.K("Le carnet n'a pas pu être enregistré : ce navigateur manque de place."),
 	"zoom":              i18n.K("Agrandir la photo"),
 	"zoom_in":           i18n.K("Zoomer"),
 	"zoom_out":          i18n.K("Dézoomer"),

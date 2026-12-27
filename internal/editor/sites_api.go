@@ -40,14 +40,16 @@ type siteJSON struct {
 	// Warning : avertissement du site (site.yaml seulement : toujours vide pour un site implicite).
 	Warning string `json:"warning"`
 	// Draft : site en construction (publié seulement nommé, grisé).
-	Draft    bool      `json:"draft"`
-	Implicit bool      `json:"implicit"`
-	File     string    `json:"file"`
-	MTime    int64     `json:"mtime,string"`
-	Location *locJSON  `json:"location"`
-	Parking  *locJSON  `json:"parking"`
-	Foot     *locJSON  `json:"foot"`
-	Panorama *panoJSON `json:"panorama"`
+	Draft    bool     `json:"draft"`
+	Implicit bool     `json:"implicit"`
+	File     string   `json:"file"`
+	MTime    int64    `json:"mtime,string"`
+	Location *locJSON `json:"location"`
+	Parking  *locJSON `json:"parking"`
+	Foot     *locJSON `json:"foot"`
+	// Trail : sentier d'approche, points [lat, lon] (toujours présent).
+	Trail    model.Trail `json:"trail"`
+	Panorama *panoJSON   `json:"panorama"`
 	// Thumb : vignette choisie (image relative au topo et adresse) ; absente = automatique.
 	Thumb *panoJSON `json:"thumb"`
 	// Cover : couverture du PDF du site seul ; absente = la vignette, sinon une mosaïque.
@@ -70,11 +72,13 @@ type siteSaveRequest struct {
 	// Warning : absent (ou null) = inchangé, "" = retiré (un client ancien ne l'efface pas).
 	Warning *string `json:"warning"`
 	// Draft : absent = inchangé ; vrai = en construction ; faux = publié.
-	Draft    *bool     `json:"draft"`
-	Location *locJSON  `json:"location"`
-	Parking  optLoc    `json:"parking"` // absent = inchangé, null = retiré
-	Foot     optLoc    `json:"foot"`
-	Panorama *panoJSON `json:"panorama"`
+	Draft    *bool    `json:"draft"`
+	Location *locJSON `json:"location"`
+	Parking  optLoc   `json:"parking"` // absent = inchangé, null = retiré
+	Foot     optLoc   `json:"foot"`
+	// Trail : absent = inchangé, [] = retiré.
+	Trail    *model.Trail `json:"trail"`
+	Panorama *panoJSON    `json:"panorama"`
 	// Thumb : image de la vignette relative au topo ; absent = inchangée, "" = automatique.
 	Thumb *string `json:"thumb"`
 	// Cover : couverture du PDF du site (relative au topo) ; absent = inchangée, "" = automatique.
@@ -103,6 +107,7 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 	if l := st.Foot; l != nil {
 		v.Foot = &locJSON{Lat: l.Lat, Lon: l.Lon}
 	}
+	v.Trail = append(model.Trail{}, st.Trail...)
 	if p := st.Panorama; p != nil && p.Image != "" {
 		img := p.Image
 		if rel, err := s.relRoot(p.Abs); err == nil {
@@ -197,7 +202,7 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mt, err := model.SaveSite(s.siteBase(st), st, e, req.MTime)
-	// couverture composée (format 2), nouveaux traits et pictogrammes du panorama (format 8) : le fichier racine
+	// couverture composée (format 2), nouveaux traits et pictogrammes du panorama (format 8), sentier (format 9) : le fichier racine
 	// dont le site dépend passe à ce format
 	need := 1
 	if !e.CoverDesign.Empty() {
@@ -205,6 +210,9 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if e.Panorama != nil {
 		need = max(need, model.AnnotFormat(e.Panorama.Annotations))
+	}
+	if e.Trail != nil && len(*e.Trail) > 0 {
+		need = max(need, model.FormatAccess)
 	}
 	if err == nil && need > 1 {
 		root := filepath.Join(s.dir, "topo.yaml")
@@ -286,6 +294,7 @@ func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEd
 		e.Location = &model.Location{Lat: l.Lat, Lon: l.Lon}
 	}
 	e.Parking, e.Foot, e.ParkingSet, e.FootSet = req.Parking.model(), req.Foot.model(), req.Parking.Set, req.Foot.Set
+	e.Trail = req.Trail
 	if p := req.Panorama; p != nil && p.Image != "" {
 		rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(p.Image)))
 		if err != nil {

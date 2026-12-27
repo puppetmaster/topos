@@ -29,6 +29,17 @@ function parseGeo(s) {
 const geoText = l => l ? l.lat + ', ' + l.lon : '';
 const geoErr = s => { const g = parseGeo(s); return g && g.err ? g.err : ''; };
 const geoBody = s => { const g = parseGeo(s); return g && !g.err ? { lat: g.lat, lon: g.lon } : null; };
+// Sentier d'approche : points d'un fichier GPX (traces, à défaut itinéraires) ; TRAIL_MAX : model.MaxTrailPoints
+const TRAIL_MAX = 500;
+function gpxPoints(text) {
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(tr('ce fichier n\'est pas un GPX lisible'));
+  let list = [...doc.getElementsByTagNameNS('*', 'trkpt')];
+  if (!list.length) list = [...doc.getElementsByTagNameNS('*', 'rtept')];
+  return list.map(p => [parseFloat(p.getAttribute('lat')), parseFloat(p.getAttribute('lon'))])
+    .filter(([a, b]) => a >= -90 && a <= 90 && b >= -180 && b <= 180);
+}
+const fmtDist = m => m < 995 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toLocaleString(document.documentElement.lang || 'fr', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' km';
 const osmLinkURL = (a, b) => `https://www.openstreetmap.org/?mlat=${a.toFixed(5)}&mlon=${b.toFixed(5)}#map=16/${a.toFixed(5)}/${b.toFixed(5)}`;
 // Champ de point géographique : get() renvoie le formulaire courant (il est remplacé par l'annulation), key sa clé,
 // changed et errSlot viennent de la page ; le message d'erreur s'affiche via validate() (errs[key]).

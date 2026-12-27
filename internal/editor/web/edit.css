@@ -1219,9 +1219,11 @@ details.sect details.sect { border-top-style: dashed; }
 .anstage img { width: 100%; height: auto; display: block; border-radius: 6px; }
 .anstage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .anstage text { font-weight: 700; }
-.modal .box.annotdlg { max-width: min(1400px, 96vw); width: 96vw; }
-.annotdlg .annotbarwrap { margin-bottom: var(--s2); }
-@media (max-width: 600px) { .annotdlg .annotbar .seg { flex-wrap: wrap; gap: 4px; } .annotdlg .annotbar .seg .btn { border-radius: var(--r); } }
+.modal .box.annotdlg { max-width: 1400px; width: 100%; }
+.annotdlg .annotbarwrap { display: none; gap: var(--s2); margin-bottom: var(--s2); }
+.annotdlg .annotbarwrap svg { width: 1.4rem; height: 1.4rem; }
+.anpal { border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.anpal .anpalette { max-height: 70vh; }
 .annotdlg .anstage { max-height: 70vh; }
 
 /* ----- historique (history.js) ----- */
@@ -1962,7 +1964,14 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .anfield { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: center; gap: var(--s2); font-size: .9em; }
 .anfield > span { color: var(--muted); }
 .anfield input[type="text"], .anfield select { width: 100%; min-width: 0; }
-.annotdlg .anlayout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: var(--s3, 12px); align-items: start; }
+.annotdlg .anlayout { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 17rem; gap: var(--s3, 12px); align-items: start; }
+@media (max-width: 1100px) {
+  .annotdlg .anlayout { grid-template-columns: minmax(0, 1fr) 17rem; }
+  .annotdlg .annotbarwrap { display: flex; }
+  .anpal { display: none; grid-column: 1 / -1; }
+  .anpal.open { display: block; }
+  .anpal .anpalette { max-height: 50vh; }
+}
 @media (max-width: 900px) { .annotdlg .anlayout { grid-template-columns: minmax(0, 1fr); } }
 .answatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .answatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--sw); cursor: pointer; }

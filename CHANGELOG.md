@@ -9,19 +9,31 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
-### Ajouté
-- Éditeur, téléphone : **mode terrain** (bouton « Terrain »). La photo sur tout l'écran : on la prend, on glisse le doigt
-  le long de chaque voie, on choisit la cotation, et on passe à la suivante. Un secteur créé depuis un téléphone s'y ouvre.
-- Site : lien « Signaler » sur chaque voie et en pied de page. Il prépare un message avec la voie, le secteur et l'édition
-  du topo, vers une adresse e-mail, un dépôt GitHub ou Codeberg, ou un formulaire (`report:` de `topo.yaml`, format 9 ;
-  carte « Signaler une erreur » des informations du topo). Sans réglage, aucun lien.
-- Application Android : « Prendre une photo » ouvre l'appareil photo ; l'original reste dans la galerie.
+## [0.27.1] - 2026-12-27
+
+### Sécurité
+- Intégration continue : la clé de signature des versions Android publiées n'est plus déchiffrée pour une PR. Le code
+  d'une PR (Gradle compris) ne peut plus l'emporter ni faire signer un APK non relu ; les essais de PR sont signés avec
+  une clé de débogage.
+- Intégration continue : les actions GitHub officielles sont épinglées par empreinte, comme les autres.
+- Outils de développement (ESLint) : dépendances mises à jour (`cross-spawn`, `minimatch`).
+
+### Modifié
+- Styles fournis (Sobre, Compact, Balisage, Relief, Affiche) : sous licence MIT, comme le thème par défaut. Un topo qui les
+  utilise se publie sous la licence de votre choix.
 
 ### Corrigé
-- Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est
-  redressée à l'envoi. Les photos déjà ajoutées ne changent pas.
+- Cotations UIAA et YDS : toute l'échelle est lue (I, III+, IV+, XI à XII+ ; 5.0 à 5.5, 5.9+, 5.10 sans lettre, 5.15a…). Une
+  de ces cotations empêchait de construire le topo, et le pavé de cotation en proposait. Fontainebleau : 1, 2 et les
+  cotations doubles (6C/6C+).
+- `croquis check` en anglais : l'emplacement d'un avertissement sur une voie disait encore « voie "12" ».
+- Éditeur, écran tactile : les fenêtres de suppression indiquent le bouton ↶ pour annuler, au lieu de Ctrl+Z.
+- Page web, carnet : le fichier enregistré porte le nom du topo, et non le titre de la page d'où il est parti.
+- Publication automatique activée depuis un ordinateur : GitHub gardait la version de croquis du jour où la case avait été
+  cochée, et refusait ensuite un topo passé à un format plus récent (0.27 : format 9). Chaque envoi des données la remet
+  maintenant à jour. D'ici là, décocher puis recocher la case suffit.
 
-## [0.27.0] - 2026-12-25
+## [0.27.0] - 2026-12-27
 
 ### Ajouté
 - Éditeur, outil Annoter : une boîte à outils flottante montre tout ce qui se pose sur la photo (chemins, texte, zones,
@@ -33,6 +45,23 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Format 8 : ces nouveaux traits, panneaux et dessins du terrain. L'éditeur écrit `format: 8` dans le fichier racine dès
   qu'un secteur ou un panorama en emploie un ; une version plus ancienne de croquis dit alors clairement que le topo est
   d'un format plus récent.
+- Page web, carnet personnel : une case à cocher sur chaque voie la note faite, à la date du jour ; on peut y ajouter une
+  note ou la marquer à faire.
+  « Toutes les voies » donne le bilan et un filtre, et garde une copie du carnet dans un fichier. Le carnet reste sur
+  l'appareil : ni compte, ni envoi.
+- Format 9 : chaque voie reçoit un identifiant caché (`id`), écrit par l'éditeur au premier enregistrement de son
+  secteur. Le carnet suit ainsi une voie renommée, renumérotée ou changée de secteur.
+- Éditeur, téléphone : **mode terrain** (bouton « Terrain »). La photo sur tout l'écran : on la prend, on glisse le doigt
+  le long de chaque voie, on choisit la cotation, et on passe à la suivante. Un secteur créé depuis un téléphone s'y ouvre.
+- Site : lien « Signaler » sur chaque voie et en pied de page. Il prépare un message avec la voie, le secteur et l'édition
+  du topo, vers une adresse e-mail, un dépôt GitHub ou Codeberg, ou un formulaire (`report:` de `topo.yaml`, format 9 ;
+  carte « Signaler une erreur » des informations du topo). Sans réglage, aucun lien.
+- Accès : le **sentier d'approche** s'importe d'un fichier GPX (informations du site) et chaque secteur a son **point de
+  départ** (onglet Infos), avec son itinéraire sur la page du secteur. Le site publié propose un **fichier GPX** par site
+  (parking, pied, départs des secteurs, sentier), disponible aussi hors ligne (`trail:` et `foot:`, format 9).
+- Application Android : « Prendre une photo » ouvre l'appareil photo ; l'original reste dans la galerie.
+- Panorama : l'éditeur d'annotations a la même boîte à outils que les photos (chemins, zones, panneaux, arbres, blocs,
+  relais, styles enregistrés), repliée derrière un bouton sur téléphone.
 
 ### Modifié
 - Application Android, connexion à GitHub : plus de code à recopier. « Authorize » dans le navigateur rouvre Croquis,
@@ -61,6 +90,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   Croquis réessaie, et la connexion se termine au retour du réseau.
 - Fenêtre « Compte », connexion à Codeberg : l'attente s'arrêtait après quelques secondes, et le compte connecté n'y
   apparaissait qu'en la rouvrant.
+- Photos de téléphone : une photo prise appareil debout arrivait couchée dans l'éditeur, le PDF et le site. Elle est
+  redressée à l'envoi. Les photos déjà ajoutées ne changent pas.
 
 ## [0.26.2] - 2026-12-25
 
@@ -1245,7 +1276,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.1...HEAD
+[0.27.1]: https://github.com/puppetmaster/topos/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/puppetmaster/topos/compare/v0.26.2...v0.27.0
 [0.26.2]: https://github.com/puppetmaster/topos/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/puppetmaster/topos/compare/v0.26.0...v0.26.1

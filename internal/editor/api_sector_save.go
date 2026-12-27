@@ -67,6 +67,7 @@ type saveRequest struct {
 	Description string          `json:"description"`
 	Approach    *string         `json:"approach"`    // absent = inchangé
 	Orientation *string         `json:"orientation"` // absent = inchangé
+	Foot        optLoc          `json:"foot"`        // absent = inchangé, null = retiré
 	PDFLayout   *string         `json:"pdf_layout"`  // absent = inchangé
 	PDFPhotos   *string         `json:"pdf_photos"`  // absent = inchangé
 	PageBreaks  *[]string       `json:"page_breaks"` // absent = inchangé, [] = retirés
@@ -338,6 +339,14 @@ func sectorFieldEdits(edit *model.SectorEdit, req *saveRequest) error {
 		a := strings.TrimSpace(*req.Approach)
 		edit.Approach = &a
 	}
+	if req.Foot.Set {
+		edit.Foot, edit.FootSet = req.Foot.model(), true
+		if l := edit.Foot; l != nil {
+			if err := model.CheckLocation(l.Lat, l.Lon); err != nil {
+				return badReqf("départ du secteur : %v", err)
+			}
+		}
+	}
 	if req.PDFLayout != nil {
 		l := strings.TrimSpace(*req.PDFLayout)
 		if l != "" && !slices.Contains(model.SectorLayouts, l) {
@@ -414,6 +423,9 @@ func routeEdit(t *model.Topo, rj routeJSON, photoIDs map[string]bool) (model.Rou
 	default:
 		return model.RouteEdit{}, badReqf("voie %q : statut %q inconnu", rj.Num, rj.Status)
 	}
+	if rj.UID != "" && !model.ValidRouteID(rj.UID) {
+		return model.RouteEdit{}, badReqf("voie %q : identifiant %q invalide", rj.Num, rj.UID)
+	}
 	var warnText *string
 	if rj.Warning != nil {
 		w, err := checkWarning(fmt.Sprintf("voie %q : avertissement", rj.Num), *rj.Warning)
@@ -423,7 +435,7 @@ func routeEdit(t *model.Topo, rj routeJSON, photoIDs map[string]bool) (model.Rou
 		warnText = &w
 	}
 	re := model.RouteEdit{WarningText: warnText, Orig: rj.Orig, Route: model.Route{
-		Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
+		ID: rj.UID, Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
 		Description: rj.Description, Openers: rj.Openers, Status: rj.Status, Length: rj.Length,
 	}}
 	if rj.Pitches != nil {
@@ -557,7 +569,7 @@ func (s *scope) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 }
 
 // raiseSectorFormat : un secteur qui vient d'utiliser une nouveauté du format 3 (étiquettes de rappel, voies
-// voisines, abréviation, sous-secteurs), 4 (zoom), 6 (voies choisies) 7 (arrivée commune) ou 8 (nouveaux traits et pictogrammes des annotations) fait passer le fichier racine dont il dépend à ce format (jamais d'abaissement).
+// voisines, abréviation, sous-secteurs), 4 (zoom), 6 (voies choisies) 7 (arrivée commune) , 8 (nouveaux traits et pictogrammes des annotations) ou 9 (départ du secteur) fait passer le fichier racine dont il dépend à ce format (jamais d'abaissement).
 func (s *scope) raiseSectorFormat(site, slug string) error {
 	t, _, err := s.loadTopo()
 	if err != nil {

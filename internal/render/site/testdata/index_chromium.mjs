@@ -84,6 +84,47 @@ try {
   await P.ev(reset);
   ok('« Effacer les filtres » : tout revient, adresse nue', await P.ev(VIS) === 'Dalle,Pilier,Projet' && await P.ev(`location.search`) === '' &&
     await P.ev(`!document.querySelector('[data-hide-closed]').checked && document.querySelector('[data-grade-min]').value === ''`));
+  // carnet personnel : fenêtre d'une voie, gardé après rechargement, bilan et filtre de l'index, copie dans un fichier
+  const SECTOR = BASE + 'secteurs/a.html';
+  const logBox = name => `[...document.querySelectorAll('.route')].find(l => l.querySelector('.route-name').textContent === '${name}').querySelector('.route-log')`;
+  const tick = name => `${logBox(name)}.querySelector('input').click()`;
+  const logRoute = (name, s, n) => `(() => { ${logBox(name)}.querySelector('button').click(); const f = document.querySelector('[data-log-dialog] form'); f.querySelector('[name=s][value="${s}"]').click(); f.elements.d.value = '2026-06-01'; f.elements.n.value = ${JSON.stringify(n)}; f.requestSubmit(); })()`;
+  await P.goto(BASE + 'voies.html');
+  ok('carnet vide : ni filtre ni copie', await P.ev(`!document.querySelector('[data-logbook]').hidden && document.querySelector('[data-log-filter-box]').hidden && document.querySelector('[data-log-export]').hidden`));
+  await P.goto(SECTOR);
+  await P.ev(logRoute('Dalle', 'done', 'À vue <b>!</b>')); await P.ev(logRoute('Projet', 'todo', ''));
+  ok('carnet : fenêtre fermée, case cochée', await P.ev(`!document.querySelector('[data-log-dialog]').open && ${logBox('Dalle')}.querySelector('input').checked && !${logBox('Projet')}.querySelector('input').checked && location.pathname.endsWith('/a.html')`));
+  await P.goto(SECTOR);
+  ok('carnet : gardé après rechargement, note en texte brut', await P.ev(`${logBox('Dalle')}.textContent === '01/06/2026' && ${logBox('Projet')}.textContent === 'À faire' && ${logBox('Dalle')}.closest('.route').querySelector('.route-log-note').textContent === 'À vue <b>!</b>'`), await P.ev(`${logBox('Dalle')}.textContent`));
+  await P.ev(tick('Pilier'));
+  ok('carnet : un clic sur la case suffit, daté du jour', await P.ev(`${logBox('Pilier')}.textContent === new Date().toLocaleDateString('fr') && !document.querySelector('[data-log-dialog]').open`));
+  await P.ev(tick('Pilier'));
+  ok('carnet : décochée, retirée', await P.ev(`${logBox('Pilier')}.textContent`) === '⋯');
+  await P.ev(tick('Dalle'));
+  ok('carnet : décocher une voie qui a une note demande', await P.ev(`document.querySelector('[data-log-dialog]').open && document.querySelector('[data-log-dialog] [name=s][value=""]').checked && ${logBox('Dalle')}.querySelector('input').checked`));
+  await P.ev(`document.querySelector('[data-log-cancel]').click()`);
+  await P.goto(BASE + 'voies.html');
+  ok('carnet : bilan', /Faites : 1 · À faire : 1/.test(await P.ev(`document.querySelector('[data-log-sum]').textContent.replace(/\\s/g, ' ')`)), await P.ev(`document.querySelector('[data-log-sum]').textContent`));
+  await P.ev(set('[data-log-filter]', 'done'));
+  ok('carnet : filtre « Faites »', await P.ev(VIS) === 'Dalle' && await P.ev(`location.search`) === '?log=done', await P.ev(VIS));
+  await P.ev(set('[data-log-filter]', 'new'));
+  ok('carnet : filtre « Pas encore »', await P.ev(VIS) === 'Pilier', await P.ev(VIS));
+  await P.ev(reset);
+  // la copie part dans un fichier, puis revient dans un navigateur vidé
+  const copy = await P.ev(`(async () => { let b; const o = URL.createObjectURL; URL.createObjectURL = x => { b = x; return o.call(URL, x); }; document.querySelector('[data-log-export]').click(); URL.createObjectURL = o; return b.text(); })()`);
+  const load = txt => `(() => { const t = new DataTransfer(); t.items.add(new File([${JSON.stringify(txt)}], 'c.json')); const i = document.querySelector('[data-log-file]'); i.files = t.files; i.dispatchEvent(new Event('change')); })()`;
+  await P.ev(`localStorage.clear()`); await P.goto(BASE + 'voies.html');
+  await P.ev(load('{"v":2}')); await sleep(200);
+  ok('carnet : autre fichier refusé', await P.ev(`document.querySelector('[data-log-status]').textContent`) === 'Ce fichier n\'est pas un carnet.');
+  const o = JSON.parse(copy);
+  o.routes['vancienne'] = { s: 'done', d: '2020-05-05', n: '', name: '9 Ancienne', t: 1 };
+  o.routes.mauvaise = { s: 'pirate' };
+  await P.ev(load(JSON.stringify(o))); await sleep(200);
+  ok('carnet : copie reprise', await P.ev(`document.querySelectorAll('.log-mark').length`) === 2, await P.ev(`document.querySelector('[data-log-status]').textContent`));
+  ok('carnet : voie disparue du topo gardée', await P.ev(`!document.querySelector('[data-log-lost]').hidden && document.querySelectorAll('[data-log-lost] li').length === 1 && document.querySelector('[data-log-lost] li').textContent.startsWith('9 Ancienne')`));
+  await P.goto(SECTOR); await P.ev(logRoute('Dalle', '', ''));
+  ok('carnet : voie retirée', await P.ev(`${logBox('Dalle')}.textContent`) === '⋯');
+  await P.ev(`localStorage.clear()`);
   // lien partagé : l'état revient de l'adresse
   await P.goto(BASE + 'voies.html?gmin=5c&gv=1&open=1');
   await sleep(200);

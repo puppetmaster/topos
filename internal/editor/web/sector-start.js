@@ -19,9 +19,9 @@ async function reloadFromDisk() {
 // ce qui est sur le disque et que « Garder ma version » remplacerait (voie par voie, par identité : nom puis tracé)
 function diffWithDisk(d) {
   const lines = Autosave.diffFields(
-    { name: d.name, description: d.description || '', approach: d.approach || '', orientation: d.orientation || '', warning: d.warning || '' },
-    { name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning },
-    { name: tr('Nom du secteur'), description: tr('Description du secteur'), approach: tr('Approche'), orientation: tr('Orientation'), warning: tr('Interdiction du secteur') });
+    { name: d.name, description: d.description || '', approach: d.approach || '', orientation: d.orientation || '', foot: geoText(d.foot), warning: d.warning || '' },
+    { name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, foot: S.foot, warning: S.warning },
+    { name: tr('Nom du secteur'), description: tr('Description du secteur'), approach: tr('Approche'), orientation: tr('Orientation'), foot: tr('Départ du secteur'), warning: tr('Interdiction du secteur') });
   // appariement par identité de voie (nom, puis tracé), pas par numéro : après une renumérotation, comparer par numéro
   // listerait presque toutes les voies. En dernier recours seulement, le même numéro.
   const labels = { name: tr('nom'), grade: tr('cotation'), description: tr('description'), status: tr('statut'), length: tr('longueur'), warning: tr('interdiction'), openers: tr('ouvreurs'), pitches: tr('longueurs') };

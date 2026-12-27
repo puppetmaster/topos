@@ -1,6 +1,9 @@
 package grade
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFrenchParse(t *testing.T) {
 	sys, err := Get("french")
@@ -96,5 +99,45 @@ func TestParsedBandInBands(t *testing.T) {
 	}
 	if g, ok := ft.Parse("6A+"); !ok || g.Band != "6" {
 		t.Errorf("font 6A+ = %+v %v", g, ok)
+	}
+}
+
+// Toute l'échelle de chaque système est lue, dans l'ordre : une cotation courante refusée empêche de construire le topo.
+func TestWholeScales(t *testing.T) {
+	for name, scale := range map[string]string{
+		"uiaa": "I II III- III III+ IV- IV IV+ V- V V+ VI- VI VI+ VII- VII VII+ VIII- VIII VIII+ IX- IX IX+ X- X X+ XI- XI XI+ XII- XII XII+",
+		"yds": "5.0 5.1 5.2 5.3 5.4 5.5 5.6 5.7 5.8- 5.8 5.8+ 5.9- 5.9 5.9+ 5.10a 5.10- 5.10b 5.10 5.10c 5.10+ 5.10d 5.11a 5.11- 5.11b 5.11 5.11c 5.11+ 5.11d " +
+			"5.12a 5.12 5.12d 5.13a 5.13d 5.14a 5.14d 5.15a 5.15b 5.15 5.15c 5.15d",
+		"font": "1 2 3 3+ 4 4+ 5 5+ 6A 6A+ 6B 6B+ 6C 6C+ 7A 7A+ 7B 7B+ 7C 7C+ 8A 8A+ 8B 8B+ 8C 8C+ 9A",
+	} {
+		sys, _ := Get(name)
+		prev := 0 // un rang est toujours positif : la recherche du site écarte les autres
+		for _, s := range strings.Fields(scale) {
+			g, ok := sys.Parse(s)
+			if !ok || g.IsUnknown() || g.Rank <= prev {
+				t.Errorf("%s %s : %+v ok=%v, rang attendu au-dessus de %d", name, s, g, ok, prev)
+			}
+			prev = g.Rank
+		}
+	}
+	for name, in := range map[string][]string{
+		"uiaa": {"6+", "vii-", "VI−", "V/V+"}, "yds": {"5.10a/b", "5.9–"}, "font": {"6C/6C+", "7A/B", "7a/+"},
+	} {
+		sys, _ := Get(name)
+		for _, s := range in {
+			if g, ok := sys.Parse(s); !ok || g.IsUnknown() {
+				t.Errorf("%s : %q refusée", name, s)
+			}
+		}
+	}
+	for name, in := range map[string][]string{
+		"uiaa": {"XIII", "IIII", "0", "6a"}, "yds": {"5.16", "5.9a", "5.10e", "6a"}, "font": {"6D", "1A", "6A/zz", "/6A"},
+	} {
+		sys, _ := Get(name)
+		for _, s := range in {
+			if g, ok := sys.Parse(s); ok {
+				t.Errorf("%s : %q acceptée (%+v)", name, s, g)
+			}
+		}
 	}
 }

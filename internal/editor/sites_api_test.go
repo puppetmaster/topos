@@ -774,3 +774,27 @@ func TestTopoPageParkingAndFoot(t *testing.T) {
 	post(t, m, "/api/topo", topoBody(mdir, `,"parking":{"lat":1,"lon":2}`), 400)
 	post(t, m, "/api/topo", topoBody(mdir, `,"parking":null`), 200)
 }
+
+func TestSiteTrailAndSectorFoot(t *testing.T) {
+	s, dir := sitesServer(t, twoSiteFiles())
+	read := func(f string) string { b, _ := os.ReadFile(filepath.Join(dir, f)); return string(b) }
+	var st siteJSON
+	save := func(body string, want int) {
+		t.Helper()
+		getJSON(t, s, "/api/site/b", 200, &st)
+		post(t, s, "/api/site/b", `{"mtime":"`+itoa(st.MTime)+`","name":"Bêta"`+body+`}`, want)
+	}
+	save(`,"trail":[[47.1,4.78],[47.2,4.79]]`, 200)
+	save(``, 200) // absent : inchangé
+	if y := read("sites/b/site.yaml"); !strings.Contains(y, "trail: [[47.10000, 4.78000], [47.20000, 4.79000]]") {
+		t.Errorf("site.yaml :\n%s", y)
+	}
+	if y := read("topo.yaml"); !strings.Contains(y, "format: 9") {
+		t.Errorf("format non relevé :\n%s", y)
+	}
+	save(`,"trail":[[47.1,4.78]]`, 400)
+	save(`,"trail":[]`, 200)
+	if y := read("sites/b/site.yaml"); strings.Contains(y, "trail") {
+		t.Errorf("sentier non retiré :\n%s", y)
+	}
+}

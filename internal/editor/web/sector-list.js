@@ -217,7 +217,7 @@ async function deleteZone(name) {
   if (moved.length) body.push(h('p', null, trn(moved.length, '{0} voie tracée sur la zone revient sur la vue d\'ensemble.', '{0} voies tracées sur la zone reviennent sur la vue d\'ensemble.', moved.length)));
   if (kept.length) body.push(h('p', null, trn(kept.length, 'Sa photo, qui n\'est pas un zoom, reste dans le secteur, sans nom de zone.', 'Ses {0} photos qui ne sont pas des zooms restent dans le secteur, sans nom de zone.', kept.length)));
   if (lost) body.push(h('p', { class: 'warn' }, trn(lost, '{0} annotation dessinée sur la zone est retirée avec elle.', '{0} annotations dessinées sur la zone sont retirées avec elle.', lost)));
-  body.push(h('p', { class: 'note' }, tr('Vous pouvez annuler (Ctrl+Z).')));
+  body.push(h('p', { class: 'note' }, undoHint(tr('Vous pouvez annuler (Ctrl+Z).'))));
   const ok = await dialog({ title: tr('Supprimer la zone « {0} » ?', name), body, danger: true, confirm: tr('Supprimer la zone') });
   if (!ok) return;
   pushHistory();
@@ -692,11 +692,13 @@ function nameControls(r) {
 // Taper « 6a+ » au clavier virtuel oblige à changer de clavier : sur écran tactile, des pastilles composent la
 // cotation (chiffre, lettre, signe) dans l'échelle du topo, et rappellent celles déjà utilisées dans le secteur.
 // Elles écrivent dans le champ comme une frappe (événement input : même validation, même enregistrement).
+// Toute cotation que le pavé peut composer est acceptée par le serveur (TestGradePads). abc : chiffres qui prennent une
+// lettre (tous par défaut) ; one : une lettre ou un signe, pas les deux.
 const GRADE_PADS = {
   french: { re: /^(\d)([abc]?)(\+?)$/, bases: ['3', '4', '5', '6', '7', '8', '9'], letters: ['a', 'b', 'c'], mods: ['+'], fmt: (b, l, m) => b + l + m },
-  font: { re: /^(\d)([ABC]?)(\+?)$/i, bases: ['3', '4', '5', '6', '7', '8', '9'], letters: ['A', 'B', 'C'], mods: ['+'], fmt: (b, l, m) => b + l.toUpperCase() + m },
-  uiaa: { re: /^(\d{1,2})()([+-]?)$/, bases: ['3', '4', '5', '6', '7', '8', '9', '10', '11'], letters: [], mods: ['+', '-'], fmt: (b, l, m) => b + m },
-  yds: { re: /^5\.(\d{1,2})([abcd]?)([+-]?)$/, bases: ['5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'], letters: ['a', 'b', 'c', 'd'], mods: ['+', '-'], fmt: (b, l, m) => '5.' + b + l + m, label: b => '5.' + b },
+  font: { re: /^(\d)([ABC]?)(\+?)$/i, bases: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], abc: b => b > '2', letters: ['A', 'B', 'C'], mods: ['+'], fmt: (b, l, m) => b + l.toUpperCase() + m },
+  uiaa: { re: /^(\d{1,2})()([+-]?)$/, bases: ['3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], letters: [], mods: ['+', '-'], fmt: (b, l, m) => b + m },
+  yds: { re: /^5\.(\d{1,2})([abcd]?)([+-]?)$/, bases: ['5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'], abc: b => b.length > 1, one: true, letters: ['a', 'b', 'c', 'd'], mods: ['+', '-'], fmt: (b, l, m) => '5.' + b + l + m, label: b => '5.' + b },
 };
 
 function gradePad(inp) {
@@ -704,6 +706,7 @@ function gradePad(inp) {
   const box = h('div', { class: 'gradepad', role: 'group', 'aria-label': tr('Composer la cotation') });
   const set = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); draw(); };
   const chip = (label, on, onclick, title) => h('button', { type: 'button', class: 'gchip' + (on ? ' on' : ''), 'aria-pressed': String(!!on), title, onclick }, label);
+  const abc = b => !pad.abc || pad.abc(b);
   function draw() {
     const m = pad.re.exec(inp.value.trim()) || [];
     const [b, l, md] = [m[1] || '', m[2] || '', m[3] || ''];
@@ -713,8 +716,8 @@ function gradePad(inp) {
     box.replaceChildren(
       h('div', { class: 'grow bases' }, pad.bases.map(x => chip(pad.label ? pad.label(x) : x, x === b, () => set(pad.fmt(x, '', ''))))),
       pad.letters.length || pad.mods.length ? h('div', { class: 'grow marks' },
-        pad.letters.map(x => chip(x, l.toLowerCase() === x.toLowerCase(), () => b && set(pad.fmt(b, l.toLowerCase() === x.toLowerCase() ? '' : x, md)), b ? null : tr('choisir d\'abord le chiffre'))),
-        pad.mods.map(x => chip(x === '-' ? '−' : x, md === x, () => b && set(pad.fmt(b, l, md === x ? '' : x)), b ? null : tr('choisir d\'abord le chiffre'))),
+        (!b || abc(b) ? pad.letters : []).map(x => chip(x, l.toLowerCase() === x.toLowerCase(), () => b && set(pad.fmt(b, l.toLowerCase() === x.toLowerCase() ? '' : x, pad.one ? '' : md)), b ? null : tr('choisir d\'abord le chiffre'))),
+        pad.mods.map(x => chip(x === '-' ? '−' : x, md === x, () => b && set(pad.fmt(b, pad.one ? '' : l, md === x ? '' : x)), b ? null : tr('choisir d\'abord le chiffre'))),
         inp.value ? h('button', { type: 'button', class: 'gclear', onclick: () => set('') }, tr('Effacer')) : null) : null,
       recent.length ? h('div', { class: 'grow recent' }, h('span', { class: 'note' }, tr('Du secteur :')), recent.map(x => chip(x, false, () => set(x)))) : null);
   }

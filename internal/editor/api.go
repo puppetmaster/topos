@@ -202,6 +202,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Path: s.mustRelRoot(sec.Path), Name: sec.Name, Description: sec.Description,
 		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, PDFPhotos: sec.PDFPhotos, PageBreaks: append([]string{}, sec.PageBreaks...), Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
+	v.Foot, v.SiteParking, v.SiteFoot = locView(sec.Foot), locView(site.Parking), locView(site.Foot)
 	v.PitchPieces = th.PitchLabels()
 	v.PDFPage = pdfPageJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation}
 	for _, f := range fontFamilies(th, s.v.key) {
@@ -232,12 +233,13 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	for _, il := range sec.Illustrations {
 		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.EffPlace(), Route: il.Route, Width: il.EffWidth(), Side: il.EffSide(), URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
 	}
+	uids := t.RouteIDs()
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
 		warning := r.Warning
 		rj := routeJSON{
 			Warning: &warning, Warned: render.RouteWarned(r),
-			Orig: i, Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
+			Orig: i, UID: uids[r], Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
 			Openers: append([]string{}, r.Openers...), Status: r.Status, Length: r.Length, Pitches: []pitchJSON{},
 			Band: g.Band, Color: g.Color, Text: g.Text,
 		}
@@ -299,7 +301,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	base := t.SiteWhere(site, filepath.Base(sec.Path))
 	for _, is := range s.v.check(t) {
 		if !is.Warning && strings.HasPrefix(is.Where, base) {
-			v.Issues = append(v.Issues, is.Where+i18n.Colon(s.lang)+" "+is.Text(s.lang))
+			v.Issues = append(v.Issues, is.Place(s.lang)+i18n.Colon(s.lang)+" "+is.Text(s.lang))
 		}
 	}
 	return v
