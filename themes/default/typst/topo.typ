@@ -1371,6 +1371,19 @@
   let gap = route-gap * s
   route-entries(sec.routes, s, profile: sec-profile(sec)).map(it => measure(block(width: w, it)).height + gap).sum(default: 0pt)
 }
+// La liste tient-elle en une colonne de largeur w, à l'échelle s, dans la hauteur room ? Même réponse que
+// one-col-h(sec, s, w) <= room, mais la mesure s'arrête à la première voie qui déborde : chaque mesure reste en
+// mémoire jusqu'à la fin de la compilation, et mesurer toutes les voies de chaque essai menait un gros topo
+// au-delà de 10 Go.
+#let one-col-fits(sec, s, w, room) = {
+  let gap = route-gap * s
+  let h = 0pt
+  for it in route-entries(sec.routes, s, profile: sec-profile(sec)) {
+    h += measure(block(width: w, it)).height + gap
+    if h > room { return false }
+  }
+  true
+}
 // Évalue les variantes dans l'ordre et s'arrête à la première qui convient.
 #let first-fit(values, make) = {
   for value in values {
@@ -1746,7 +1759,10 @@
     }
     if found == none {
       // liste seule : texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
+      // en deux colonnes, la liste fait au moins la moitié de sa hauteur en une : une échelle où elle dépasse le
+      // double de la place est écartée sans la mettre en page (mesures partagées avec list-layout, même largeur)
       let ll = first-fit((1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85), s => {
+        if not one-col-fits(sec, s, colw, 2 * room) { return none }
         let l = list-layout(sec, s, colw)
         if l.h <= room { l } else { none }
       })
@@ -1765,16 +1781,26 @@
   let side = if mainp == none or lay == "split" or lay == "above" { none } else {
     let ratio = mainp.w / mainp.h
     let ph-room = ch - head-h - desc-h - wb-h - cap-h - 2mm
-    let opts = (0.30, 0.34, 0.38, 0.42, 0.46, 0.5).map(f => {
+    let room = ch - head-h - desc-h - wb-h - 2mm
+    // photo la plus large : celle de la colonne la plus étroite qui contient la liste (la largeur de la photo ne
+    // croît pas avec celle de la colonne), donc la première qui convient ; les suivantes ne sont pas essayées.
+    // Gardée si elle bat la photo au-dessus de la liste.
+    // La liste est plus haute à plus grande échelle et dans une colonne plus étroite : si elle ne tient pas à la
+    // plus petite échelle dans une largeur, aucune échelle n'y tient ; si elle ne tient pas dans la plus large,
+    // aucune largeur ne convient.
+    let widths = (0.30, 0.34, 0.38, 0.42, 0.46, 0.5)
+    let best = none
+    for f in if one-col-fits(sec, 0.85, cw * widths.last(), room) { widths } else { () } {
       let lw = cw * f
-      let sc = (1.0, 0.95, 0.9, 0.85).find(sc => one-col-h(sec, sc, lw) <= ch - head-h - desc-h - wb-h - 2mm)
-      if sc == none { none } else {
-        let pw2 = calc.min(cw - lw - gut, ph-room * ratio)
-        (lw: lw, s: sc, pw: pw2)
+      let sc = if not one-col-fits(sec, 0.85, lw, room) { none } else {
+        let big = (1.0, 0.95, 0.9).find(sc => one-col-fits(sec, sc, lw, room))
+        if big == none { 0.85 } else { big }
       }
-    }).filter(o => o != none)
-    // photo la plus large ; gardée si elle bat la photo au-dessus de la liste
-    let best = opts.fold(none, (b, o) => if b == none or o.pw > b.pw + 0.5mm { o } else { b })
+      if sc != none {
+        best = (lw: lw, s: sc, pw: calc.min(cw - lw - gut, ph-room * ratio))
+        break
+      }
+    }
     // place laissée libre par une photo étroite (haute) : la colonne de la liste s'élargit (jusqu'à 42 % de la page),
     // le reste est réparti de part et d'autre du bloc photo + liste, centré
     if best != none {
@@ -1783,7 +1809,7 @@
     }
     // liste courte : texte agrandi (jusqu'à +30 %) tant qu'elle tient dans la colonne
     if best != none {
-      let up = (1.3, 1.2, 1.1).find(sc => sc > best.s and one-col-h(sec, sc, best.lw) <= ch - head-h - desc-h - wb-h - 2mm)
+      let up = (1.3, 1.2, 1.1).find(sc => sc > best.s and one-col-fits(sec, sc, best.lw, room))
       if up != none { best.s = up }
     }
     if best != none and (want-side != "" or fit-scale == none or best.pw > cw * fit-scale) { best } else { none }

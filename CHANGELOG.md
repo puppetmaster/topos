@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Publication sur GitHub d'un gros topo coupée en cours de construction (« The runner has received a shutdown signal »,
+  code 143) : la mise en page du PDF essayait chaque largeur de colonne et chaque taille de texte en mesurant toutes les
+  voies, et Typst gardait chaque mesure en mémoire. Elle s'arrête maintenant à la première voie qui déborde et écarte les
+  essais perdus d'avance ; mise en page inchangée. Topo de 46 secteurs : 11 Go → 5,9 Go, construction 193 s → 85 s.
+
 ## [0.27.2] - 2026-12-27
 
 ### Modifié
