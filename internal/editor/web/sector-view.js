@@ -371,7 +371,7 @@ function setFullscreen(on) {
   S.fs = on;
   el.editor.classList.toggle('sfs', on);
   if (!on) setFsSide(false);
-  renderFsBtn(); syncFsBar();
+  renderFsBtn(); syncFsBar(); placeToolBox();
   const d = document, root = d.documentElement;
   if (on && !d.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   if (!on && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {});
@@ -388,6 +388,7 @@ function setFsSide(on) {
   el.editor.classList.toggle('sfs-side', on);
   el.fsInfo.setAttribute('aria-pressed', String(on));
   if (on && S.tab !== 'routes') showTab('routes');
+  placeToolBox();
 }
 const toggleFsSide = () => setFsSide(!S.fsSide);
 

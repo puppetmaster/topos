@@ -15,6 +15,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   l'éditeur. On voit ainsi que la voie la plus dure continue jusqu'au relais, au lieu de disparaître sous l'autre.
   Rien ne change quand les deux voies ont la même couleur.
 
+### Corrigé
+- Éditeur en plein écran : les outils Simplifier et Départ commun ouvraient leur panneau dans le panneau latéral, masqué
+  en plein écran, si bien qu'on ne pouvait ni régler ni appliquer. Le panneau flotte maintenant sur la photo, sans
+  changer la mise en page ; il revient dans le panneau latéral quand on ouvre Infos ou qu'on quitte le plein écran.
+
 ## [0.27.3] - 2026-12-27
 
 ### Modifié

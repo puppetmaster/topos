@@ -670,6 +670,9 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .toolbox label { margin-top: 0; }
 .toolres { margin: var(--s2) 0 0; min-height: 2.9em; font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
 .toolres[role="alert"] { color: var(--danger); font-weight: 600; }
+/* plein écran sans panneau latéral : le panneau de l'outil flotte sur la photo (comme celui des annotations) */
+.toolbox.floating { position: absolute; z-index: 6; left: 8px; top: 8px; width: 20rem; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; margin: 0; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
+.toolbox.floating .note { display: none; } /* aide déjà lisible hors plein écran : le panneau reste petit sur la photo */
 .toolbox .actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
 .form .linetools { margin-top: var(--s3); }
 
