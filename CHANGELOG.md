@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.27.1] - 2026-12-27
+
 ### Sécurité
 - Intégration continue : la clé de signature des versions Android publiées n'est plus déchiffrée pour une PR. Le code
   d'une PR (Gradle compris) ne peut plus l'emporter ni faire signer un APK non relu ; les essais de PR sont signés avec
@@ -1274,7 +1276,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.1...HEAD
+[0.27.1]: https://github.com/puppetmaster/topos/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/puppetmaster/topos/compare/v0.26.2...v0.27.0
 [0.26.2]: https://github.com/puppetmaster/topos/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/puppetmaster/topos/compare/v0.26.0...v0.26.1
