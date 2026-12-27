@@ -317,6 +317,7 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel st
 			http.Error(w, i18n.T(i18n.WriterLang(w), "vignette impossible"), http.StatusUnprocessableEntity)
 			return
 		}
+		s.warmDir(full, mediaWidth(n)) // les autres photos du dossier, à la même largeur, en arrière-plan
 		http.ServeFile(w, r, v.Path)
 		return
 	}

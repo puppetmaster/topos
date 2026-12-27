@@ -180,8 +180,9 @@ type Server struct {
 	// reprend) ou après.
 	migMu sync.RWMutex
 	cache *imgproc.Cache
-	pub   pubState // publications sur GitHub Pages (publish_api.go)
-	gh    ghState  // compte GitHub connecté (github_api.go)
+	warm  mediaWarm // photos réduites en arrière-plan (media_warm.go)
+	pub   pubState  // publications sur GitHub Pages (publish_api.go)
+	gh    ghState   // compte GitHub connecté (github_api.go)
 }
 
 // tokenCookiePrefix préfixe le cookie (HttpOnly, SameSite=Strict) qui porte le
