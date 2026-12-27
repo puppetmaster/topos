@@ -12,6 +12,7 @@ vitrine/
   style.css    le style « carnet de terrain »
   fonts/       Kalam, Open Sans et leurs licences
   img/         logo et captures
+  video/       les six vidéos (MP4 sans son, 1280 × 720) et leur image d'attente (WebP)
 ```
 
 Voir en local : `python3 -m http.server -d vitrine 8000`, puis <http://127.0.0.1:8000>.
@@ -34,7 +35,7 @@ fournisseur DNS un enregistrement `CNAME` vers `puppetmaster.github.io`, puis re
 Les liens de téléchargement visent les fichiers d'une version précise (leurs noms la contiennent). À chaque version :
 
 ```sh
-sed -i 's/0\.26\.2/0.27.0/g' vitrine/index.html vitrine/en/index.html
+sed -i 's/0\.27\.0/0.28.0/g' vitrine/index.html vitrine/en/index.html
 ```
 
 puis vérifier que les cinq liens de chaque page répondent (`curl -sIL -o /dev/null -w '%{http_code}\n' <lien>`).
@@ -58,3 +59,14 @@ for f in "$T"/cap/*.png; do cwebp -q 80 -m 6 "$f" -o "vitrine/img/$(basename "${
 Pages du PDF : `pdftoppm -r 110 -png -f <page> -l <page> <topo>.pdf …` (secteur Mur Bowie p. 19, couverture de
 Bouilland p. 27), puis `cwebp` comme ci-dessus vers `pdf-secteur.webp` et `pdf-couverture.webp`. Après tout
 changement de taille, mettre à jour `width` et `height` des `<img>`.
+
+## Refaire les vidéos
+
+Filmer l'éditeur en 1920 × 1080, sur un topo inventé, puis alléger (les six font 14 Mo ; chaque nouvelle version reste
+dans l'historique du dépôt, donc ne remplacer une vidéo que si l'écran a vraiment changé) :
+
+```sh
+ffmpeg -i film.mp4 -an -vf "scale=1280:-2:flags=lanczos,fps=15" -c:v libx264 -preset slower -crf 31 -tune animation \
+  -g 150 -pix_fmt yuv420p -movflags +faststart vitrine/video/<nom>.mp4
+ffmpeg -ss <seconde> -i film.mp4 -frames:v 1 -vf scale=960:-1 -c:v libwebp -quality 78 vitrine/video/<nom>.webp
+```
