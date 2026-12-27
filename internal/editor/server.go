@@ -579,8 +579,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	// polices de l'interface : les WOFF2 du thème embarqué (les mêmes que le site publié)
 	fonts, _ := fs.Sub(themes.FS, "default/web/assets/fonts")
-	mux.Handle("GET /_edit/fonts/", http.StripPrefix("/_edit/fonts/", editorCSP(http.FileServerFS(fonts))))
-	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(http.FileServerFS(web)))))
+	mux.Handle("GET /_edit/fonts/", http.StripPrefix("/_edit/fonts/", editorCSP(etagged(fonts, http.FileServerFS(fonts)))))
+	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(etagged(web, http.FileServerFS(web))))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
 		b = editPage(b, i18n.ReqLang(r))
@@ -793,6 +793,29 @@ func handlePictoSprite(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Content-Security-Policy", editorCSPValue)
 	_, _ = w.Write([]byte(picto.SpriteSVG()))
+}
+
+// etagged donne à chaque fichier embarqué de fsys une empreinte (ETag). Sans elle, un fichier embarqué n'a ni date ni
+// empreinte : « no-cache » faisait renvoyer chaque script en entier à chaque page, et le navigateur le recompilait (une
+// quarantaine de scripts, plus d'1 Mo, à chaque page sur téléphone). Avec elle, il répond 304 et garde son code compilé.
+func etagged(fsys fs.FS, h http.Handler) http.Handler {
+	tags := map[string]string{}
+	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if b, err := fs.ReadFile(fsys, p); err == nil {
+			sum := sha256.Sum256(b)
+			tags[p] = `"` + hex.EncodeToString(sum[:8]) + `"`
+		}
+		return nil
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if t, ok := tags[strings.TrimPrefix(r.URL.Path, "/")]; ok {
+			w.Header().Set("ETag", t) // http.FileServer le compare à If-None-Match
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 func noCache(h http.Handler) http.Handler {

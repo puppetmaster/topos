@@ -11,7 +11,10 @@ import (
 	"fmt"
 	"iter"
 	"math"
+	"reflect"
 	"slices"
+	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -739,13 +742,37 @@ func (nd *Node) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// strictDecode décode n dans v en refusant les clés inconnues.
+// strictDecode décode n dans v (pointeur vers une structure aux champs étiquetés yaml) en refusant les clés
+// inconnues. Les clés sont vérifiées sur le nœud même : le réécrire en YAML pour le relire avec KnownFields coûtait plus
+// d'un tiers du chargement d'un topo (un appel par nœud et par relais de chaque tracé).
 func strictDecode(n *yaml.Node, v any) error {
-	b, err := yaml.Marshal(n)
-	if err != nil {
-		return err
+	if n.Kind == yaml.MappingNode {
+		known := yamlKeys(reflect.TypeOf(v).Elem())
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if k := n.Content[i]; !known[k.Value] {
+				return i18n.Errorf("ligne %d : clé « %s » inconnue", k.Line, k.Value)
+			}
+		}
 	}
-	return strictUnmarshal(b, v)
+	return n.Decode(v)
+}
+
+var yamlKeysCache sync.Map // reflect.Type -> map[string]bool
+
+// yamlKeys : les clés yaml des champs de la structure t.
+func yamlKeys(t reflect.Type) map[string]bool {
+	if m, ok := yamlKeysCache.Load(t); ok {
+		return m.(map[string]bool)
+	}
+	m := map[string]bool{}
+	for i := range t.NumField() {
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("yaml"), ",")
+		if name != "" && name != "-" {
+			m[name] = true
+		}
+	}
+	yamlKeysCache.Store(t, m)
+	return m
 }
 
 // MarshalYAML écrit le nœud en style flux, poignées à 4 décimales.

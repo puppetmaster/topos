@@ -273,6 +273,7 @@
   "le titre est obligatoire": "the title is required",
   "le topo est invalide, corrigez-le avant de le convertir (croquis check) : %s": "the topo is invalid, fix it before converting it (croquis check): %s",
   "lecture de topo.yaml : %w": "reading topo.yaml: %w",
+  "ligne %d : clé « %s » inconnue": "line %d: unknown key “%s”",
   "ligne %d : %w": "line %d: %w",
   "ligne %d : couleur de bande sans « bg »": "line %d: band colour without “bg”",
   "ligne %d : nœud : %w": "line %d: node: %w",
