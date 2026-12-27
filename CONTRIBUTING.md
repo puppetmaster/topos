@@ -184,7 +184,19 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
 
 ## Publier une version
 
-Sur `main` à jour, CI verte, après avoir déplacé les lignes « Non publié » du CHANGELOG sous le nouveau numéro :
+Une PR déplace les lignes « Non publié » du CHANGELOG sous le nouveau numéro. À sa fusion, le workflow
+[release](.github/workflows/release.yml) attend la CI de `main`, puis **l'accord d'une personne** : GitHub la prévient, elle
+ouvre le run et touche « Review deployments » › « publication » › « Approve and deploy ». Il crée alors le tag, les binaires
+(Linux, macOS, Windows) et la release GitHub, et lance les workflows des paquets de bureau, de l'APK Android et des images
+Docker. Pour une version déjà fusionnée mais pas étiquetée : onglet *Actions* › *release* › *Run workflow*. Après un échec :
+« Re-run failed jobs » reprend où il s'est arrêté.
+
+Réglage à faire une fois : Settings › Environments › *New environment* « publication », cocher « Required reviewers » et y
+mettre les personnes qui peuvent publier (laisser « Prevent self-review » décoché si l'on publie seul), puis limiter
+« Deployment branches » à `main`. Sans cet accord exigé, le workflow refuse de publier.
+
+Ou depuis un ordinateur, sur `main` à jour. Le tag posé, le workflow n'a plus rien à publier : refusez sa demande d'accord
+si elle est en attente.
 
 ```bash
 task release VERSION=v0.2.0

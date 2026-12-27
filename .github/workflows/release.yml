@@ -1,0 +1,119 @@
+name: release
+
+# Publie une version sans ordinateur : la même chose que `task release`, faite par GitHub.
+# Lancé quand une nouvelle version arrive dans le CHANGELOG de main (fusion de sa PR), ou à la main (onglet Actions)
+# pour la première version du CHANGELOG si elle n'est pas encore étiquetée.
+#
+# Rien n'est publié sans l'accord d'une personne : le job « publier » attend l'approbation de l'environnement
+# « publication » (Settings › Environments, « Required reviewers »). GitHub crée un environnement absent sans aucune
+# protection : le job « version » vérifie donc d'abord que cette approbation est bien exigée, et s'arrête sinon.
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read # lire la CI de main et les règles de l'environnement
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Version à publier
+        id: v
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: scripts/release-version.sh
+      - name: Accord d'une personne exigé
+        if: steps.v.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/environments/publication" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length') || n=0
+          if ! [ "$n" -gt 0 ] 2>/dev/null; then
+            echo "::error::l'environnement « publication » n'exige l'accord de personne : voir CONTRIBUTING.md, « Publier une version »"
+            exit 1
+          fi
+      - name: CI de ce commit
+        if: steps.v.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # la CI de la même poussée peut n'apparaître qu'après quelques secondes
+          for _ in $(seq 12); do
+            n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push --json databaseId --jq length)
+            [ "$n" -gt 0 ] && break
+            sleep 10
+          done
+          [ "$n" -gt 0 ] || { echo "::error::pas de CI pour $GITHUB_SHA"; exit 1; }
+          scripts/release-ci.sh
+
+  publier:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: publication
+    permissions:
+      contents: write # tag et release
+      actions: write # lancer les workflows des paquets
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # rien d'un autre run dans les binaires publiés
+      - name: Archives
+        run: |
+          go install github.com/go-task/task/v3/cmd/task@v3.45.5
+          "$(go env GOPATH)/bin/task" dist VERSION="$VERSION"
+      # Chaque étape reprend où un essai précédent s'est arrêté (« Re-run failed jobs »).
+      - name: Tag
+        run: |
+          got=$(git ls-remote origin "refs/tags/$VERSION^{}" | cut -f1)
+          if [ -z "$got" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$VERSION" -m "croquis $VERSION" "$GITHUB_SHA"
+            git push origin "refs/tags/$VERSION"
+          elif [ "$got" != "$GITHUB_SHA" ]; then
+            echo "::error::$VERSION existe déjà, sur un autre commit ($got)"
+            exit 1
+          fi
+      - name: Release
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" --clobber -- dist/*.tar.gz dist/*.zip dist/SHA256SUMS
+          else
+            pre=()
+            case "$VERSION" in *-*) pre=(--prerelease) ;; esac
+            gh release create "$VERSION" dist/*.tar.gz dist/*.zip dist/SHA256SUMS \
+              --title "croquis $VERSION" --generate-notes --verify-tag "${pre[@]}"
+          fi
+      - name: Paquets de bureau, Android et Docker
+        run: |
+          # un tag posé avec le jeton du workflow n'en déclenche aucun autre : on les lance sur ce tag
+          for w in desktop-release android-release docker; do
+            gh workflow run "$w.yml" --ref "$VERSION"
+          done
