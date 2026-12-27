@@ -205,9 +205,6 @@ var ErrSkipCompile = errors.New("compilation inutile")
 // CoverPPI : résolution de la miniature de couverture (A4 paysage : environ 470 × 330 px).
 const CoverPPI = 40
 
-// Name implémente render.Renderer.
-func (Renderer) Name() string { return "pdf" }
-
 // Render implémente render.Renderer.
 func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	// build/pdf est recréé à chaque génération (comme build/site) : tout ce qui

@@ -31,7 +31,7 @@ title: Bouilland
 ```
 
 - Un fichier d'un **format plus récent** que celui de la version installée est refusé avec un message clair : « topo.yaml
-  est au format 99, plus récent que celui que lit cette version de croquis (format 6) : mettez croquis à jour : … » (le message
+  est au format 99, plus récent que celui que lit cette version de croquis (format 9) : mettez croquis à jour : … » (le message
   se termine par la cause : format plus récent que cette version de croquis). Sans ce
   contrôle, l'ancienne version buterait sur la première clé nouvelle avec une erreur obscure.
 - Une valeur qui n'est pas un entier de 1 ou plus est une erreur.
@@ -60,7 +60,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 |---|---|---|
 | 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
 | 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
-| 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
+| 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`), abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
 | 4 | 0.18 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
 | 5 | 0.22 | Langues publiées en plus de la langue principale (`langs:` de `topo.yaml`, voir [Traductions](#traductions)). Les fichiers de traduction eux-mêmes ne demandent aucun format : une version plus ancienne les ignore. |
 | 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |

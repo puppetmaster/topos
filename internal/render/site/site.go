@@ -144,9 +144,6 @@ type PDFSet struct {
 // BookletCoverKey : clé de Covers de la miniature du fascicule des voies choisies d'un site.
 func BookletCoverKey(slug string) string { return "choices:" + slug }
 
-// Name implémente render.Renderer.
-func (Renderer) Name() string { return "site" }
-
 // ---- rendu ----
 
 // Render implémente render.Renderer.
