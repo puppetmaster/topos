@@ -56,7 +56,7 @@ au premier lancement. Elle propose :
 
 - **Nouveau topo** : il suffit d'un titre. croquis crée le dossier, un premier site et un premier secteur, puis l'ouvre ;
 - **Ouvrir depuis un compte en ligne** (GitHub, Codeberg ou votre serveur) : reprendre un topo déjà sauvegardé en ligne (voir
-  [Publier](publier.md#ouvrir-un-topo-depuis-github-ou-codeberg)) ;
+  [Publier](publier.md#ouvrir-un-topo-depuis-un-compte-en-ligne)) ;
 - **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur la machine ;
 - **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs sites ;
 - vos **dossiers récents**.
@@ -76,11 +76,12 @@ tient en peu de lignes et n'affiche aucun chemin : passez la souris sur un nom p
 - **En tête** : le dossier ouvert (nom en gras, puis « Topo » ou « Bibliothèque »). Ce n'est pas un bouton.
 - **Les cinq derniers dossiers** ouverts, un par ligne. Au-delà, « Tous mes topos… » mène à l'accueil. Sur le réseau,
   qui n'a pas d'accueil, « N autres » déplie le reste.
-- **« N dossiers introuvables »**, replié : les dossiers disparus, avec « Les retirer de la liste ».
-- **Les actions** : « Nouveau topo… », « Ouvrir un dossier… » (absent sur le réseau), « Ouvrir depuis GitHub ou
-  Codeberg… ». Dans une bibliothèque ouverte, la première devient « Nouveau topo dans « … »… » ; le topo dans un
+- **« N dossiers introuvables »**, replié : les dossiers disparus, à retirer un par un, ou avec « Les retirer tous de la
+  liste ».
+- **Les actions** : « Nouveau topo… », « Ouvrir un dossier… » (absent sur le réseau), « Ouvrir depuis un compte
+  en ligne… ». Dans une bibliothèque ouverte, la première devient « Nouveau topo dans « … »… » ; le topo dans un
   dossier à part est alors sous « Plus ».
-- **La ligne du bas** : « Accueil » et « Plus », qui déplie « Nouvelle bibliothèque… » et « Dossier des topos… ».
+- **La ligne du bas** : « Tous mes topos » (l'accueil) et « Plus », qui déplie « Nouvelle bibliothèque… » et « Dossier des topos… ».
 
 Au clavier : ↑ et ↓ parcourent les lignes, → déplie un groupe (« Plus », dossiers introuvables), ← le referme.
 Avec `croquis serve`, le changement se fait sans redémarrer : même adresse, même accès.
@@ -110,10 +111,11 @@ Il est le même sur toutes les pages, toujours dans le même ordre :
 1. **Mes topos**, puis la navigation **Topos** et **Sites** ;
 2. l'état d'enregistrement (« Enregistré », « Enregistrement… », ou « Non enregistré : » et la raison), Annuler et
    Rétablir ;
-3. **Historique** ;
-4. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet, fichiers pour l'imprimerie ([Faire imprimer le topo](impression.md)), et **Télécharger le site…** (le site en archive zip, sans compte : voir [Héberger la page web soi-même](publier.md#héberger-la-page-web-soi-même)) ;
-5. **Publier** (sur les pages d'un topo) ;
-6. **?** : l'aide et les raccourcis ; on y choisit aussi la langue de l'interface (français ou anglais).
+3. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet, fichiers pour l'imprimerie ([Faire imprimer le topo](impression.md)), et **Télécharger le site…** (le site en archive zip, sans compte : voir [Héberger la page web soi-même](publier.md#héberger-la-page-web-soi-même)) ;
+4. **Publier** (sur les pages d'un topo) ;
+5. **Compte** : le compte GitHub ou Codeberg de cet appareil (voir [Votre compte](publier.md#votre-compte)) ;
+6. **⋯** : l'**Historique** des versions, puis **Aide et raccourcis** (touche `?`) ; on y choisit aussi la langue de
+   l'interface (français ou anglais).
 
 Il n'y a pas de bouton Enregistrer : tout s'enregistre tout seul (voir
 [Enregistrement](#enregistrement-conflits-et-historique)).
@@ -121,7 +123,7 @@ Il n'y a pas de bouton Enregistrer : tout s'enregistre tout seul (voir
 ### La langue
 
 L'interface suit la langue de l'ordinateur ou du navigateur : en anglais si c'est la sienne, en français sinon. Pour
-la changer, ouvrez l'aide (**?**) ou regardez en bas de l'accueil : la liste des langues s'y trouve, et le choix est
+la changer, ouvrez l'aide (menu ⋯, ou touche `?`) ou regardez en bas de l'accueil : la liste des langues s'y trouve, et le choix est
 gardé. En ligne de commande, `CROQUIS_LANG=en croquis serve` force l'anglais. Le PDF et la page web du topo ne
 changent pas : ils suivent la langue du topo, réglée dans ses informations.
 
@@ -132,8 +134,8 @@ Sous l'en-tête, un fil d'Ariane dit où vous êtes, et chaque niveau est un lie
 
 ### Sur petit écran
 
-Sous 900 px de large, la photo passe en haut et le panneau en bas ; une glissière règle leur partage. Sous 600 px,
-Historique et Aperçu ne gardent que leur icône. La page ne déborde jamais. Sur un téléphone, le **mode
+Sous 900 px de large, la photo passe en haut et le panneau en bas ; une glissière règle leur partage. Quand la place
+manque, les boutons de l'en-tête ne gardent que leur icône, et le compte passe dans le menu ⋯. La page ne déborde jamais. Sur un téléphone, le **mode
 terrain** sert à tracer sur place ; le reste de l'éditeur, à consulter et à faire de petites corrections.
 
 ### Tracer sur le terrain
@@ -506,7 +508,7 @@ avec deux choix : **Recharger** ou **Garder ma version** (la liste de ce qui ser
 
 ### Historique des versions
 
-Si le dossier est versionné (bouton **Historique**, « Activer l'historique », ou dépôt git existant), croquis garde chaque
+Si le dossier est versionné (menu ⋯ › **Historique**, « Activer l'historique », ou dépôt git existant), croquis garde chaque
 étape de votre travail :
 
 - une **version** est créée automatiquement après 3 minutes sans modification, avec un message qui nomme les secteurs

@@ -62,22 +62,6 @@ func Account(st *github.Store, gh *github.Client, h *http.Client) (*github.Accou
 	return a, forge.For(a, gh, h), nil
 }
 
-// AccountRepos : dépôts où le compte connecté peut écrire (nil, nil sans compte).
-func AccountRepos(ctx context.Context, st *github.Store, gh *github.Client, h *http.Client) (*github.Account, []forge.Repo, error) {
-	a, f, err := Account(st, gh, h)
-	if err != nil || a == nil {
-		return nil, nil, err
-	}
-	rs, err := f.ListRepos(ctx, a.Token)
-	var out []forge.Repo
-	for _, r := range rs {
-		if r.CanPush {
-			out = append(out, r)
-		}
-	}
-	return a, out, err
-}
-
 // CloneName : nom de dossier proposé pour un dépôt (« compte/topo-donnees » : « topo »).
 func CloneName(repo string) string {
 	n := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(repo), "/"), ".git")

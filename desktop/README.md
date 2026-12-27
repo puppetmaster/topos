@@ -58,7 +58,7 @@ Le fichier `SHA256SUMS-desktop` donne l'empreinte de chaque paquet, pour vérifi
 Au premier lancement, l'**accueil** s'ouvre :
 
 - **Nouveau topo** : donnez un titre, croquis crée le topo dans votre dossier des topos (`~/Topos`) et l'ouvre ;
-- **Ouvrir depuis GitHub ou Codeberg** : retrouver un topo déjà sauvegardé, sur une nouvelle machine ou pour
+- **Ouvrir depuis un compte en ligne** (GitHub, Codeberg) : retrouver un topo déjà sauvegardé, sur une nouvelle machine ou pour
   travailler à plusieurs ;
 - **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur votre ordinateur ;
 - **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs falaises ;

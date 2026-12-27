@@ -106,14 +106,6 @@ func WithLang(ctx context.Context, lang string) context.Context {
 	return context.WithValue(ctx, ctxKey{}, lang)
 }
 
-// FromContext : la langue portée par ctx (celle du processus sinon).
-func FromContext(ctx context.Context) string {
-	if l, ok := ctx.Value(ctxKey{}).(string); ok {
-		return l
-	}
-	return Lang()
-}
-
 // Middleware : met la langue de chaque requête (FromRequest) dans son contexte et dans
 // l'en-tête Content-Language de la réponse (WriterLang la relit : utile là où seule la
 // réponse est à portée).

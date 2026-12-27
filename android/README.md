@@ -38,15 +38,15 @@ sur une erreur, le détail s'affiche au lancement suivant, à copier pour le sig
 Si vous aviez choisi un topo ou une bibliothèque avec une version précédente, il s'ouvre comme avant, et le dossier
 qui le contient sert de dossier des topos.
 
-« Mes topos › Ouvrir depuis GitHub ou Codeberg » récupère un topo sauvegardé dans le dossier des topos ; **Publier**,
+« Mes topos › Ouvrir depuis un compte en ligne » récupère un topo sauvegardé dans le dossier des topos ; **Publier**,
 l'historique et le travail à plusieurs marchent comme sur l'ordinateur (voir [Publier et
 sauvegarder](../docs/guide/publier.md)).
 
 Le site et le PDF ne se construisent pas sur le téléphone, trop juste pour cela : **Publier** envoie vos données, et
 GitHub construit le tout en quelques minutes, même si vous fermez Croquis. L'aperçu PDF, le PDF complet et les fichiers
 pour l'imprimerie se font sur un ordinateur. Avec un compte Codeberg, l'application sauvegarde vos données ; le site se
-publie depuis un ordinateur.
- Seul l'accueil des autres versions n'existe pas sur Android.
+publie depuis un ordinateur. L'accueil des autres versions n'existe pas non plus sur Android : le menu « Mes topos » le
+remplace.
 
 ## Pour les développeurs
 
