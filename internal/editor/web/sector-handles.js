@@ -58,6 +58,15 @@ function closeTool(refocus) {
   if (refocus) { const b = $(t.opener); if (b) b.focus(); }
 }
 
+// plein écran sans le panneau latéral (masqué) : le panneau de l'outil flotte sur la photo, en haut à gauche ;
+// sinon il reste dans l'onglet des voies, au-dessus de la fiche
+function placeToolBox() {
+  const float = !!(S.fs && !S.fsSide), wrap = el.stage.parentElement;
+  el.toolBox.classList.toggle('floating', float);
+  if (float && el.toolBox.parentElement !== wrap) wrap.append(el.toolBox);
+  else if (!float && el.toolBox.nextSibling !== el.form) el.form.before(el.toolBox);
+}
+
 // ouvre le panneau : t = { kind, rid, opener (sélecteur du bouton à refocaliser), apply(), focus (élément) }
 function showTool(t, title, ...kids) {
   closeTool();
@@ -66,6 +75,7 @@ function showTool(t, title, ...kids) {
   el.toolBox.setAttribute('aria-label', title);
   el.toolBox.replaceChildren(h('h3', null, title), ...kids);
   el.toolBox.hidden = false;
+  placeToolBox();
   if (phone() && !S.fs && sheetStop === 'ferme') setSheet('apercu'); // téléphone : le panneau de l'outil est dans la feuille
   el.tabPanel.routes.scrollTop = 0;
   renderSvg();
