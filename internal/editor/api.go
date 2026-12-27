@@ -301,7 +301,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	base := t.SiteWhere(site, filepath.Base(sec.Path))
 	for _, is := range s.v.check(t) {
 		if !is.Warning && strings.HasPrefix(is.Where, base) {
-			v.Issues = append(v.Issues, is.Where+i18n.Colon(s.lang)+" "+is.Text(s.lang))
+			v.Issues = append(v.Issues, is.Place(s.lang)+i18n.Colon(s.lang)+" "+is.Text(s.lang))
 		}
 	}
 	return v

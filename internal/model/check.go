@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -102,7 +103,18 @@ func (i Issue) Line(lang string) string {
 	case i.Warning:
 		lvl = i18n.T(lang, "avertissement")
 	}
-	return fmt.Sprintf("%s: %s: %s", lvl, i.Where, i.Text(lang))
+	return fmt.Sprintf("%s: %s: %s", lvl, i.Place(lang), i.Text(lang))
+}
+
+// routeWhere : marque de l'emplacement d'une voie dans Issue.Where (« secteur.yaml voie "12" »).
+const routeWhere = " voie \""
+
+// Place : l'emplacement du problème dans lang (le mot « voie » traduit ; le reste est un nom de fichier).
+func (i Issue) Place(lang string) string {
+	if !strings.Contains(i.Where, routeWhere) {
+		return i.Where
+	}
+	return strings.Replace(i.Where, routeWhere, " "+i18n.T(lang, "voie")+" \"", 1)
 }
 
 // newIssue : un problème au message traduisible.
@@ -345,7 +357,7 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 	checkPageBreaks(c, where, s)
 	nums := map[string]bool{}
 	for _, r := range s.Routes {
-		rw := fmt.Sprintf("%s voie %q", where, r.Num)
+		rw := where + routeWhere[:len(routeWhere)-1] + strconv.Quote(r.Num) // traduit à l'affichage (Place)
 		if r.Num == "" {
 			errf(where, "voie %q sans num", r.Name)
 		}

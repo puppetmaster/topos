@@ -9,10 +9,20 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Sécurité
+- Intégration continue : la clé de signature des versions Android publiées n'est plus déchiffrée pour une PR. Le code
+  d'une PR (Gradle compris) ne peut plus l'emporter ni faire signer un APK non relu ; les essais de PR sont signés avec
+  une clé de débogage.
+- Intégration continue : les actions GitHub officielles sont épinglées par empreinte, comme les autres.
+- Outils de développement (ESLint) : dépendances mises à jour (`cross-spawn`, `minimatch`).
+
 ### Corrigé
 - Cotations UIAA et YDS : toute l'échelle est lue (I, III+, IV+, XI à XII+ ; 5.0 à 5.5, 5.9+, 5.10 sans lettre, 5.15a…). Une
   de ces cotations empêchait de construire le topo, et le pavé de cotation en proposait. Fontainebleau : 1, 2 et les
   cotations doubles (6C/6C+).
+- `croquis check` en anglais : l'emplacement d'un avertissement sur une voie disait encore « voie "12" ».
+- Éditeur, écran tactile : les fenêtres de suppression indiquent le bouton ↶ pour annuler, au lieu de Ctrl+Z.
+- Page web, carnet : le fichier enregistré porte le nom du topo, et non le titre de la page d'où il est parti.
 - Publication automatique activée depuis un ordinateur : GitHub gardait la version de croquis du jour où la case avait été
   cochée, et refusait ensuite un topo passé à un format plus récent (0.27 : format 9). Chaque envoi des données la remet
   maintenant à jour. D'ici là, décocher puis recocher la case suffit.
