@@ -37,18 +37,23 @@ func (french) Parse(s string) (Grade, bool) {
 	if isUnknownText(t) {
 		return unknown(s), true
 	}
-	first, _, _ := strings.Cut(t, "/")
-	rank, band, ok := frenchRank(strings.TrimSpace(first))
-	if !ok {
+	first, rest, alt := strings.Cut(t, "/")
+	first = strings.TrimSpace(first)
+	rank, band, ok := frenchRank(first)
+	if !ok || alt && !validAlt(first, rest) {
 		return unknown(s), false
 	}
-	if _, rest, has := strings.Cut(t, "/"); has {
-		// alternative : "c", "c+", "6a" ou le "+" implicite de "7a/+".
-		rest = strings.TrimSpace(rest)
-		shorthandPlus := rest == "+" && strings.ContainsAny(first, "abc") && !strings.HasSuffix(first, "+")
-		if _, _, ok := frenchRank(rest); !ok && !regexp.MustCompile(`^[abc]\+?$`).MatchString(rest) && !shorthandPlus {
-			return unknown(s), false
-		}
-	}
 	return Grade{Raw: s, Rank: rank, Band: band}, true
+}
+
+var altRe = regexp.MustCompile(`^[abc]\+?$`)
+
+// validAlt : seconde moitié d'une cotation double : « c », « c+ », « 6a » ou le « + » implicite de « 7a/+ ».
+func validAlt(first, rest string) bool {
+	rest = strings.TrimSpace(rest)
+	if rest == "+" {
+		return strings.ContainsAny(first, "abc") && !strings.HasSuffix(first, "+")
+	}
+	_, _, ok := frenchRank(rest)
+	return ok || altRe.MatchString(rest)
 }
