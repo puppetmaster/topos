@@ -384,6 +384,56 @@ func (s *scope) installAuto(ctx context.Context, acct *github.Account, t *model.
 	return 200, nil
 }
 
+// refreshWorkflows remet à jour, avant un envoi des données, la version de croquis que cite chaque workflow de publication
+// du dépôt : sans cela, GitHub garderait celle du jour où la case a été cochée, et refuserait un topo passé depuis à un
+// format plus récent. Jamais plus ancienne ; « main » et un workflow d'une autre origine ne sont pas touchés. Un refus
+// n'empêche pas l'envoi.
+func (s *Server) refreshWorkflows(ctx context.Context, repo *history.Repo) error {
+	acct := s.gh.account()
+	if _, _, ok := s.gh.repoOf(repo.Remote()); !ok || acct == nil || s.gh.forge(acct).Kind() != forge.KindGitHub {
+		return nil
+	}
+	files, err := filepath.Glob(filepath.Join(repo.Root, ".github", "workflows", "topo-site-*.yml"))
+	if err != nil {
+		return err
+	}
+	news := map[string][]byte{}
+	for _, f := range files {
+		cur, err := os.ReadFile(f) //nolint:gosec // workflow du dépôt des données
+		if err != nil {
+			return err
+		}
+		m := wfRefRe.FindSubmatch(cur)
+		if m == nil || !newerRef(s.opts.Version, string(m[1])) || !bytes.Contains(cur, []byte("repository: puppetmaster/topos\n")) {
+			continue
+		}
+		b := bytes.ReplaceAll(cur, []byte("Extraire topo ("+string(m[1])+")"), []byte("Extraire topo ("+s.opts.Version+")"))
+		news[f] = bytes.ReplaceAll(b, m[0], bytes.Replace(m[0], m[1], []byte(s.opts.Version), 1))
+	}
+	if len(news) == 0 {
+		return nil
+	}
+	// sans ce droit, GitHub refuserait tout l'envoi
+	scopes, err := s.gh.cfg.Client.Scopes(ctx, acct.Token)
+	if err != nil {
+		return err
+	}
+	if !github.HasScope(scopes, "workflow") {
+		return i18n.New("votre connexion GitHub date d'avant cette option : déconnectez-vous puis reconnectez-vous (droit « workflow »)")
+	}
+	paths := make([]string, 0, len(news))
+	for f, b := range news {
+		if err := os.WriteFile(f, b, 0o644); err != nil { //nolint:gosec // mêmes droits que les autres fichiers du dépôt
+			return err
+		}
+		paths = append(paths, f)
+	}
+	if _, err := repo.Commit("Publication automatique du site : croquis "+s.opts.Version, s.author(), paths...); err != nil && !errors.Is(err, history.ErrNothing) {
+		return err
+	}
+	return nil
+}
+
 var wfRefRe = regexp.MustCompile(`(?m)^ +ref: (main|v[0-9]+\.[0-9]+\.[0-9]+)$`)
 
 // newerRef : version a de topo plus récente que b (vX.Y.Z ; faux si l'une n'en est pas une).

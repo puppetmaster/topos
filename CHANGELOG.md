@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Publication automatique activée depuis un ordinateur : GitHub gardait la version de croquis du jour où la case avait été
+  cochée, et refusait ensuite un topo passé à un format plus récent (0.27 : format 9). Chaque envoi des données la remet
+  maintenant à jour. D'ici là, décocher puis recocher la case suffit.
+
 ## [0.27.0] - 2026-12-27
 
 ### Ajouté
