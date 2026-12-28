@@ -96,8 +96,11 @@ try {
   const sel = () => P.ev(`(()=>{const S=${E}.S, r=S.routes.find(x=>x.id===S.sel); return r ? { num:r.num, name:r.name, grade:r.grade, pts:r.line ? r.line.points : [] } : null;})()`);
   const count = () => P.ev(`${E}.S.routes.length`);
   const m0 = await count();
+  const sel0 = await P.ev(`${E}.S.sel`);
   ok('terrain : pas de second bouton hors du plein écran', await P.ev(`document.querySelector('#f-field').offsetWidth`) === 0);
   ok('terrain : le bouton plein écran ouvre le mode', await tapOn('#f-fs') && await P.ev(`${E}.S.field && !document.querySelector('#f-fieldcard').hidden`));
+  ok('terrain : la voie choisie avant le reste', sel0 != null && await P.ev(`${E}.S.sel`) === sel0, String(sel0));
+  await tapOn('#f-field-next');
   ok('terrain : la photo garde plus de la moitié de l\'écran', await P.ev(`document.querySelector('#stage').clientHeight`) > 812 / 2);
   await swipe(0.93, 0.15, 0.94, 0.88); // du haut vers le bas
   let r = await sel();

@@ -378,7 +378,7 @@ function setFullscreen(on) {
   // la zone de la photo change de taille : ResizeObserver › reframe
 }
 
-const toggleFullscreen = () => { if (!S.fs && fieldFit() && fieldPref() !== 'outils') setField(true); else setFullscreen(!S.fs); };
+const toggleFullscreen = () => { if (!S.fs && fieldFit() && fieldPref() !== 'outils') fieldOpen(); else setFullscreen(!S.fs); };
 
 // Plein écran : la photo ne change jamais de taille pour montrer les infos de la voie.
 // - Infos (S.fsCard) : la fiche courte (nom, cotation, longueur, statut) prend la place de Photos et du zoom dans la

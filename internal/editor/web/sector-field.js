@@ -18,11 +18,12 @@ function fieldPref(v) {
   return null;
 }
 function fieldTools() { fieldPref('outils'); setFullscreen(true); }
-function fieldGuide() { // la voie choisie le reste
+function fieldOpen() { // la voie choisie le reste
   const r = selRoute();
-  fieldPref('terrain'); setField(true);
+  setField(true);
   if (r) fieldPick(r);
 }
+function fieldGuide() { fieldPref('terrain'); fieldOpen(); }
 
 let fieldQueued = false, fieldKey = '';
 
