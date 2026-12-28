@@ -16,6 +16,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   autre que l'effilée est enregistrée.
 
 ### Modifié
+- Éditeur, photo zoomée : un relais devient un petit point noir au lieu de son symbole agrandi, qui cachait le bout du
+  tracé. Le symbole revient en dézoomant ; le PDF et la page web ne changent pas.
 - Tronçon commun de deux voies de couleurs différentes (une voie qui en rejoint une autre, ou une variante qui part
   d'une voie) : il est maintenant dessiné en tirets alternés des deux couleurs, sur le site, dans le PDF et dans
   l'éditeur. On voit ainsi que la voie la plus dure continue jusqu'au relais, au lieu de disparaître sous l'autre.
@@ -66,6 +68,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   utilise se publie sous la licence de votre choix.
 
 ### Corrigé
+- Éditeur, zoom sur téléphone ou gros secteur : pendant le geste, le tracé grossissait en se pixellisant et les poignées
+  devenaient énormes. Il est maintenant redessiné en cours de route.
 - Cotations UIAA et YDS : toute l'échelle est lue (I, III+, IV+, XI à XII+ ; 5.0 à 5.5, 5.9+, 5.10 sans lettre, 5.15a…). Une
   de ces cotations empêchait de construire le topo, et le pavé de cotation en proposait. Fontainebleau : 1, 2 et les
   cotations doubles (6C/6C+).
