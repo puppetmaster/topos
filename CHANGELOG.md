@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.29.1] - 2026-12-28
+
 ### Ajouté
 - Voie à cheval sur deux niveaux (6c/7a, 8c+/9a) : son tracé passe en dégradé de la couleur du premier, au pied, à celle du
   second, au sommet, et le liseré de sa pastille aussi ; sur la photo, chaque moitié de la cotation est écrite dans sa
@@ -1372,7 +1374,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.29.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.29.1...HEAD
+[0.29.1]: https://github.com/puppetmaster/topos/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/puppetmaster/topos/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/puppetmaster/topos/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/puppetmaster/topos/compare/v0.27.3...v0.28.0
