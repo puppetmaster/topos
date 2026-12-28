@@ -77,11 +77,13 @@ function scheduleZoomSvg() {
   zoomSvgT = setTimeout(redraw, 150);
 }
 
-// Gros plan : le symbole d'un relais, qui grossit avec la photo, cacherait le bout du tracé qu'on ajuste. Dès qu'on a
-// zoomé et qu'il dépasse BELAY_MAX pixels à l'écran, un point noir de taille constante le remplace (éditeur seulement).
+// Gros plan : le symbole d'un relais, qui grossit avec la photo, cacherait le bout du tracé qu'on ajuste. Pendant qu'on
+// trace (outils Tracer et Relais, poignée tenue), dès qu'on a zoomé et qu'il dépasse BELAY_MAX pixels à l'écran, un point
+// noir de taille constante le remplace ; la voie tracée, il reprend sa forme (éditeur seulement).
 const BELAY_MAX = 22;
 function belayAsDot(bsz) {
-  return bsz * S.view.s > BELAY_MAX && !!stageWH && S.view.s > fitView(stageWH.w, stageWH.h).s * 1.2;
+  const tracing = S.mode === 'draw' || S.mode === 'belay' || !!S.dragHandle;
+  return tracing && bsz * S.view.s > BELAY_MAX && !!stageWH && S.view.s > fitView(stageWH.w, stageWH.h).s * 1.2;
 }
 const belayDot = (x, y, k) => sv('circle', { class: 'belaydot', cx: x, cy: y, r: 3.5 * k, fill: '#111', stroke: '#fff', 'stroke-width': 1.2 * k, 'pointer-events': 'none' });
 

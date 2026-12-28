@@ -2845,5 +2845,7 @@
   "Vos modifications ne sont pas encore enregistrées : mise à jour remise à plus tard.": "Your changes aren't saved yet: update postponed.",
   " Version du {0}.": " Version from {0}.",
   "Mise à jour du topo…": "Updating the topo…",
-  "Une version plus récente existe : téléchargement…": "A newer version exists: downloading…"
+  "Une version plus récente existe : téléchargement…": "A newer version exists: downloading…",
+  "Mise à jour impossible : reconnectez votre compte.": "Can't update: reconnect your account.",
+  " La connexion de croquis à votre compte n'est plus valable.": " croquis's connection to your account is no longer valid."
 }

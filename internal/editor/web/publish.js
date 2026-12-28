@@ -564,6 +564,8 @@ function syncView(p) {
   if (p.phase === 'download') return { kind: 'busy', text: tr('Une version plus récente existe : téléchargement…'), more: seen };
   if (p.phase === 'merge') return { kind: 'busy', text: latest ? tr('Mise à jour vers la version du {0}{1}…', latest, by) : tr('Mise à jour du topo…') };
   if (p.conflict) return { kind: 'conflict', text: tr('Ce topo n\'est pas à jour : les mêmes passages ont été modifiés ici et ailleurs.'), more: seen, act: { label: tr('Choisir quoi garder'), onclick: () => publishDialog() } };
+  // compte déconnecté ou jeton refusé : rien ne se met à jour tant qu'on ne s'est pas reconnecté (« Publier » s'en charge)
+  if (p.error && p.auth) return { kind: 'error', text: tr('Mise à jour impossible : reconnectez votre compte.'), more: tr(' La connexion de croquis à votre compte n\'est plus valable.') + seen, title: p.error, act: { label: tr('Se reconnecter'), onclick: () => publishDialog() } };
   if (p.error) return SYNC.closed ? null : { kind: 'error', text: tr('Impossible de vérifier si ce topo est à jour.'), more: seen, title: p.error, act: { label: tr('Réessayer'), onclick: () => syncNow(false) }, close: true };
   if (p.behind > 0) return { kind: 'behind', text: tr('Ce topo n\'est pas à jour.'), more: seen + (latest ? tr(' La plus récente date du {0}{1}.', latest, by) : ''), act: { label: tr('Mettre à jour'), onclick: () => syncNow(true) } };
   if (Date.now() < SYNC.done) return { kind: 'ok', text: '✓ ' + tr('Topo à jour'), more: (mine ? tr(' : version du {0}', mine) : '') };
@@ -603,6 +605,7 @@ function syncPaint(el) {
 }
 // save : « Mettre à jour » : vos modifications en cours sont d'abord enregistrées (rien n'est envoyé).
 async function syncNow(save) {
+  SYNC.closed = false; // demandée : son échec se voit, même si le bandeau avait été fermé
   if (save && !(await flushAll())) { toast(tr('Vos modifications ne sont pas encore enregistrées : mise à jour remise à plus tard.'), 'err'); return; }
   try { await jsonPost('/api/github/data/pull', { save }); } catch (e) { if (save) toast(e.message, 'err'); }
 }

@@ -118,10 +118,14 @@ try {
   const b0 = await belays(), stz = await box('#stage');
   for (let i = 0; i < 6; i++) { await P.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: stz.x + stz.w / 2, y: stz.y + stz.h / 2, deltaX: 0, deltaY: -300 }); await sleep(80); }
   await sleep(400);
-  const b1 = await belays();
+  const bz = await belays(); // en gros plan, voie déjà tracée : le relais garde sa forme
+  await P.ev(`setMode('belay')`); await sleep(300);
+  const b1 = await belays(); // pendant qu'on trace : un petit point
+  await P.ev(`setMode('select')`); await sleep(300);
+  const b3 = await belays(); // le tracé fini : sa forme revient
   await P.press('f'); await sleep(500);
   const b2 = await belays();
-  ok('relais : symbole à la vue ajustée, petit point en gros plan', b0.sym > 0 && b0.dot === 0 && b1.sym === 0 && b1.dot === b0.sym && b1.w < 12 && b2.sym === b0.sym && b2.dot === 0, JSON.stringify([b0, b1, b2]));
+  ok('relais : symbole à la vue ajustée et voie tracée, petit point en gros plan pendant le tracé', b0.sym > 0 && b0.dot === 0 && bz.sym === b0.sym && bz.dot === 0 && b1.sym === 0 && b1.dot === b0.sym && b1.w < 12 && b3.sym === b0.sym && b3.dot === 0 && b2.sym === b0.sym && b2.dot === 0, JSON.stringify([b0, bz, b1, b3, b2]));
   ok('trait : largeur limitée à l\'écran en gros plan, inchangée à la vue ajustée', b1.z > 3 * b0.z && b1.line <= Math.max(7, b0.line) + 0.1 && Math.abs(b2.line - b0.line) < 0.01, [b0, b1, b2].map(b => b.line.toFixed(1) + ' px').join(', '));
   // appareil lent (rendu coûteux) : le tracé est redessiné en cours de geste, sinon tout grossit, pixellisé, jusqu'à la fin
   let drift = 1, layered = false;
