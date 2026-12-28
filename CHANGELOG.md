@@ -15,6 +15,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « Mettre à jour », qui n'envoie rien.
 
 ### Modifié
+- Pavé de cotation : un vrai petit clavier, avec « / » pour les cotations doubles (6a/b, 6c/7a) et une touche pour effacer
+  le dernier signe, dans les quatre systèmes de cotation.
 - Éditeur sur téléphone : un seul bouton, le plein écran, sur la photo. Il ouvre le mode terrain ; « Tous les outils » passe
   à la barre complète sans quitter le plein écran, « Terrain » en revient, et le bouton rouvre celui qui a servi en dernier.
 

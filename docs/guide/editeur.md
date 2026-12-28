@@ -472,8 +472,8 @@ et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (mai
 - **Plein écran** (`E`) : la photo seule. Sur téléphone, il s'ouvre en mode terrain (voir plus haut), puis **Tous les outils**. La barre du bas reprend celle du mode normal (Photos, zoom), avec en plus
   ‹ voie › (sur téléphone, il y est toujours : la liste est sous la photo), Annuler, Rétablir et **Infos** : la fiche courte de la voie (nom, cotation, longueur, statut) prend la place de Photos et du zoom dans la barre ; son bouton **Tout** pose la fiche complète et les onglets du secteur par-dessus la photo (en volet sous la photo sur téléphone, réglable à la poignée). La photo ne change jamais de taille : elle glisse juste ce qu'il faut pour que la voie reste visible.
   Le zoom est gardé d'un mode à l'autre ; une photo vue en entier est réajustée en douceur.
-- **Pavé de cotation** : sur écran tactile, des pastilles composent la cotation (chiffre, lettre, signe) et rappellent
-  celles déjà utilisées dans le secteur.
+- **Pavé de cotation** : sur écran tactile, un petit clavier compose la cotation (chiffre, lettre, signe, et « / » pour une
+  cotation double comme 6a/b ou 6c/7a) et rappelle celles déjà utilisées dans le secteur.
 - **Application Android** : le bouton Retour défait d'abord ce qui est ouvert (menu, panneau, tracé en cours…), puis
   revient à la page précédente.
 

@@ -128,7 +128,7 @@ function fieldRouteCard(r) {
     gradePad(grade),
     h('div', { class: 'fieldbtns' },
       h('button', { class: 'btn', type: 'button', id: 'f-field-redraw', onclick: fieldRedraw }, tr('Refaire')),
-      h('button', { class: 'btn danger', type: 'button', id: 'f-field-del', onclick: async () => { await deleteRoute(); if (S.field && S.sel == null) fieldNext(); } }, tr('Supprimer')),
+      h('button', { class: 'btn danger icon', type: 'button', id: 'f-field-del', title: tr('Supprimer'), 'aria-label': tr('Supprimer'), onclick: async () => { await deleteRoute(); if (S.field && S.sel == null) fieldNext(); } }, svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })])),
       h('button', { class: 'btn primary grow1', type: 'button', id: 'f-field-next', onclick: fieldNext }, tr('Voie suivante')))];
 }
 
@@ -160,6 +160,8 @@ function renderField() {
   const r = selRoute(), a = document.activeElement;
   const base = [step, S.photoId, S.sel, S.photos.length].join('|');
   // saisie en cours dans la carte : elle reste en place ; sinon elle suit tout changement (annulation comprise)
+  const gi = /** @type {HTMLInputElement | null} */ (el.fieldCard.querySelector('#f-field-grade'));
+  if (fieldKey.startsWith(base + '|') && gi && r && gi.value === r.grade + '/') return; // « 6a/ » attend sa suite (gradePad)
   if (fieldKey.startsWith(base + '|') && a instanceof HTMLInputElement && el.fieldCard.contains(a)) return;
   const key = base + '|' + (step === 'route' ? JSON.stringify([r.num, r.name, r.grade, r.color]) : step === 'points' ? r.line.points.length : S.routes.map(x => [x.id, x.num, x.name, x.color, !!x.line].join()).join(';'));
   if (key === fieldKey) return;

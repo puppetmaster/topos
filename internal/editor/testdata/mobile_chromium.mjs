@@ -107,6 +107,13 @@ try {
   await P.ev(`(()=>{const i=document.querySelector('#f-field-name'); i.focus(); i.value='Voie du terrain'; i.dispatchEvent(new Event('input',{bubbles:true})); i.blur(); return true;})()`); await sleep(200);
   r = await sel();
   ok('terrain : nom et cotation', r.name === 'Voie du terrain' && r.grade === '6b', JSON.stringify([r.name, r.grade]));
+  const key = k => tapOn(`#f-fieldcard .gchip[data-key="${k}"]`), shown = () => P.ev(`document.querySelector('#f-field-grade').value`);
+  await key('/');
+  ok('pavé : « 6b/ » montré, pas encore enregistré', await shown() === '6b/' && (await sel()).grade === '6b', await shown() + ' ' + (await sel()).grade);
+  await key('c');
+  ok('pavé : cotation double', (await sel()).grade === '6b/c' && await shown() === '6b/c', (await sel()).grade);
+  await key('<');
+  ok('pavé : effacer revient en arrière', (await sel()).grade === '6b' && await shown() === '6b', (await sel()).grade);
   await tapOn('#f-field-next');
   ok('terrain : prêt pour la voie suivante', await sel() === null && await P.ev(`${E}.S.mode`) === 'draw');
   // deux doigts, le premier ayant un peu bougé : un zoom, jamais un trait

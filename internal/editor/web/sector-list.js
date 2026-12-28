@@ -689,37 +689,83 @@ function nameControls(r) {
 }
 
 // ----- pavé de cotation (écran tactile) -----
-// Taper « 6a+ » au clavier virtuel oblige à changer de clavier : sur écran tactile, des pastilles composent la
-// cotation (chiffre, lettre, signe) dans l'échelle du topo, et rappellent celles déjà utilisées dans le secteur.
-// Elles écrivent dans le champ comme une frappe (événement input : même validation, même enregistrement).
-// Toute cotation que le pavé peut composer est acceptée par le serveur (TestGradePads). abc : chiffres qui prennent une
-// lettre (tous par défaut) ; one : une lettre ou un signe, pas les deux.
+// Taper « 6a+ » au clavier virtuel oblige à changer de clavier : sur écran tactile, un petit clavier compose la cotation
+// (chiffre, lettre, signe, « / » pour une cotation double) dans l'échelle du topo, et rappelle celles déjà utilisées dans
+// le secteur. Il écrit dans le champ comme une frappe (événement input : même validation, même enregistrement).
+// Tout ce que le pavé peut composer est accepté par le serveur (TestGradePads, qui essaie toutes les suites de touches).
+// rows : les touches ; « < » efface le dernier signe. abc : chiffres qui prennent une lettre (tous par défaut) ;
+// one : une lettre ou un signe, pas les deux.
 const GRADE_PADS = {
-  french: { re: /^(\d)([abc]?)(\+?)$/, bases: ['3', '4', '5', '6', '7', '8', '9'], letters: ['a', 'b', 'c'], mods: ['+'], fmt: (b, l, m) => b + l + m },
-  font: { re: /^(\d)([ABC]?)(\+?)$/i, bases: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], abc: b => b > '2', letters: ['A', 'B', 'C'], mods: ['+'], fmt: (b, l, m) => b + l.toUpperCase() + m },
-  uiaa: { re: /^(\d{1,2})()([+-]?)$/, bases: ['3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], letters: [], mods: ['+', '-'], fmt: (b, l, m) => b + m },
-  yds: { re: /^5\.(\d{1,2})([abcd]?)([+-]?)$/, bases: ['5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'], abc: b => b.length > 1, one: true, letters: ['a', 'b', 'c', 'd'], mods: ['+', '-'], fmt: (b, l, m) => '5.' + b + l + m, label: b => '5.' + b },
+  french: { re: /^(\d)([abc]?)(\+?)$/, rows: ['3 4 5 6 7 8 9', 'a b c + / <'], fmt: (b, l, m) => b + l + m },
+  font: { re: /^(\d)([ABC]?)(\+?)$/i, abc: b => b > '2', rows: ['1 2 3 4 5', '6 7 8 9 <', 'A B C + /'], fmt: (b, l, m) => b + l.toUpperCase() + m },
+  uiaa: { re: /^(\d{1,2})()([+-]?)$/, rows: ['3 4 5 6 7', '8 9 10 11 12', '- + / <'], fmt: (b, l, m) => b + m },
+  yds: { re: /^5\.(\d{1,2})([abcd]?)([+-]?)$/, abc: b => b.length > 1, one: true, rows: ['5 6 7 8 9 10', '11 12 13 14 15 <', 'a b c d - + /'], fmt: (b, l, m) => (b ? '5.' + b : '') + l + m, label: b => '5.' + b },
 };
+// gradeHalves : [première, seconde] moitié d'une cotation, chacune { b, l, m } (chiffre, lettre, signe) ; seconde null
+// sans « / ». La seconde peut n'avoir qu'une lettre ou un « + » (6a/b, 7a/+).
+function gradeHalves(pad, v) {
+  const [x, y] = v.trim().split('/');
+  const full = t => { const m = pad.re.exec(t || ''); return m ? { b: m[1], l: m[2] || '', m: m[3] || '' } : null; };
+  const a = full(x);
+  if (!a) return [{ b: '', l: '', m: '' }, null];
+  if (y === undefined) return [a, null];
+  const short = /^([a-d]?)(\+?)$/i.exec(y);
+  return [a, full(y) || (short ? { b: '', l: short[1], m: short[2] } : { b: '', l: '', m: '' })];
+}
+// gradeKey : la cotation v après la touche k ; null si la touche n'a pas de sens ici (grisée). « 6a/ » attend sa suite.
+function gradeKey(pad, v, k) {
+  const [a, b] = gradeHalves(pad, v), h = b || a;
+  const out = n => { const t = x => pad.fmt(x.b, x.l, x.m); return b ? t(a) + '/' + t(n) : t(n); };
+  if (k === '<') {
+    if (!v) return null;
+    const n = h.m ? { ...h, m: '' } : h.l ? { ...h, l: '' } : { b: '', l: '', m: '' };
+    return b && !n.b && !n.l && !n.m ? pad.fmt(a.b, a.l, a.m) : n.b || b ? out(n) : ''; // seconde moitié vidée : le « / » part avec
+  }
+  if (k === '/') return !a.b ? null : b ? pad.fmt(a.b, a.l, a.m) : v.trim() + '/';
+  if (/^\d/.test(k)) { // seconde moitié : le même chiffre ou le suivant (6a/6b, 6c/7a)
+    if (b && +k !== +a.b + 1 && (k !== a.b || (pad.abc && !pad.abc(k)))) return null;
+    return out({ b: k, l: '', m: '' });
+  }
+  if (/^[a-d]$/i.test(k)) {
+    if (h.b ? pad.abc && !pad.abc(h.b) : !(b && a.l)) return null;
+    const same = h.l.toLowerCase() === k.toLowerCase();
+    return out({ b: h.b, l: same ? '' : k, m: pad.one ? '' : same && !h.b ? '' : h.m });
+  }
+  if (!h.b && !(b && (h.l ? !pad.one : k === '+' && a.l && !a.m && !pad.one))) return null; // « + » seul : 7a/+
+  return out({ b: h.b, l: pad.one ? '' : h.l, m: h.m === k ? '' : k });
+}
 
 function gradePad(inp) {
   const pad = GRADE_PADS[(topo && topo.grading) || 'french'] || GRADE_PADS.french;
   const box = h('div', { class: 'gradepad', role: 'group', 'aria-label': tr('Composer la cotation') });
-  const set = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); draw(); };
-  const chip = (label, on, onclick, title) => h('button', { type: 'button', class: 'gchip' + (on ? ' on' : ''), 'aria-pressed': String(!!on), title, onclick }, label);
-  const abc = b => !pad.abc || pad.abc(b);
+  const write = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); draw(); };
+  // « 6a/ » n'est pas encore une cotation : montré dans le champ, enregistré avec sa suite
+  const press = k => { const v = gradeKey(pad, inp.value, k); if (v === null) return; if (v.endsWith('/')) { inp.value = v; draw(); } else write(v); };
+  const NAMES = { '<': tr('Effacer le dernier signe'), '/': tr('Cotation double : 6a/b, 6c/7a') };
+  const bksp = () => svgIco([sv('path', { d: 'M5.5 3.5H14v9H5.5L1.5 8zM7.5 6l4 4M11.5 6l-4 4' })]);
+  const keys = [];
+  const rows = pad.rows.map(row => h('div', { class: 'gkeys' }, row.split(' ').map(k => {
+    const digit = /^\d/.test(k);
+    const b = h('button', { type: 'button', class: 'gchip' + (digit ? '' : ' mark') + (k === '<' ? ' del' : ''), 'data-key': k, title: NAMES[k] || null, 'aria-label': NAMES[k] || null, onclick: () => press(k) },
+      k === '<' ? bksp() : k === '-' ? '−' : digit && pad.label ? pad.label(k) : k);
+    keys.push([k, b]);
+    return b;
+  })));
+  const recent = h('div', { class: 'grecent', role: 'group', 'aria-label': tr('Cotations du secteur') });
+  box.append(...rows, recent);
   function draw() {
-    const m = pad.re.exec(inp.value.trim()) || [];
-    const [b, l, md] = [m[1] || '', m[2] || '', m[3] || ''];
-    const used = new Map();
-    for (const r of S.routes) if (r.grade && r.grade !== inp.value.trim()) used.set(r.grade, (used.get(r.grade) || 0) + 1);
-    const recent = [...used].sort((x, y) => y[1] - x[1]).slice(0, 8).map(x => x[0]).sort((x, y) => x.localeCompare(y, 'fr', { numeric: true }));
-    box.replaceChildren(
-      h('div', { class: 'grow bases' }, pad.bases.map(x => chip(pad.label ? pad.label(x) : x, x === b, () => set(pad.fmt(x, '', ''))))),
-      pad.letters.length || pad.mods.length ? h('div', { class: 'grow marks' },
-        (!b || abc(b) ? pad.letters : []).map(x => chip(x, l.toLowerCase() === x.toLowerCase(), () => b && set(pad.fmt(b, l.toLowerCase() === x.toLowerCase() ? '' : x, pad.one ? '' : md)), b ? null : tr('choisir d\'abord le chiffre'))),
-        pad.mods.map(x => chip(x === '-' ? '−' : x, md === x, () => b && set(pad.fmt(b, pad.one ? '' : l, md === x ? '' : x)), b ? null : tr('choisir d\'abord le chiffre'))),
-        inp.value ? h('button', { type: 'button', class: 'gclear', onclick: () => set('') }, tr('Effacer')) : null) : null,
-      recent.length ? h('div', { class: 'grow recent' }, h('span', { class: 'note' }, tr('Du secteur :')), recent.map(x => chip(x, false, () => set(x)))) : null);
+    const v = inp.value.trim(), [a, second] = gradeHalves(pad, v), cur = second || a;
+    for (const [k, b] of keys) {
+      const on = k === '/' ? !!second : k !== '<' && (k === cur.b || k === cur.m || k.toLowerCase() === cur.l.toLowerCase());
+      b.classList.toggle('on', on);
+      if (k !== '<') b.setAttribute('aria-pressed', String(on));
+      b.disabled = gradeKey(pad, v, k) === null;
+    }
+    const used = new Map(), color = new Map();
+    for (const r of S.routes) if (r.grade && r.grade !== v) { used.set(r.grade, (used.get(r.grade) || 0) + 1); color.set(r.grade, r.color); }
+    const list = [...used].sort((x, y) => y[1] - x[1]).slice(0, 8).map(x => x[0]).sort((x, y) => x.localeCompare(y, 'fr', { numeric: true }));
+    recent.hidden = !list.length;
+    recent.replaceChildren(h('span', { class: 'note' }, tr('Du secteur :')), ...list.map(x => h('button', { type: 'button', class: 'gused', onclick: () => write(x) }, h('span', { class: 'gdot', 'aria-hidden': 'true', style: { background: color.get(x) } }), x)));
   }
   inp.addEventListener('input', ev => { if (ev.isTrusted) draw(); });
   // replié tant qu'on ne touche pas la cotation : il s'ouvre avec le champ, reste ouvert tant qu'on touche le champ ou
@@ -730,6 +776,7 @@ function gradePad(inp) {
     const t = ev.target;
     if (t === inp || box.contains(t) || (ev.type === 'focusin' && !(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement))) return;
     box.classList.remove('open');
+    if (inp.value.endsWith('/')) { inp.value = inp.value.slice(0, -1); draw(); } // « 6a/ » laissé sans suite : 6a, déjà enregistré
   };
   document.addEventListener('pointerdown', away, true);
   document.addEventListener('focusin', away, true);

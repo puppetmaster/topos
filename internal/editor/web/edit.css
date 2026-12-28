@@ -1682,17 +1682,24 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 /* pavé de cotation (sector-list.js, gradePad) : écran tactile seulement ; au clavier, la saisie directe va plus vite */
 .gradepad { display: none; }
 @media (pointer: coarse) {
-  /* replié tant qu'on ne touche pas le champ Cotation ; ouvert, un encadré : les chiffres en cases égales, puis lettres
-     et +, « Effacer » en lien ; le choix en cours en contour bleu, pas en aplat */
-  .gradepad.open { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s2); padding: var(--s2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface2); }
-  .gradepad .grow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .gradepad .grow.bases { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.4rem, 1fr)); }
-  .gradepad .gchip { min-width: 2.75rem; min-height: 2.6rem; padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: inherit; font: inherit; font-size: 1.05rem; font-weight: 600; }
-  .gradepad .grow.bases .gchip { min-width: 0; }
-  .gradepad .gchip.on { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--link); }
-  .gradepad .gclear { margin-left: auto; min-height: 2.6rem; padding: 0 var(--s2); border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; }
-  .gradepad .recent .note { margin: 0 var(--s1) 0 0; }
+  /* replié tant qu'on ne touche pas le champ Cotation */
+  .gradepad.open { display: flex; }
 }
+.gradepad { flex-direction: column; gap: 6px; margin-top: var(--s2); padding: 6px; border-radius: 12px; background: var(--surface2); }
+.gkeys { display: flex; gap: 6px; }
+.gchip { flex: 1 1 0; min-width: 0; min-height: 2.75rem; padding: 0; display: grid; place-items: center; border: 0; border-radius: 9px; background: var(--surface); color: var(--fg); font: inherit; font-size: 1.15rem; font-weight: 600; box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 28%, transparent); touch-action: manipulation; }
+.gchip.mark { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.gchip.del { background: color-mix(in srgb, var(--fg) 12%, var(--surface)); }
+.gchip svg { width: 22px; height: 22px; }
+.gchip.on { background: var(--accent); color: var(--accent-fg); }
+.gchip:active { transform: translateY(1px); box-shadow: none; }
+.gchip:disabled { opacity: .4; box-shadow: none; }
+.grecent { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-top: 2px; }
+.grecent[hidden] { display: none; }
+.grecent > * { flex: none; }
+.grecent .note { margin: 0 0 0 2px; }
+.gused { display: inline-flex; align-items: center; gap: 6px; min-height: 2.25rem; padding: 0 .75rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--fg); font: inherit; }
+.gdot { width: 9px; height: 9px; border-radius: 50%; }
 /* bouton Multi (sélection multiple sans clavier) : écran tactile seulement, Ctrl suffit à la souris */
 @media not (pointer: coarse) { .multibtn { display: none; } }
 .multibtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
@@ -2266,8 +2273,9 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .editor.field .stagecol > .fieldcard { grid-row: 3; }
 .fieldhead:not([hidden]) { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2) var(--s1) var(--s3); padding-top: max(var(--s1), env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--border); }
 .fieldhead .fieldname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fieldstatus { flex: none; max-width: 40%; }
-@media (max-width: 480px) { .fieldstatus .status.ok .sl, .fieldstatus .status.ok .ss { display: none; } } /* enregistré : la coche suffit */
+.fieldstatus { flex: 0 1 auto; min-width: 1.2rem; overflow: hidden; }
+.fieldhead .btn { flex: none; white-space: nowrap; }
+@media (max-width: 480px) { .fieldstatus .status:not(.warn) :is(.sl, .ss) { display: none; } } /* le signe suffit, sauf quand rien ne s'enregistre */
 .fieldhead .btn, .fieldcard .btn { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; }
 .fieldcard:not([hidden]) { display: flex; flex-direction: column; gap: var(--s2); max-height: 62dvh; overflow-y: auto; padding: var(--s3); padding-bottom: max(var(--s3), env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; }
 .fieldtitle { margin: 0; font-size: 1.1rem; font-weight: 700; }
@@ -2285,9 +2293,8 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .fieldroute input:first-of-type { flex: 1 1 auto; }
 .fieldroute #f-field-grade { flex: 0 0 5.5rem; }
 /* la cotation se compose au doigt : le pavé reste ouvert, champ touché ou non */
-.fieldcard .gradepad { display: flex; flex-direction: column; gap: var(--s2); }
-.fieldcard .gradepad .recent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.fieldcard .gradepad .recent > * { flex: none; }
+.fieldcard .gradepad { display: flex; margin: 0; }
+.fieldcard .gradepad .gchip { min-height: 2.9rem; }
 .fieldroute input { padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: var(--fg); font-family: inherit; }
 .fieldroute input.bad { border-color: var(--danger); }
 body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top)); bottom: auto; } /* sur la photo, jamais sur la carte */
