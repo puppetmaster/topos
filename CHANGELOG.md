@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.31.0] - 2026-12-28
+
 ### Ajouté
 - Éditeur sur téléphone : la photo s'affiche en grand. À l'ouverture d'un secteur, la photo entière et la liste des voies
   dessous ; une voie choisie, la photo prend toute la hauteur, centrée sur elle, et une vignette montre où l'on est (la
@@ -1408,7 +1410,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.30.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/puppetmaster/topos/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/puppetmaster/topos/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/puppetmaster/topos/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/puppetmaster/topos/compare/v0.28.1...v0.29.0
