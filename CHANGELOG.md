@@ -9,6 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur : à l'ouverture d'un topo relié à un dépôt, on voit sous l'en-tête la recherche d'une version plus récente, son
+  téléchargement, puis la date de la version affichée. Un topo pas à jour garde un bandeau avec les deux dates et un bouton
+  « Mettre à jour », qui n'envoie rien.
+
+### Corrigé
+- Éditeur : l'arrivée de modifications faites ailleurs s'affiche aussitôt, et non jusqu'à une minute plus tard.
+
 ## [0.28.1] - 2026-12-28
 
 ### Modifié

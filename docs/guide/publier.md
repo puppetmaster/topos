@@ -72,6 +72,12 @@ Après chaque modification, le bouton **Publier** porte une pastille avec le nom
 publiées. Un clic suffit : croquis récupère d'abord ce qui a été modifié ailleurs (une autre machine, un autre membre de
 l'équipe), le réunit avec votre travail, envoie le tout, puis remet le site à jour.
 
+À l'ouverture d'un topo, croquis regarde si une version plus récente a été envoyée d'ailleurs, et le dit sous
+l'en-tête : la recherche, le téléchargement, puis « Topo à jour » avec la date de la version affichée. Si votre topo n'est
+pas à jour, un bandeau reste, avec la date de votre version, celle de la plus récente et son auteur ; **Mettre à jour**
+enregistre vos modifications en cours et récupère la nouvelle version, sans rien envoyer. Sans réseau, le bandeau dit que
+la vérification n'a pas pu se faire ; il se ferme.
+
 Sans attendre de publier, croquis récupère aussi tout seul, toutes les deux minutes tant que l'éditeur est ouvert, ce que
 les autres ont envoyé : les pages ouvertes se mettent à jour et un message dit qui a modifié le topo (« Topo mis à jour :
 une version faite ailleurs par Camille récupérée », avec un lien vers l'**Historique**). Le message vient aussi pour

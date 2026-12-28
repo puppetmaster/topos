@@ -71,9 +71,12 @@ async function api(url, opts) {
 const flushHooks = [];
 /** @param {() => Promise<boolean>} fn : enregistre tout ; vrai si tout est enregistré */
 function onFlush(fn) { flushHooks.push(fn); }
-window.croquisFlush = async () => {
+async function flushAll() {
   const rs = await Promise.allSettled(flushHooks.map(f => f()));
-  const ok = rs.every(r => r.status === 'fulfilled' && r.value !== false);
+  return rs.every(r => r.status === 'fulfilled' && r.value !== false);
+}
+window.croquisFlush = async () => {
+  const ok = await flushAll();
   try { await api('/api/desktop/flushed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok }) }); } catch (e) { /* hors application de bureau : route absente */ }
   return ok;
 };
@@ -125,10 +128,10 @@ function liveEvents(where, onChange) {
   if (typeof EventSource === 'undefined') return;
   LIVE.where = where;
   const onmessage = e => {
-    if (e.data === 'github:data') { if (typeof pubBadgeRefresh === 'function') pubBadgeRefresh(); return; } // récupération automatique
     let m;
     try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.type === 'hello') LIVE.you = m.you || '';
+    else if (m.type === 'data') { if (typeof pubBadgeRefresh === 'function') pubBadgeRefresh(); } // récupération, envoi des données
     else if (m.type === 'change') { if (onChange) onChange(); }
     else if (m.type === 'presence' && m.where === LIVE.where) showPresence(m.people);
   };
@@ -883,7 +886,8 @@ function appHeader(o) {
     publishButton(),
     accountButton(o.guard),
     moreMenu()),
-    o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null));
+    o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null),
+    CTX.topo && !(WS && WS.hosted) && typeof syncBar === 'function' ? syncBar() : null);
 }
 // Annuler ou rétablir grisé : page sans modification à annuler (liste des sites, des secteurs…).
 function idleUndo(make) {

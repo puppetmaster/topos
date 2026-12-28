@@ -131,6 +131,9 @@ type SyncOptions struct {
 	Author Author
 	Lock   func() (unlock func())
 	Step   func(string)
+	// Phase : étapes de Pull (PhaseDownload, PhaseMerge), avec ce qui est déjà connu ; peut être nil. Appelée sous Lock
+	// pour la fusion : elle ne doit pas le reprendre.
+	Phase func(phase string, known PullResult)
 }
 
 // Sync récupère les versions du dépôt distant (fusion, annulée en cas de conflit) puis

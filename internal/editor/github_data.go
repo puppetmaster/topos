@@ -24,6 +24,7 @@ import (
 //	GET  /api/github/data                -> {git, versioned, remote, repo, ahead, changes, job}
 //	POST /api/github/data/connect {repo} -> idem   (dépôt « nom » ou « compte/nom », créé privé au besoin)
 //	POST /api/github/data/sync {}        -> 202 {job}
+//	POST /api/github/data/pull {save?}   -> 202 (récupère sans rien envoyer, voir autopull.go)
 
 // dataJob : envoi en cours ou dernier envoi des données (en mémoire).
 type dataJob struct {
@@ -97,7 +98,7 @@ func (s *Server) dataInfo() map[string]any {
 		m["repo"] = o + "/" + n
 	}
 	m["ahead"] = repo.Ahead()
-	if p := g.getPull(); !p.At.IsZero() {
+	if p := g.getPull(); !p.At.IsZero() || p.Phase != "" {
 		m["pull"] = p
 	}
 	if ch, err := repo.Changes(s.dir); err == nil {
@@ -195,7 +196,7 @@ func (s *Server) handleDataSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) runDataSync(ctx context.Context, job *dataJob) {
-	step := func(t string) { s.gh.mu.Lock(); job.Step = t; s.gh.mu.Unlock(); s.broadcast("github:data") }
+	step := func(t string) { s.gh.mu.Lock(); job.Step = t; s.gh.mu.Unlock(); s.notifyData() }
 	res, err := s.syncData(ctx, step)
 	now := time.Now()
 	s.gh.mu.Lock()
@@ -211,7 +212,7 @@ func (s *Server) runDataSync(ctx context.Context, job *dataJob) {
 	} else {
 		s.logf("envoi des données : %d versions envoyées, %d récupérées (%s)", res.Pushed, res.Pulled, res.Branch)
 	}
-	s.broadcast("github:data")
+	s.notifyData()
 	s.broadcast("history")
 }
 
@@ -234,7 +235,7 @@ func (s *Server) syncData(ctx context.Context, step func(string)) (history.SyncR
 	}
 	res, err := repo.Sync(ctx, s.syncOptions(repo, step))
 	if err == nil {
-		s.gh.setPull(pullState{At: time.Now()}) // à jour avec le dépôt
+		s.gh.setPull(pullState{At: time.Now(), Version: repo.SyncedAt(ctx)}) // à jour avec le dépôt
 	}
 	return res, err
 }
@@ -311,7 +312,7 @@ func (s *Server) handleDataResolve(w http.ResponseWriter, r *http.Request) {
 	res, err := repo.Resolve(ctx, s.syncOptions(repo, nil), req.Choices)
 	s.gh.smu.Unlock()
 	if err == nil {
-		s.gh.setPull(pullState{At: time.Now()})
+		s.gh.setPull(pullState{At: time.Now(), Version: repo.SyncedAt(ctx)})
 	}
 	if err != nil {
 		apiError(w, 400, "%v", err)

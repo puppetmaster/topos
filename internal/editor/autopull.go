@@ -2,7 +2,9 @@ package editor
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/puppetmaster/topos/internal/history"
@@ -22,14 +24,20 @@ const DefaultAutoPull = 2 * time.Minute
 // pullFirst : première récupération après le démarrage ; pullIdle : sans requête depuis
 // ce délai, plus de récupération (aucune page ouverte).
 const (
-	pullFirst = 5 * time.Second
+	pullFirst = time.Second
 	pullIdle  = 10 * time.Minute
 )
 
 // pullState : dernière récupération automatique, pour la page (GET /api/github/data,
 // /api/publish : data.pull).
 type pullState struct {
-	At       time.Time  `json:"at"`
+	At time.Time `json:"at,omitzero"`
+	// Phase : ce qui est en cours : "" (rien), pullCheck, history.PhaseDownload, history.PhaseMerge
+	Phase string `json:"phase,omitempty"`
+	// Version : date de la version du topo affichée (la dernière commune avec le dépôt) ; Latest : date de la plus
+	// récente du dépôt, quand elle n'est pas encore ici
+	Version  time.Time  `json:"version,omitzero"`
+	Latest   time.Time  `json:"latest,omitzero"`
 	Behind   int        `json:"behind,omitempty"`    // versions faites ailleurs pas encore fusionnées
 	Merged   int        `json:"merged,omitempty"`    // versions fusionnées par la dernière récupération
 	By       []string   `json:"by,omitempty"`        // auteurs des versions faites ailleurs (Behind ou Merged)
@@ -40,6 +48,10 @@ type pullState struct {
 	Conflict   bool     `json:"conflict,omitempty"` // fusion impossible : « Publier » pour choisir
 	Error      string   `json:"error,omitempty"`    // récupération impossible (réseau, accès…)
 }
+
+// pullCheck : on demande au dépôt s'il a du nouveau. Dit aux pages à l'ouverture du topo ou à la demande seulement :
+// les vérifications suivantes, toutes les deux minutes, restent discrètes tant qu'il n'y a rien.
+const pullCheck = "check"
 
 func (g *ghState) getPull() pullState {
 	g.mu.Lock()
@@ -57,6 +69,19 @@ func (g *ghState) setPull(p pullState) {
 	g.pull = p
 }
 
+// setPhase dit aux pages ouvertes ce qui est en cours.
+func (s *Server) setPhase(phase string, known history.PullResult) {
+	g := &s.gh
+	g.mu.Lock()
+	g.pull.Phase = phase
+	if phase != "" {
+		g.pull.Error, g.pull.Conflict = "", false
+		g.pull.Behind, g.pull.By, g.pull.Latest = known.Behind, known.Authors, known.Latest
+	}
+	g.mu.Unlock()
+	s.notifyData()
+}
+
 func (s *Server) autoPullLoop(ctx context.Context) {
 	every := s.opts.AutoPull
 	if every == 0 {
@@ -64,6 +89,10 @@ func (s *Server) autoPullLoop(ctx context.Context) {
 	}
 	if every < 0 || s.gh.cfg == nil {
 		return
+	}
+	if repo, err := s.repo(); err == nil && repo.Remote() != "" && gitAvailable() {
+		// une page ouverte avant la première vérification sait déjà qu'elle vient
+		s.gh.setPull(pullState{Phase: pullCheck, Version: repo.SyncedAt(ctx)})
 	}
 	t := time.NewTimer(min(pullFirst, every))
 	defer t.Stop()
@@ -82,24 +111,29 @@ func (s *Server) autoPullLoop(ctx context.Context) {
 
 // autoPull : une récupération, si un dépôt des données est relié et qu'aucune autre
 // opération sur le dépôt distant n'est en cours.
-func (s *Server) autoPull(ctx context.Context) {
-	if !gitAvailable() || s.dataRunning() {
-		return
-	}
+func (s *Server) autoPull(ctx context.Context) { s.pullNow(ctx, false) }
+
+// pullNow : show, la vérification elle-même est dite aux pages.
+func (s *Server) pullNow(ctx context.Context, show bool) {
 	repo, err := s.repo()
-	if err != nil || repo.Remote() == "" {
+	if err != nil || repo.Remote() == "" || !gitAvailable() || s.dataRunning() || !s.gh.smu.TryLock() {
+		if s.gh.getPull().Phase == pullCheck { // annoncée, mais impossible ou remplacée par un envoi en cours
+			s.setPhase("", history.PullResult{})
+		}
 		return
 	}
-	if !s.gh.smu.TryLock() {
-		return
+	prev := s.gh.getPull()
+	if show {
+		s.setPhase(pullCheck, history.PullResult{})
 	}
-	res, err := repo.Pull(ctx, s.syncOptions(repo, nil))
+	o := s.syncOptions(repo, nil)
+	o.Phase = s.setPhase
+	res, err := repo.Pull(ctx, o)
 	s.gh.smu.Unlock()
 	if ctx.Err() != nil {
 		return
 	}
-	prev := s.gh.getPull()
-	st := pullState{At: time.Now(), Behind: res.Behind, Merged: res.Merged, By: res.Authors}
+	st := pullState{At: time.Now(), Behind: res.Behind, Merged: res.Merged, By: res.Authors, Latest: res.Latest, Version: repo.SyncedAt(ctx)}
 	switch {
 	case errors.Is(err, history.ErrConflict), errors.Is(err, history.ErrUnrelated):
 		st.Conflict = true
@@ -119,6 +153,40 @@ func (s *Server) autoPull(ctx context.Context) {
 		}
 	}
 	s.gh.setPull(st)
-	s.broadcast("github:data")
+	s.notifyData()
 	s.broadcast("history")
+}
+
+// POST /api/github/data/pull {save?} -> 202 : récupère tout de suite ce qui a été fait ailleurs, sans rien envoyer.
+// save : enregistre d'abord une version des modifications en cours, qui sinon font attendre la fusion.
+func (s *Server) handleDataPull(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Save bool `json:"save"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	if repo, err := s.repo(); err != nil || repo.Remote() == "" || !gitAvailable() {
+		apiError(w, 400, "réglez d'abord le dépôt des données")
+		return
+	}
+	if req.Save {
+		s.migMu.RLock()
+		_, err := s.versionAll("")
+		s.migMu.RUnlock()
+		if err != nil {
+			apiError(w, 500, "%v", err)
+			return
+		}
+	}
+	bg := s.bg
+	if bg == nil {
+		bg = context.Background()
+	}
+	s.wg.Add(1)
+	go func() { defer s.wg.Done(); defer s.recoverTask("pullNow"); s.pullNow(bg, true) }()
+	writeJSON(w, 202, map[string]any{})
 }

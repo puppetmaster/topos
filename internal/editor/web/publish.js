@@ -468,13 +468,16 @@ async function publishDialog() {
 // modifications en attente partent sans passer par la fenêtre Publier (git push à la main, autre outil), un message
 // le dit. pubBadge.pending : dernier nombre vu (null : pas encore lu) ; self : la fenêtre Publier a été ouverte depuis.
 let pubBadgeTimer = 0;
-const pubBadge = { pending: null, self: false };
+const pubBadge = { pending: null, self: false, seq: 0 };
 async function pubBadgeRefresh() {
   clearTimeout(pubBadgeTimer);
   const btn = $('.apphead .pubbtn');
   if (!btn || !CTX.topo || (WS && WS.hosted)) return;
   let info;
+  const seq = ++pubBadge.seq;
   try { info = await api('/api/publish'); } catch (e) { info = null; }
+  if (seq !== pubBadge.seq) return; // une lecture plus récente est partie : son état prime
+  syncUpdate(info && !info.hosted && info.data && info.data.pull);
   if (info && !info.hosted && info.github && info.github.available) {
     const n = info.site_on_github || info.pages === false ? info.pending : 0; // (hébergeur sans site : données seulement)
     const running = info.job && info.job.state === 'running';
@@ -503,13 +506,13 @@ async function pubBadgeRefresh() {
     if (!running) { pubBadge.pending = synced ? 0 : n; pubBadge.self = false; }
     if (pull) pullNotice(pull);
   }
-  pubBadgeTimer = setTimeout(pubBadgeRefresh, document.hidden ? 300000 : 60000);
+  pubBadgeTimer = setTimeout(pubBadgeRefresh, document.hidden ? 300000 : SYNC.busy ? 3000 : 60000);
 }
 
 // Récupération automatique des versions faites ailleurs (internal/editor/autopull.go) : un message par fusion, avec
 // qui l'a faite, même si elle a eu lieu avant l'ouverture de la page (au démarrage, la première récupération a lieu
 // au bout de 5 s) ; une fois par conflit. La fusion déjà annoncée est mémorisée pour l'appareil (localStorage) : changer
-// de page ou ouvrir un autre onglet ne répète rien. Le serveur prévient les pages (« github:data », liveEvents).
+// de page ou ouvrir un autre onglet ne répète rien. Le serveur prévient les pages (message « data », liveEvents).
 const pullWho = by => (by && by.length ? (by.length > 2 ? by.slice(0, 2).join(', ') + trn(by.length - 2, ' et {0} autre', ' et {0} autres', by.length - 2) : by.join(tr(' et '))) : '');
 // stepText : l'étape envoyée par le serveur (en français, comparée à STEPS) dans la langue de l'interface
 const STEP_TEXT = [['Préparation des dépôts', tr('Préparation des dépôts')], ['Sauvegarde des données', tr('Sauvegarde des données')],
@@ -520,7 +523,7 @@ const stepText = s => { for (const [fr, x] of STEP_TEXT) if (s.startsWith(fr)) r
 
 function pullWaiting(pull) {
   const who = pullWho(pull.by);
-  return pull.behind + (pull.behind > 1 ? ' versions faites ailleurs' : ' version faite ailleurs') + (who ? ' (' + who + ')' : '') + ' en attente : ' + (pull.behind > 1 ? 'elles arrivent' : 'elle arrive') + tr(' dès que vos modifications sont enregistrées.');
+  return trn(pull.behind, '1 version plus récente{1} attend que vos modifications soient enregistrées.', '{0} versions plus récentes{1} attendent que vos modifications soient enregistrées.', pull.behind, who ? ' (' + who + ')' : '');
 }
 function pullNotice(pull) {
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } return null; };
@@ -539,6 +542,72 @@ function pullNotice(pull) {
   }
   try { sessionStorage.setItem('croquis-pull-conflict', pull.conflict ? '1' : ''); } catch (e) { /* idem */ }
 }
+// État de la copie locale face au dépôt, sous l'en-tête de chaque page du topo.
+//   en cours (vérification, téléchargement, mise à jour), puis « À jour » quelques secondes : une pastille posée par-dessus
+//     la page, qui ne la décale pas ;
+//   à régler (pas à jour, conflit, vérification impossible) : un bandeau qui reste, avec la date des deux versions et
+//     l'action. « Vérification impossible » se ferme (au pied de la falaise, sans réseau) jusqu'à la prochaine réussite.
+const SYNC = { pull: null, busy: false, done: 0, closed: false, asked: false };
+const SYNC_STALE = 5 * 60000; // au retour sur la page (téléphone sorti de la poche) : revérifier au-delà de cet âge
+const syncDay = iso => (iso ? new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+function syncBar() {
+  const b = h('div', { class: 'syncbar', role: 'status', hidden: true });
+  syncPaint(b);
+  return b;
+}
+// syncView : { kind, text (en gras), more, act } à montrer, ou null. kind : busy, ok (pastille) ; behind, conflict, error (bandeau).
+function syncView(p) {
+  if (!p) return null;
+  const mine = syncDay(p.version), latest = syncDay(p.latest), who = pullWho(p.by), by = who ? tr(' par {0}', who) : '';
+  const seen = mine ? tr(' Vous voyez la version du {0}.', mine) : '';
+  if (p.phase === 'check') return { kind: 'busy', text: tr('Recherche d\'une version plus récente…'), more: seen };
+  if (p.phase === 'download') return { kind: 'busy', text: tr('Une version plus récente existe : téléchargement…'), more: seen };
+  if (p.phase === 'merge') return { kind: 'busy', text: latest ? tr('Mise à jour vers la version du {0}{1}…', latest, by) : tr('Mise à jour du topo…') };
+  if (p.conflict) return { kind: 'conflict', text: tr('Ce topo n\'est pas à jour : les mêmes passages ont été modifiés ici et ailleurs.'), more: seen, act: { label: tr('Choisir quoi garder'), onclick: () => publishDialog() } };
+  if (p.error) return SYNC.closed ? null : { kind: 'error', text: tr('Impossible de vérifier si ce topo est à jour.'), more: seen, title: p.error, act: { label: tr('Réessayer'), onclick: () => syncNow(false) }, close: true };
+  if (p.behind > 0) return { kind: 'behind', text: tr('Ce topo n\'est pas à jour.'), more: seen + (latest ? tr(' La plus récente date du {0}{1}.', latest, by) : ''), act: { label: tr('Mettre à jour'), onclick: () => syncNow(true) } };
+  if (Date.now() < SYNC.done) return { kind: 'ok', text: '✓ ' + tr('Topo à jour'), more: (mine ? tr(' : version du {0}', mine) : '') };
+  return null;
+}
+function syncUpdate(pull) {
+  const p = pull || null, was = SYNC.busy;
+  SYNC.pull = p;
+  SYNC.busy = !!(p && p.phase);
+  if (p && p.at && !p.error) SYNC.closed = false;
+  if (was && !SYNC.busy) {
+    SYNC.done = Date.now() + 5000;
+    setTimeout(syncPaint, 5100);
+  }
+  syncPaint();
+  if (p && p.phase) SYNC.asked = false;
+  else if (p && p.at && !SYNC.asked && !document.hidden && Date.now() - new Date(p.at).getTime() > SYNC_STALE) { SYNC.asked = true; syncNow(false); }
+}
+/** @param {Element} [el] */
+function syncPaint(el) {
+  const b = /** @type {HTMLElement | null} */ (el || $('.appbar .syncbar'));
+  if (!b) return;
+  const v = syncView(SYNC.pull);
+  b.hidden = !v;
+  const key = v ? v.kind + v.text + (v.more || '') : '';
+  if (b.dataset.key === key) return; // rien de neuf : le bouton garde le focus, rien n'est relu à voix haute
+  b.dataset.key = key;
+  b.className = 'syncbar' + (v ? ' ' + v.kind : '');
+  b.title = (v && v.title) || '';
+  const act = v && v.act;
+  b.replaceChildren(...(v ? [
+    v.kind === 'busy' ? h('span', { class: 'pvdot', 'aria-hidden': 'true' }) : null,
+    h('span', { class: 'synctext' }, h('strong', null, v.text), v.more || ''),
+    act ? h('button', { type: 'button', class: 'btn small' + (v.kind === 'error' ? '' : ' primary'), onclick: act.onclick }, act.label) : null,
+    v.close ? h('button', { type: 'button', class: 'btn small icon', 'aria-label': tr('Fermer'), title: tr('Fermer'), onclick: () => { SYNC.closed = true; syncPaint(); } }, '✕') : null,
+  ].filter(x => !!x) : []));
+}
+// save : « Mettre à jour » : vos modifications en cours sont d'abord enregistrées (rien n'est envoyé).
+async function syncNow(save) {
+  if (save && !(await flushAll())) { toast(tr('Vos modifications ne sont pas encore enregistrées : mise à jour remise à plus tard.'), 'err'); return; }
+  try { await jsonPost('/api/github/data/pull', { save }); } catch (e) { if (save) toast(e.message, 'err'); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pubBadgeRefresh(); });
+
 // Publier : où en est la récupération automatique (une ligne)
 function pullLine(pull) {
   if (!pull || !pull.at) return null;
@@ -547,7 +616,7 @@ function pullLine(pull) {
   if (pull.conflict) return null; // dit plus haut
   if (pull.behind > 0) return h('p', { class: 'note' }, pullWaiting(pull));
   const last = pull.merged_at ? tr(' Dernière mise à jour reçue à ') + hm(pull.merged_at) + (pullWho(pull.merged_by) ? tr(', de ') + pullWho(pull.merged_by) : '') + '.' : '';
-  return h('p', { class: 'note' }, tr('✓ À jour avec la sauvegarde en ligne (vérifié à ') + hm(pull.at) + ').' + last);
+  return h('p', { class: 'note' }, tr('✓ À jour avec la sauvegarde en ligne (vérifié à ') + hm(pull.at) + ').' + (pull.version ? tr(' Version du {0}.', syncDay(pull.version)) : '') + last);
 }
 
 // Service hébergé (croquis-host) : le site est construit par la file de tâches du service puis servi à son adresse
