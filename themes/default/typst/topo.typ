@@ -159,8 +159,9 @@
 // la cotation écrite : t(couleur, texte) ; chaque moitié d'une cotation à cheval est lisible sur sa couleur
 #let level-ink(r, t) = grade-ink(t, r.grade, rgb(r.text), if r.at("text_to", default: none) == none { none } else { rgb(r.text_to) })
 
-#let grade-badge(r, size: 7.8pt) = box(
-  fill: level-paint(r), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
+// tab : posée sur un trait de sa couleur, dans lequel elle se fond (coins du bas droits)
+#let grade-badge(r, size: 7.8pt, tab: false) = box(
+  fill: level-paint(r), radius: if tab { (top: 1.1mm) } else { 1.1mm }, inset: (x: 1.6mm, y: 0.7mm),
   level-ink(r, (c, body) => text(fill: c, weight: "bold", size: size * k, body)),
 )
 
@@ -270,15 +271,21 @@
   v(0.8mm * s)
   text(size: 8.4pt * k * s, weight: "bold", fill: c-warn, md(r.warn_text))
 }
-// Entrée de voie : numéro - nom, pastille de cotation, description, ouvreur à
-// droite en italique, filet de la couleur de bande. `s` = échelle du texte.
-#let route-entry-classic(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
+// Entrée de voie : numéro - nom et cotation, soulignés d'un trait de la couleur du niveau qui se fond dans
+// l'étiquette de la cotation, puis description et ouvreur à droite en italique. `s` = échelle du texte.
+#let route-entry-classic(r, s) = block(width: 100%, breakable: false, inset: (bottom: 0.6mm * k * s), {
   set par(spacing: 0pt, leading: 0.5em)
   set block(spacing: 0pt)
-  grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
-    text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #if r.status == "closed" { strike(r.name) } else { r.name }#if r.status == "closed" { h(1.2mm); closed-tag(s) }#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
-    if has-pitches(r) { pitch-grades(r, s) } else { grade-badge(r, size: 7.8pt * s) })
-  v(0.8mm * s)
+  let pitched = has-pitches(r)
+  grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + bottom, right + bottom),
+    pad(bottom: 0.8mm * k * s, text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #if r.status == "closed" { strike(r.name) } else { r.name }#if r.status == "closed" { h(1.2mm); closed-tag(s) }#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }]),
+    if pitched { pad(bottom: 0.8mm * k * s, pitch-grades(r, s)) } else if r.grade != "" { grade-badge(r, size: 8.6pt * s, tab: true) })
+  // à cheval sur deux niveaux : le trait garde la première couleur, l'étiquette finit dans la seconde
+  context block(width: 100%, height: 1.2pt * k * s, fill: if pitched { level-paint(r) } else { rgb(r.color) },
+    if not pitched and r.at("color_to", default: none) != none {
+      place(top + right, rect(width: measure(grade-badge(r, size: 8.6pt * s, tab: true)).width, height: 1.2pt * k * s, fill: level-paint(r)))
+    })
+  v(1.1mm * k * s)
   // ouvreurs à droite de la description ; s'ils prennent plus de 40 % de la largeur (plusieurs noms longs),
   // la description garde toute la largeur et ils passent dessous, à droite, sur autant de lignes qu'il faut
   let desc = text(size: 7.9pt * k * s, style: "italic", md(r.desc))
@@ -294,8 +301,6 @@
   } else { desc }
   route-warn(r, s)
   pitch-table(r, s)
-  v(1.1mm * s)
-  block(width: 100%, height: 0pt, place(dy: -0.45pt, rect(width: 100%, height: 0.9pt, fill: level-paint(r)))) // sans hauteur, comme une ligne
 })
 
 // Marque peinte (style Balisage) : un rectangle aux bords irréguliers, comme la peinture des marques de
@@ -314,33 +319,47 @@
 #let mark-num(r, size) = text(font: f-title, weight: "bold", size: size, fill: rgb(r.text), top-edge: "cap-height", bottom-edge: "baseline", r.num)
 // Corps commun des dispositions trail, legend, poster : ligne d'informations, description, ouvreurs,
 // avertissement, tableau des longueurs.
-#let route-body(r, s, desc-style: "normal", desc-font: none) = {
+// byline : ouvreurs en gras au bout de la description, à droite (trail) ; sinon dessous, discrets.
+#let route-body(r, s, desc-style: "normal", desc-font: none, byline: false) = {
   set par(leading: 0.62em)
   if r.meta != "" { block(above: 0.8mm * s, text(size: 7pt * k * s, fill: c-muted, r.meta)) }
-  if r.desc != "" {
-    block(above: 1mm * s, text(size: 7.9pt * k * s, style: desc-style, ..if desc-font != none { (font: desc-font) }, md(r.desc)))
-  }
-  if r.openers != "" { block(above: 1.1mm * s, text(size: 7.4pt * k * s, style: "italic", fill: c-muted, r.openers)) }
+  let desc = text(size: 7.9pt * k * s, style: desc-style, ..if desc-font != none { (font: desc-font) }, md(r.desc))
+  let by = byline and r.openers != ""
+  if by {
+    let ops = text(size: 8.2pt * k * s, style: "italic", weight: "bold", r.openers)
+    block(above: 1mm * s, width: 100%, layout(sz => {
+      let w = measure(ops).width
+      // assez court : sur la dernière ligne de la description s'il y tient, sinon à droite de la suivante (la boîte vide
+      // passe à la ligne avec lui, et garde l'espace élastique à sa gauche) ; plusieurs noms longs : dessous
+      if r.desc != "" and w <= sz.width * 0.6 { [#desc #box()#sym.wj#h(3mm * k)#sym.wj#h(1fr)#sym.wj#box(ops)] }
+      else { if r.desc != "" { desc; v(1.4mm * k * s) }; align(right, ops) }
+    }))
+  } else if r.desc != "" { block(above: 1mm * s, desc) }
+  if r.openers != "" and not by { block(above: 1.1mm * s, text(size: 7.4pt * k * s, style: "italic", fill: c-muted, r.openers)) }
   route-warn(r, s)
   pitch-table(r, s)
 }
 // trail (Balisage) : la marque peinte de la voie, reliée à la suivante par un pointillé, comme un
-// parcours balisé ; le nom en gras, la cotation à droite soulignée de la couleur du niveau.
+// parcours balisé ; le nom en gras, un pointillé qui mène à la cotation, à droite, dans son étiquette de la couleur du
+// niveau ; les ouvreurs en gras, à droite de la description.
 #let route-entry-trail(r, s, last) = block(width: 100%, breakable: false, {
   set par(spacing: 0pt, leading: 0.5em)
   set block(spacing: 0pt)
   let mw = 8.6mm * k * s
   let mh = 6.2mm * k * s
-  let g = rgb(r.color)
-  let to = r.at("color_to", default: none)
-  let grade = if has-pitches(r) { pitch-grades(r, s) } else {
-    box(stroke: (bottom: 1.6pt * s + level-paint(r)), inset: (bottom: 0.7mm * s, x: 0.3mm),
-      grade-ink((c, body) => text(font: f-title, weight: "bold", size: 9.6pt * k * s, fill: c.darken(28%), body), r.grade, g, if to == none { none } else { rgb(to) }))
-  }
+  // étiquette sans effet sur la hauteur de la ligne (son retrait dépasse de part et d'autre du texte)
+  let grade = if has-pitches(r) { pitch-grades(r, s) } else if r.grade != "" { box(inset: (y: -0.7mm), grade-badge(r, size: 9.4pt * s)) }
   let body = {
-    grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + bottom, right + bottom),
-      text(font: f-title, weight: "bold", size: 10.2pt * k * s, route-title(r, s, num: false)), grade)
-    route-body(r, s)
+    // une seule ligne de texte : un nom long passe à la ligne, le pointillé remplit ce qui reste
+    text(font: f-title, weight: "bold", size: 10.6pt * k * s, route-title(r, s, num: false))
+    if grade != none {
+      h(1.8mm * k * s)
+      box(width: 1fr, move(dy: -1mm * k * s, line(length: 100%, stroke: (paint: c-muted.transparentize(30%), thickness: 0.9pt * k * s, dash: "dotted", cap: "round"))))
+      h(1.8mm * k * s)
+      grade
+    }
+    v(0.9mm * k * s)
+    route-body(r, s, byline: true)
   }
   layout(sz => {
     let bh = measure(block(width: sz.width - mw - 4mm * k, body)).height
@@ -358,7 +377,7 @@
   })
 })
 // legend (Relief) : légende de carte ; pavé de la couleur du niveau portant le numéro, nom, points de
-// conduite, cotation ; description en italique.
+// conduite, cotation dans un pavé de la même couleur ; description en italique, ouvreurs en gras à droite.
 #let route-entry-legend(r, s) = block(width: 100%, breakable: false, {
   set par(spacing: 0pt, leading: 0.52em)
   set block(spacing: 0pt)
@@ -369,43 +388,77 @@
       grid(columns: (auto, 1fr, auto), column-gutter: 1.5mm, align: (left + bottom, left + bottom, right + bottom),
         text(font: f-title, weight: "bold", size: 10.4pt * k * s, route-title(r, s, num: false)),
         box(width: 100%, inset: (bottom: 0.9mm * s), line(length: 100%, stroke: (paint: c-muted.transparentize(30%), thickness: 0.9pt * s, dash: "dotted", cap: "round"))),
-        if has-pitches(r) { pitch-grades(r, s) } else { text(font: f-title, weight: "bold", size: 10.4pt * k * s, r.grade) })
-      route-body(r, s, desc-style: "italic")
+        if has-pitches(r) { pitch-grades(r, s) } else if r.grade != "" {
+          // pavé sans effet sur la hauteur de la ligne, comme l'étiquette de trail
+          box(inset: (y: -0.9mm * k * s), box(fill: level-paint(r), stroke: 0.5pt + black.transparentize(72%), inset: (x: 1.5mm * k * s, y: 0.9mm * k * s),
+            level-ink(r, (c, body) => text(font: f-title, weight: "bold", size: 10.4pt * k * s, fill: c, top-edge: "cap-height", bottom-edge: "baseline", body))))
+        })
+      v(0.8mm * k * s)
+      route-body(r, s, desc-style: "italic", byline: true)
     })
 })
-// poster (Affiche) : grand disque de la couleur du niveau portant la cotation ; numéro discret, nom.
+// poster (Affiche) : au programme d'une affiche ; un filet fin sépare les voies, la cotation en grand dans la couleur
+// du niveau, au milieu de la hauteur de la voie, les ouvreurs en gras au bout de la ligne du nom.
 #let route-entry-poster(r, s) = block(width: 100%, breakable: false, {
   set par(spacing: 0pt, leading: 0.5em)
   set block(spacing: 0pt)
-  let d = 12.5mm * k * s
-  let gs = (if r.grade.clusters().len() > 3 { 8.6pt } else { 11pt }) * k * s
-  grid(columns: (d, 1fr), column-gutter: 4mm * k, align: (center + horizon, left + horizon),
-    circle(radius: d / 2, fill: level-paint(r), inset: 0pt,
-      align(center + horizon, level-ink(r, (c, body) => text(font: f-title, weight: "bold", size: gs, fill: c, top-edge: "cap-height", bottom-edge: "baseline", body)))),
-    {
-      text(size: 11pt * k * s)[#text(fill: c-muted, r.num)#h(2mm)#text(font: f-title, weight: "bold", route-title(r, s, num: false))]
-      if has-pitches(r) { v(0.7mm * s); pitch-grades(r, s) }
-      route-body(r, s)
-    })
+  let u = k * s
+  let gw = 16.5mm * u
+  let ns = 11.4pt * u
+  // écrite sur le papier : une couleur claire (celles qui portent un texte noir : jaune, orange) est foncée davantage
+  let ink(c, t) = rgb(c).darken(if rgb(t) == rgb("#000000") { 22% } else { 6% })
+  let gc = ink(r.color, r.text)
+  let g2 = if r.at("color_to", default: none) == none { none } else { ink(r.color_to, r.text_to) }
+  let grade(sz) = box(grade-ink((c, body) => text(font: f-title, weight: "bold", size: sz, fill: c, tracking: -0.015em, top-edge: "cap-height", bottom-edge: "baseline", body), r.grade, gc, g2))
+  let ops = text(size: 8.2pt * u, style: "italic", weight: "bold", top-edge: "cap-height", bottom-edge: "baseline", r.openers)
+  line(length: 100%, stroke: 0.5pt * k + c-muted.transparentize(55%))
+  v(1.9mm * u)
+
+  layout(sz => {
+    // une seule taille pour toutes, entières sur une ligne : la colonne tient « 6a+/6b » ; plus longue (« 5.11a/5.11b »),
+    // la cotation rétrécit ; au milieu de la hauteur de la voie
+    let gs = 13.6pt * u
+    let fit = if r.grade == "" { 1 } else { calc.min(1, gw / measure(grade(gs)).width) }
+    let col = sz.width - gw - 2.5mm * u
+    let title = [#text(weight: "bold", size: ns, top-edge: "cap-height", bottom-edge: "baseline", fill: c-muted, r.num)#h(1.8mm * u)#text(font: f-title, weight: "bold", size: ns, top-edge: "cap-height", bottom-edge: "baseline", route-title(r, s, num: false))]
+    let one = r.openers != "" and measure(title).width + measure(ops).width + 4mm * u < col
+    grid(columns: (gw, 1fr), column-gutter: 2.5mm * u, align: (left + horizon, left + horizon),
+      if r.grade != "" { grade(gs * fit) },
+      block(width: 100%, {
+        title
+        if one { h(1fr); ops }
+        if has-pitches(r) { v(1mm * u); pitch-grades(r, s) }
+        v(1.5mm * u)
+        if one { route-body((..r, openers: ""), s) } else { route-body(r, s, byline: true) }
+      }))
+  })
 })
 // Profil de la paroi (legend) : sous chaque pied, une barre d'autant plus haute que la voie est dure,
 // de la couleur de son niveau ; bars : Photo.profile (render.Profile).
 #let wall-profile(bars, w, s) = {
   let hh = 20mm * k * s
-  let bw = 4mm * k * s
+  // pieds trop proches : les barres s'écartent, dans l'ordre, au lieu de se recouvrir
+  let gap = calc.min(4.4mm * k * s, w / calc.max(bars.len(), 1))
+  let bw = gap * 0.9
+  let xs = ()
+  for b in bars.sorted(key: b => b.x) { xs.push(calc.max(b.x * w, if xs.len() > 0 { xs.last() + gap } else { gap / 2 })) }
+  let edge = w - gap / 2
+  for i in range(xs.len()).rev() { if xs.at(i) > edge { xs.at(i) = edge }; edge = xs.at(i) - gap }
+  let bars = bars.sorted(key: b => b.x)
   let tip = bw * 0.45
-  block(width: w, breakable: false, below: 4.5mm * k * s, {
+  // place pour la cotation de la barre la plus haute, même décalée d'un cran
+  block(width: w, breakable: false, above: 0pt, below: 4.5mm * k * s, inset: (top: 3.5mm * k * s), {
     block(width: w, height: hh, {
       for i in range(1, 5) { place(top + left, dy: hh * i / 5, line(length: w, stroke: 0.35pt + c-muted.transparentize(78%))) }
       // cotations voisines trop proches : la suivante monte d'un cran
       let prev-x = -100mm
       let up = false
-      for b in bars {
-        let x0 = b.x * w
-        up = if x0 - prev-x < 8.5mm * k * s { not up } else { false }
+      for (i, b) in bars.enumerate() {
+        let x0 = xs.at(i)
+        up = if x0 - prev-x < 7mm * k * s { not up } else { false }
         prev-x = x0
         let bh = calc.max(hh * 0.78 * b.level, tip + 3.6mm * k * s)
-        let x = calc.min(calc.max(b.x * w, bw / 2), w - bw / 2)
+        let x = x0
         place(top + left, dx: x - bw / 2, dy: hh - bh,
           polygon(fill: level-paint(b, from: 30%, to: 100%, angle: 270deg), stroke: 0.4pt + black.transparentize(80%), (0pt, tip), (bw / 2, 0pt), (bw, tip), (bw, bh), (0pt, bh)))
         place(top + left, dx: x - 9mm, dy: hh - bh - 3.4mm * k * s - if up { 3mm * k * s } else { 0pt },
@@ -1610,7 +1663,9 @@
     block(width: cw, below: 3mm * k, { el-mark(sec, "desc", sec.slug, cw, dh); desc-in })
   }
   let desc-h = if desc == none { 0pt } else { measure(desc).height + 3mm }
-  let head-h = 14mm * k
+  // titre et ses 3 mm : mesurés quand le style en dessine un plus haut (bandeau d'Affiche), sinon la liste, calculée
+  // au plus juste, débordait sur une page de plus
+  let head-h = calc.max(14mm * k, measure(block(width: cw, { title-rule(sec-name, size: 17pt); v(3mm) })).height)
   let cap-h = 9mm
   // bandeau d'interdiction : en haut de chaque page de photo et de la page de liste
   let wi = sec.at("warnings", default: ())

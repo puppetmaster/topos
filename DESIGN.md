@@ -9,7 +9,7 @@ Outil en ligne de commande pour écrire des topos d'escalade sous forme de
 
 Référence visuelle : le topo de Bouilland (A4 paysage, photos à bords arrondis, titres
 manuscrits Kalam, listes de voies en Open Sans, pastilles de cotation colorées par
-niveau, ouvreur aligné à droite, filet coloré sous chaque voie), dont `examples/demo`
+niveau, ouvreur aligné à droite, trait coloré sous le titre de chaque voie), dont `examples/demo`
 reprend l'esprit.
 
 ## Principes
@@ -1143,9 +1143,9 @@ uniques dans le document) ; la table des matières (crédits) et l'index alphab�
 reste trié par nom dans chaque site). Libellés supplémentaires dans `labels` (`sites`, `access`, `position`). Les
 périmètres d'aperçu n'ajoutent pas de page d'ouverture.
 
-Entrée de voie (disposition `classic`) : `num - Nom` (gras italique) … pastille de cotation (fond = couleur
-de bande, texte blanc/noir selon contraste) ; description ; ouvreurs alignés à droite
-en italique ; filet de 1 pt de la couleur de bande. Les autres dispositions : voir « Styles ».
+Entrée de voie (disposition `classic`) : `num - Nom` (gras italique) … étiquette de cotation (fond = couleur
+de bande, texte blanc/noir selon contraste), soulignés d'un trait de cette couleur qui se fond dans l'étiquette ;
+description ; ouvreurs alignés à droite en italique. Les autres dispositions : voir « Styles ».
 
 ## Styles (variantes embarquées)
 
@@ -1157,8 +1157,8 @@ Six styles, tous des couches sur le thème par défaut (`themes/<nom>/theme.yaml
   voies d'un secteur, la même dans le PDF (`route-entry` de `topo.typ`, d'après `data.route_layout`) et sur le site
   (`data-layout` sur `<body>`, règles `[data-layout=…]` de `style.css`) :
   `classic` (ci-dessus) ; `trail` (marque peinte de la couleur du niveau, reliée à la suivante par un pointillé ;
-  cotation soulignée) ; `legend` (pavé numéroté, points de conduite jusqu'à la cotation, et **profil de la paroi** sous
-  la photo) ; `poster` (cotation dans un grand disque de la couleur du niveau). Les entrées gardent l'ordre de
+  cotation en étiquette au bout d'un pointillé, ouvreurs en gras à droite) ; `legend` (pavé numéroté, points de conduite jusqu'à la cotation, dans un pavé de même couleur, et **profil de la paroi** sous
+  la photo) ; `poster` (filet entre les voies, cotation en grand dans la couleur du niveau, ouvreurs au bout de la ligne du nom). Les entrées gardent l'ordre de
   `sec.routes` (les illustrations du PDF s'y repèrent) ; le profil est posé dans la première entrée. Classique, Sobre et
   Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster` ; l'onglet Apparence la change pour tout le topo.
 - **`look`** (`theme.Look`, validé par `Look.validate`) : `badge` (`theme.BadgeShapes` : `square` par défaut, `blaze`

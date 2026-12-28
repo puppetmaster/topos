@@ -290,18 +290,26 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 @media (hover: hover) and (pointer: fine) { .hint-touch { display: none; } .hint-fine { display: inline; } }
 ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8rem 2rem; }
 @media (min-width: 52rem) { ol.routes { grid-template-columns: 1fr 1fr; } }
-.route { background: var(--surface); border-radius: 12px; padding: .75rem 1rem .65rem; border-bottom: 3px solid var(--c); box-shadow: 0 1px 2px rgb(0 0 0 / .08); scroll-margin-top: 5rem; transition: box-shadow .15s, transform .15s, opacity .15s; }
-.route.two { border-bottom-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(to right, var(--c) 30%, var(--c2) 70%) border-box; }
+.route { background: var(--surface); border-radius: 12px; padding: .75rem 1rem .65rem; box-shadow: 0 1px 2px rgb(0 0 0 / .08); scroll-margin-top: 5rem; transition: box-shadow .15s, transform .15s, opacity .15s; }
 .route.has-line { cursor: pointer; }
 .route.is-active, .route:target { box-shadow: 0 0 0 3px var(--c), var(--shadow); }
 .route.is-off { display: none; }
 .route-head { display: flex; align-items: center; gap: .6rem; }
+/* disposition classique : un trait de la couleur du niveau souligne le titre et se fond dans l'étiquette de la cotation */
+[data-layout="classic"] .route > .route-head { align-items: flex-end; border-bottom: 3px solid var(--c); }
+[data-layout="classic"] .route > .route-head > :not(.grade) { padding-bottom: .3rem; }
+[data-layout="classic"] .route > .route-head > .grade { flex: none; padding-top: .2em; padding-bottom: .15em; border-radius: .45em .45em 0 0; }
+[data-layout="classic"] .route:not(.is-project) .route-name::after { display: none; } /* le trait du titre le remplace */
+/* grande voie, place étroite : les cotations des longueurs passent sous le nom au lieu de l'écraser */
+@media (max-width: 40rem) { .route > .route-head:has(> .pitch-grades) { flex-wrap: wrap; } .route > .route-head:has(> .pitch-grades) > .route-name { flex: 1 1 70%; } .route > .route-head:has(> .pitch-grades)::after { display: none; } }
+[data-layout="classic"] .route > .route-head > .grade.two { position: relative; }
+[data-layout="classic"] .route > .route-head > .grade.two::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 3px; background: linear-gradient(to right, var(--c) 30%, var(--c2) 70%); }
 .route-num { font: 700 1.15rem var(--font-title); min-width: 1.6em; }
 .route-name { flex: 1; margin: 0; font: italic 700 1.08rem/1.3 var(--font-body); }
 .route-desc { margin: .35rem 0 0; font-style: italic; font-size: .93rem; line-height: 1.5; color: color-mix(in srgb, var(--fg) 85%, var(--bg)); }
 .route-foot { display: flex; justify-content: space-between; gap: 1rem; margin: .45rem 0 0; font-size: .85rem; }
 .route-meta { color: var(--muted); }
-.route-opener { margin-left: auto; font-weight: 600; font-style: italic; text-align: right; color: var(--muted); }
+.route-opener { margin-left: auto; font-weight: 700; font-style: italic; text-align: right; }
 .route-report { flex: none; align-self: flex-end; margin: -.4rem -.4rem -.35rem 0; padding: .4rem; color: var(--muted); font-size: .8rem; }
 .route-report:hover, .route-report:focus-visible { color: var(--fg); }
 .route-tip:not(.is-touch) .route-report { display: none; }
@@ -686,9 +694,11 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 [data-layout="trail"] .route::before { content: ""; position: absolute; left: 1.1rem; top: 2.1rem; bottom: -1rem; border-left: 3px dotted color-mix(in srgb, var(--muted) 65%, transparent); }
 [data-layout="trail"] .route:last-child::before { display: none; }
 [data-layout="trail"] .route-num { position: absolute; left: 0; top: .05rem; min-width: 0; width: 2.35rem; height: 1.75rem; display: grid; place-items: center; background: var(--c); color: var(--t); font-size: 1rem; clip-path: polygon(2% 7%, 48% 0, 98% 5%, 100% 52%, 97% 96%, 52% 100%, 3% 94%, 0 48%); }
-[data-layout="trail"] .route-head .grade { background: none; color: color-mix(in srgb, var(--c) 70%, var(--fg)); border-radius: 0; border-bottom: 3px solid var(--c); padding: 0 .1em .05em; min-width: 0; font: 700 1rem var(--font-title); }
-[data-layout="trail"] .route-head .grade.two { background: none; border-image: linear-gradient(to right, var(--c) 30%, var(--c2) 70%) 1; }
-[data-layout="trail"] .route-head .grade.two > span { color: color-mix(in srgb, var(--c2) 70%, var(--fg)); }
+/* un pointillé mène du nom à la cotation, à droite, dans son étiquette (comme le PDF) */
+[data-layout="trail"] .route-name { flex: 0 1 auto; }
+[data-layout="trail"] .route-head::after { content: ""; order: 2; flex: 1 1 1.5rem; border-bottom: 2px dotted color-mix(in srgb, var(--muted) 70%, transparent); }
+[data-layout="trail"] .route-head :is(.grade, .pitch-grades) { order: 3; }
+[data-layout="trail"] .route-head .grade { font-size: .95rem; }
 [data-layout="trail"] .route-desc { font-style: normal; }
 /* legend : légende de carte, pavé numéroté, points de conduite jusqu'à la cotation */
 [data-layout="legend"] .route { padding: 0 0 0 2.7rem; }
@@ -697,16 +707,15 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 [data-layout="legend"] .route-name { flex: 0 1 auto; }
 [data-layout="legend"] .route-head::after { content: ""; order: 2; flex: 1 1 1.5rem; align-self: flex-end; margin-bottom: .4em; border-bottom: 2px dotted color-mix(in srgb, var(--muted) 70%, transparent); }
 [data-layout="legend"] .route-head .grade, [data-layout="legend"] .route-head .pitch-grades { order: 3; }
-[data-layout="legend"] .route-head .grade { background: none; color: var(--fg); padding: 0; min-width: 0; font: 700 1.08rem var(--font-title); }
-[data-layout="legend"] .route-head .grade.two { background: none; }
-[data-layout="legend"] .route-head .grade.two > span { color: inherit; }
+[data-layout="legend"] .route-head .grade { min-width: 0; padding: .15em .45em; border-radius: 0; font: 700 1.08rem/1.25 var(--font-title); }
 :is([data-layout="trail"], [data-layout="legend"]) .route.two .route-num { background: linear-gradient(to right, var(--c) 50%, var(--c2)); }
-/* poster : grand disque de la couleur du niveau portant la cotation */
-[data-layout="poster"] .route { padding: 0 0 0 4.7rem; min-height: 4rem; }
-[data-layout="poster"] :is(.route-head, .grade-whole) > .grade { position: absolute; left: 0; top: 0; width: 3.9rem; height: 3.9rem; min-width: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 700 1.15rem var(--font-title); letter-spacing: -.02em; }
+/* poster : au programme d'une affiche ; un filet entre les voies, la cotation en grand dans la couleur du niveau (éclaircie
+   ou assombrie vers le texte pour rester lisible sur le fond) */
+[data-layout="poster"] ol.routes > .route { min-height: 3.6rem; margin: 0; padding: .8rem 0 .9rem 6rem; border-top: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); }
+[data-layout="poster"] :is(.route-head, .grade-whole) > .grade { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; width: auto; min-width: 0; padding: 0; border-radius: 0; background: none; text-align: left; color: color-mix(in srgb, var(--c) 60%, var(--fg)); font: 700 1.35rem/1.2 var(--font-title); letter-spacing: -.02em; }
 [data-layout="poster"] .grade-whole { display: contents; }
-[data-layout="poster"] :is(.route-head, .grade-whole) > .grade.two { display: flex; justify-content: center; align-items: center; font-size: .92rem; }
-[data-layout="poster"] .route-num { font-weight: 400; color: var(--muted); min-width: 0; }
+[data-layout="poster"] :is(.route-head, .grade-whole) > .grade.two > span { color: color-mix(in srgb, var(--c2) 60%, var(--fg)); }
+[data-layout="poster"] .route-num { font-weight: 700; color: var(--muted); min-width: 0; }
 [data-layout="poster"] .route-name { font-size: 1.2rem; }
 [data-layout="poster"] .route-desc { font-style: normal; }
 

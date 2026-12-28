@@ -20,9 +20,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   n'écrit son nom et son numéro qu'une fois. L'onglet « Voies » ramène à la liste.
 - Accueil d'un topo et page d'un site sur téléphone : une carte par ligne, photo à gauche, et des onglets sur une seule
   ligne. Un appui long sur une carte la déplace.
+- Listes de voies, PDF et page web : la cotation et l'ouvreur se lisent mieux, dans tous les styles. L'ouvreur est en gras, à
+  droite. Classique, Sobre et Compact : le trait de couleur souligne le titre de la voie et se fond dans l'étiquette de la
+  cotation. Balisage : la cotation est dans une étiquette de couleur, reliée au nom par un pointillé. Relief : elle est dans un
+  pavé de la couleur du niveau. Affiche : les disques laissent la place à une grande cotation en couleur, avec un filet entre
+  les voies.
 - PDF, table des sites et des secteurs : un tableau, une ligne par secteur et une colonne par niveau, avec le nombre de voies
   dans une case de la couleur du niveau. Un gros topo tient sur moins de pages, légende comprise. La page d'ouverture d'un site
   a le même tableau ; en A4 portrait, les noms des secteurs y étaient écrasés.
+
+### Corrigé
+- PDF, style Relief : dans le profil de la paroi, les barres de voies très proches ne se recouvrent plus.
+- PDF, style Affiche : une liste calculée au plus juste laissait parfois sa dernière voie seule sur une page de plus.
 
 ## [0.30.1] - 2026-12-28
 
