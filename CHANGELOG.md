@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.29.0] - 2026-12-28
+
 ### Ajouté
 - Éditeur : à l'ouverture d'un topo relié à un dépôt, on voit sous l'en-tête la recherche d'une version plus récente, son
   téléchargement, puis la date de la version affichée. Un topo pas à jour garde un bandeau avec les deux dates et un bouton
@@ -1352,7 +1354,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.28.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/puppetmaster/topos/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/puppetmaster/topos/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/puppetmaster/topos/compare/v0.27.3...v0.28.0
 [0.27.3]: https://github.com/puppetmaster/topos/compare/v0.27.2...v0.27.3
