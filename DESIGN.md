@@ -1116,7 +1116,9 @@ Mise en page par défaut (A4 paysage) :
 - couverture pleine page (photo + titre Kalam vertical comme l'original, auteurs) ;
 - page de présentation : intro, panorama, liste des ouvreurs (agrégée depuis les voies),
   crédits, licence ;
-- table des secteurs avec histogramme des cotations ;
+- table des secteurs (`table-group`, `table-pack`, `table-layout`) : un tableau par site, une ligne par secteur, une colonne par
+  niveau ; un site reste entier quand il peut, sinon il continue avec son en-tête répété ; les lignes se resserrent
+  jusqu'à 0,8 si cela économise une page, légende comprise ; même tableau sur la page d'ouverture d'un site ;
 - par secteur : page photo (photo arrondie, titre Kalam incrusté, tracés) puis
   liste des voies en 2 colonnes ; si ≤ ~8 voies et place disponible, photo + liste
   sur la même page ; illustrations placées dans l'espace libre ;

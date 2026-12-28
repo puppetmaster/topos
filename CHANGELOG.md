@@ -20,6 +20,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   n'écrit son nom et son numéro qu'une fois. L'onglet « Voies » ramène à la liste.
 - Accueil d'un topo et page d'un site sur téléphone : une carte par ligne, photo à gauche, et des onglets sur une seule
   ligne. Un appui long sur une carte la déplace.
+- PDF, table des sites et des secteurs : un tableau, une ligne par secteur et une colonne par niveau, avec le nombre de voies
+  dans une case de la couleur du niveau. Un gros topo tient sur moins de pages, légende comprise. La page d'ouverture d'un site
+  a le même tableau ; en A4 portrait, les noms des secteurs y étaient écrasés.
 
 ## [0.30.1] - 2026-12-28
 
