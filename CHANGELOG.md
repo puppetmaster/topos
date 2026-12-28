@@ -22,10 +22,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   d'une voie) : il est maintenant dessiné en tirets alternés des deux couleurs, sur le site, dans le PDF et dans
   l'éditeur. On voit ainsi que la voie la plus dure continue jusqu'au relais, au lieu de disparaître sous l'autre.
   Rien ne change quand les deux voies ont la même couleur.
+- Éditeur en plein écran, infos de la voie : la photo ne rétrécit plus. Infos montre une fiche courte (nom, cotation,
+  longueur, statut) dans la barre du bas, à la place de Photos et du zoom ; Tout ouvre le panneau complet posé
+  par-dessus la photo (flottant à droite sur grand écran, en volet sous la photo sur téléphone et tablette, réglable à
+  la poignée). La photo garde sa taille et son zoom ; elle glisse seulement pour que la voie choisie reste découverte.
 
 ### Corrigé
 - Éditeur, zoom sur téléphone ou gros secteur : pendant le geste, le tracé grossissait en se pixellisant et les poignées
   devenaient énormes. Il est maintenant redessiné en cours de route.
+- Éditeur en plein écran sur téléphone : le panneau Infos s'ouvrait vide quand la feuille du mode normal était
+  repliée.
 - Éditeur en plein écran : la photo ne change plus de taille ni de cadrage quand on change d'outil, qu'on choisit une
   voie ou qu'un bouton apparaît (Multi, stylet, Terminer, Aimant…). Les barres du haut et du bas gardent leur hauteur :
   une ligne chacune (deux rangées fixes en bas sur téléphone), ce qui ne tient pas défile ; les outils restent en

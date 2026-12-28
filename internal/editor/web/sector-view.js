@@ -370,7 +370,7 @@ function setFullscreen(on) {
   if (!!S.fs === on) return;
   S.fs = on;
   el.editor.classList.toggle('sfs', on);
-  if (!on) setFsSide(false);
+  if (!on) { setFsSide(false); setFsCard(false); }
   renderFsBtn(); syncFsBar(); placeToolBox();
   const d = document, root = d.documentElement;
   if (on && !d.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -380,17 +380,118 @@ function setFullscreen(on) {
 
 const toggleFullscreen = () => setFullscreen(!S.fs);
 
-// panneau des voies par-dessus la photo en plein écran (bouton Infos) : fiche de la voie choisie (nom, cotation,
-// description…) et onglets du secteur ; la photo reste visible à côté (tablette) ou au-dessus (téléphone)
+// Plein écran : la photo ne change jamais de taille pour montrer les infos de la voie.
+// - Infos (S.fsCard) : la fiche courte (nom, cotation, longueur, statut) prend la place de Photos et du zoom dans la
+//   barre du bas, à hauteur égale.
+// - Tout (S.fsSide) : le panneau complet (fiche, onglets du secteur) se pose par-dessus la photo, flottant à droite
+//   sur grand écran, en volet sous la photo sur téléphone et tablette en hauteur. La vue glisse (sans zoomer) pour que
+//   la voie choisie reste dans la partie découverte.
 function setFsSide(on) {
   on = !!on && !!S.fs;
   S.fsSide = on;
   el.editor.classList.toggle('sfs-side', on);
-  el.fsInfo.setAttribute('aria-pressed', String(on));
-  if (on && S.tab !== 'routes') showTab('routes');
+  el.fsAll.setAttribute('aria-pressed', String(on));
+  const st = el.stage.getBoundingClientRect();
+  if (on) {
+    if (S.tab !== 'routes') showTab('routes');
+    el.side.classList.remove('collapsed'); // feuille du mode normal repliée sur téléphone : son contenu masqué
+    S.fsFit = !!S.view && S.W > 0 && nearFit(S.view, st.width, st.height); // photo vue en entier : elle le redevient
+    fsAuto = null;
+    fsVoletPlace(true);
+    requestAnimationFrame(() => fsKeepSel());
+  } else if (S.fsFit && S.view && S.W > 0 && st.width > 0) {
+    S.fsFit = false;
+    if (fsUntouched(viewAnim ? viewAnim.to : S.view, st)) animateView(fitView(st.width, st.height), true);
+  }
   placeToolBox();
 }
 const toggleFsSide = () => setFsSide(!S.fsSide);
+
+function setFsCard(on) {
+  on = !!on && !!S.fs;
+  S.fsCard = on;
+  el.editor.classList.toggle('sfs-card', on);
+  el.fsInfo.setAttribute('aria-pressed', String(on));
+  if (on) syncFsCard();
+}
+const toggleFsCard = () => setFsCard(!S.fsCard);
+
+// volet : sous la barre d'outils et au-dessus de celle du bas (hauteurs fixes en plein écran). Téléphone et tablette en
+// hauteur : il prend d'abord la place vide sous la photo (sinon un tiers de la zone), la poignée le règle.
+const fsNarrow = () => window.innerWidth <= 900;
+let fsVoletH = 0; // hauteur du volet choisie à la poignée (0 : celle de départ)
+function fsVoletPlace(reset) {
+  if (!S.fsSide) return;
+  const m = el.main.style, top = el.toolbar.offsetHeight, bot = el.bar.offsetHeight;
+  m.setProperty('--fsv-top', top + 'px'); m.setProperty('--fsv-bot', bot + 'px');
+  if (!fsNarrow()) return;
+  const zone = el.main.clientHeight - top - bot;
+  if (reset || !fsVoletH) {
+    const img = el.world.querySelector('img'), st = el.stage.getBoundingClientRect();
+    const below = img ? st.bottom - Math.min(st.bottom, img.getBoundingClientRect().bottom) : 0;
+    fsVoletH = below >= 180 ? below - 4 : zone / 3; // la place libre sous la photo, si elle suffit
+  }
+  fsVoletH = Math.round(Math.min(Math.max(fsVoletH, 120), zone - 60));
+  m.setProperty('--fsv-h', fsVoletH + 'px');
+}
+
+// la voie choisie dans la partie de la photo que le volet ne couvre pas
+let fsAuto = null; // dernière vue posée par fsKeepSel
+const sameView = (a, b) => !!a && !!b && Math.abs(a.s / b.s - 1) < 0.01 && Math.abs(a.tx - b.tx) < 2 && Math.abs(a.ty - b.ty) < 2;
+// vue que l'utilisateur n'a pas touchée depuis l'ouverture du volet : entière, ou celle que fsKeepSel a posée
+const fsUntouched = (v, st) => nearFit(v, st.width, st.height) || sameView(fsAuto, v);
+function fsKeepSel() {
+  if (!S.fsSide || !S.view || !(S.W > 0)) return;
+  const st = el.stage.getBoundingClientRect(), sd = el.side.getBoundingClientRect();
+  if (!(st.width > 0 && sd.width > 0)) return;
+  const w = fsNarrow() ? st.width : sd.left - st.left, hh = fsNarrow() ? sd.top - st.top : st.height;
+  if (w < 120 || hh < 120) return; // volet presque plein écran : la photo ne fuit pas sous la barre
+  // photo vue en entier à l'ouverture : on part de cette vue, pour y revenir dès que la voie y est découverte ; la vue
+  // déplacée ou zoomée à la main depuis (ni entière ni celle qu'on a posée) : on part d'elle
+  const v = viewAnim ? viewAnim.to : S.view;
+  if (S.fsFit && !fsUntouched(v, st)) S.fsFit = false;
+  const to = keepSelVisible(S.fsFit ? fitView(st.width, st.height) : v, w, hh);
+  fsAuto = to;
+  if (Math.abs(to.tx - v.tx) > 0.5 || Math.abs(to.ty - v.ty) > 0.5 || Math.abs(to.s / v.s - 1) > 0.001) animateView(to, false);
+}
+
+// poignée du volet : glisser pour le régler en hauteur ; un toucher sans glisser le déplie ou le rabat
+function fsGripDown(ev) {
+  if (!fsNarrow()) return;
+  ev.preventDefault();
+  const y0 = ev.clientY, h0 = fsVoletH, g = ev.currentTarget;
+  let moved = false;
+  g.setPointerCapture(ev.pointerId);
+  const move = e => { if (Math.abs(e.clientY - y0) > 4) moved = true; fsVoletH = h0 + y0 - e.clientY; fsVoletPlace(); };
+  const up = () => {
+    g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+    if (!moved) { const zone = el.main.clientHeight - el.toolbar.offsetHeight - el.bar.offsetHeight; fsVoletH = h0 < zone * 0.6 ? zone : 0; fsVoletPlace(!fsVoletH); }
+    fsKeepSel();
+  };
+  g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+}
+
+// fiche courte : les champs suivent la voie choisie (sauf celui où l'on écrit)
+function syncFsCard() {
+  if (!el.fsCard || !S.fsCard) return;
+  const r = selRoute(), off = !r || !!r.ext, a = document.activeElement, c = el.fsCardIn;
+  for (const k of ['name', 'grade', 'length', 'status']) c[k].disabled = off;
+  el.fsCard.classList.toggle('none', !r);
+  const set = (inp, v) => { if (inp !== a) inp.value = v; };
+  set(c.name, r ? r.name || '' : ''); set(c.grade, r ? r.grade || '' : '');
+  set(c.length, r && r.length ? r.length : ''); set(c.status, r ? r.status || '' : '');
+  c.grade.classList.toggle('bad', !!r && gradeState(r.grade) === 'bad');
+  c.grade.style.borderLeftColor = r && !r.ext ? r.color || '' : '';
+}
+
+// saisie dans la fiche courte : la voie change, et la fiche du panneau (s'il est ouvert) montre la même valeur
+function fsCardEdit(k, v) {
+  const r = selRoute(); if (!r || r.ext) return;
+  if (k === 'grade') quickGrade(r, el.fsCardIn.grade).then(syncFsCard);
+  else field(() => { r[k] = k === 'length' ? parseInt(v, 10) || 0 : v; });
+  const f = $({ name: '#f-name', grade: '#f-grade', length: '#f-length', status: '#f-status' }[k]);
+  if (f && f !== document.activeElement) f.value = k === 'length' ? (r.length || '') : r[k] || '';
+}
 
 // choix de la voie de la barre du bas, dans les deux modes (rendu avec la liste des voies)
 function syncFsBar() {
@@ -400,6 +501,10 @@ function syncFsBar() {
       (r.num || '?') + ' · ' + (r.name || tr('(sans nom)')) + (r.line && r.line.points.length ? '' : ' ○'))));
   el.fsPrev.disabled = i <= 0;
   el.fsNext.disabled = !S.routes.length || i >= S.routes.length - 1;
+  syncFsCard();
+  // autre voie choisie, volet ouvert : elle glisse dans la partie découverte
+  if (S.fsSide && S.fsShownSel !== S.sel) requestAnimationFrame(() => fsKeepSel());
+  S.fsShownSel = S.sel;
 }
 
 // voie précédente (d = -1) ou suivante (+1) de la liste ; sans voie choisie : la première ou la dernière
@@ -411,13 +516,14 @@ function stepRoute(d) {
 }
 
 // Échap et Retour (application Android, voir topoBack) : une étape à la fois, du plus passager au plus durable :
-// panneau d'outil, panneau Infos, étalonnage / alignement, tracé en cours, saisie d'un numéro, autre outil, nœuds,
+// panneau d'outil, panneau complet (Tout), fiche courte (Infos), étalonnage / alignement, tracé en cours, saisie d'un numéro, autre outil, nœuds,
 // voie, puis plein écran. false : rien à refermer (Retour quitte alors la page).
 function stepBack() {
   if (S.field && !S.tool) return fieldBack();
   if (S.startDraw) { cancelStart(); return true; } // autre départ en cours : abandonné
   if (S.tool) { closeTool(true); return true; }
   if (S.fsSide) { setFsSide(false); return true; }
+  if (S.fsCard) { setFsCard(false); return true; }
   if (el.photosPanel && !el.photosPanel.hidden) { showPhotos(false); return true; } // panneau Photos ouvert sur la photo
   if (S.calib || S.align) { leaveModes(); return true; }
   if (S.mode === 'draw') { finishDraw(true); return true; }
@@ -459,5 +565,6 @@ function initView() {
   }, { passive: false });
   // plein écran, panneau Infos, rotation de l'écran… : la vue se recadre (reframe)
   new ResizeObserver(() => reframe()).observe(el.stage);
+  window.addEventListener('resize', () => fsVoletPlace());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.needFit) fit(); });
 }

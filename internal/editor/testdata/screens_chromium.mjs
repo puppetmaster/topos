@@ -241,6 +241,15 @@ try {
     const out = await P.ev(`[...document.querySelectorAll('.stagebar button, .stagebar select')].filter(e => e.offsetWidth && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < 0)).map(e => e.title)`);
     ok(`téléphone ${w}px, plein écran : barre du bas entière à l'écran`, await P.ev(`document.querySelector('.editor').classList.contains('sfs')`) && out.length === 0, JSON.stringify(out));
     await P.capture(`plein-ecran-${w}.png`);
+    // Infos : la fiche courte remplace la première rangée, Tout pose le panneau sur la photo ; la photo ne bouge pas
+    const stage = () => P.ev(`JSON.stringify(document.querySelector('#stage').getBoundingClientRect())`);
+    const st0 = await stage();
+    await P.ev(`document.querySelector('#f-fsinfo').click()`); await sleep(300);
+    const outC = await P.ev(`[...document.querySelectorAll('.stagebar button, .stagebar select, .stagebar input')].filter(e => e.offsetWidth && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < 0)).map(e => e.title || e.id)`);
+    ok(`téléphone ${w}px, Infos : fiche courte entière à l'écran, photo inchangée`, await P.ev(`document.querySelector('#f-fsc-grade').offsetWidth > 0 && document.querySelector('#f-fsall').offsetWidth > 0`) && outC.length === 0 && await stage() === st0, JSON.stringify(outC));
+    await P.ev(`document.querySelector('#f-fsall').click()`); await sleep(500);
+    ok(`téléphone ${w}px, Tout : panneau posé sur la photo, rempli, photo inchangée`, await stage() === st0 && await P.ev(`(()=>{const s=document.querySelector('#f-side').getBoundingClientRect(), b=document.querySelector('.stagebar').getBoundingClientRect(); return s.height > 150 && Math.abs(s.bottom - b.top) < 2 && document.querySelector('#f-side .tablist').offsetHeight > 0 && document.querySelector('#f-name') && document.querySelector('#f-name').offsetWidth > 0;})()`));
+    await P.capture(`plein-ecran-infos-${w}.png`);
     await P.goto('about:blank');
   }
   await P.send('Emulation.setTouchEmulationEnabled', { enabled: false });
