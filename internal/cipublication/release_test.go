@@ -85,10 +85,10 @@ func TestReleaseVersion(t *testing.T) {
 	}
 }
 
-// Le job qui publie attend toujours l'accord exigé par l'environnement « publication », vérifié avant lui.
+// Le job qui publie passe toujours par l'environnement « publication », dont le délai ou l'approbation est vérifié avant lui.
 func TestReleaseNeedsApproval(t *testing.T) {
 	raw := read(t, ".github/workflows/release.yml")
-	for _, want := range []string{"environment: publication", "needs: version", `select(.type == "required_reviewers")`} {
+	for _, want := range []string{"environment: publication", "needs: version", `.type == "wait_timer"`, `.type == "required_reviewers"`} {
 		if !strings.Contains(raw, want) {
 			t.Errorf("release.yml : %q absent", want)
 		}

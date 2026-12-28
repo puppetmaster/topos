@@ -4,9 +4,11 @@ name: release
 # Lancé quand une nouvelle version arrive dans le CHANGELOG de main (fusion de sa PR), ou à la main (onglet Actions)
 # pour la première version du CHANGELOG si elle n'est pas encore étiquetée.
 #
-# Rien n'est publié sans l'accord d'une personne : le job « publier » attend l'approbation de l'environnement
-# « publication » (Settings › Environments, « Required reviewers »). GitHub crée un environnement absent sans aucune
-# protection : le job « version » vérifie donc d'abord que cette approbation est bien exigée, et s'arrête sinon.
+# Fusionner la PR d'une version, c'est donner son accord à la publication. Le job « publier » attend quand même le délai de
+# l'environnement « publication » (Settings › Environments, « Wait timer ») : le temps d'annuler le run après une fusion par
+# erreur. « Required reviewers », à la place ou en plus, demande l'approbation d'une personne. GitHub crée un environnement
+# absent sans aucune protection : le job « version » vérifie donc d'abord qu'il y a un délai ou une approbation, et
+# s'arrête sinon.
 on:
   push:
     branches: [main]
@@ -39,15 +41,15 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: scripts/release-version.sh
-      - name: Accord d'une personne exigé
+      - name: Délai ou approbation exigés
         if: steps.v.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           n=$(gh api "repos/$GITHUB_REPOSITORY/environments/publication" \
-            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length') || n=0
+            --jq '[.protection_rules[]? | if .type == "wait_timer" then .wait_timer elif .type == "required_reviewers" then (.reviewers | length) else 0 end] | add // 0') || n=0
           if ! [ "$n" -gt 0 ] 2>/dev/null; then
-            echo "::error::l'environnement « publication » n'exige l'accord de personne : voir CONTRIBUTING.md, « Publier une version »"
+            echo "::error::l'environnement « publication » n'a ni délai ni approbation : voir CONTRIBUTING.md, « Publier une version »"
             exit 1
           fi
       - name: CI de ce commit

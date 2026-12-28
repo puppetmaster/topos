@@ -99,7 +99,7 @@ Les mesures (`measure()`) servent à choisir la meilleure disposition pour rempl
 
 `task ci` (format, vet, tests avec `-race`, build, vérification de l'exemple) est ce que la CI GitHub (`.github/workflows/ci.yml` :
 tests, `ci`, `host`, `docker`, `desktop`) rejoue à chaque poussée. Le workflow `release.yml`, à
-l'arrivée d'une version dans le CHANGELOG et après l'accord d'une personne, crée le tag et la release (`task release
+l'arrivée d'une version dans le CHANGELOG et après un délai pour annuler, crée le tag et la release (`task release
 VERSION=vX.Y.Z` fait de même depuis un ordinateur) ; les paquets de bureau, l'APK Android et le dépôt pacman viennent des
 workflows lancés sur ce tag. Voir
 [CONTRIBUTING.md](../CONTRIBUTING.md#publier-une-version).
