@@ -53,7 +53,7 @@ func (c converted) french(s string) (fr string, shift int, ok bool) {
 // « 7/+ » vaut « 7+ ».
 func (converted) secondHalf(first, rest string) string {
 	rest = strings.TrimSpace(rest)
-	if rest == "" || !strings.Contains("abcd+-", strings.ToLower(rest)) || len(rest) > 1 {
+	if len(rest) != 1 || !strings.ContainsAny(rest, "abcdABCD+-") {
 		return rest
 	}
 	return strings.TrimRight(strings.TrimSpace(first), "abcdABCD+-−–") + rest
