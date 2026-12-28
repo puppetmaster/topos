@@ -113,7 +113,8 @@ try {
   ok('normal : pas de choix de la voie dans la barre du bas', !await shown('#f-fsroute') && !await shown('.fsgrp .fsnav'));
   ok('normal : Infos et Annuler du bas masqués', !await shown('#f-fsinfo') && !await shown('.fsgrp .fsonly'));
   // relais : son symbole à la vue ajustée ; en gros plan, un petit point qui ne cache pas le bout du tracé
-  const belays = () => P.ev(`({ sym: document.querySelectorAll('#ov use[href*="#bel-"]').length, dot: document.querySelectorAll('#ov .belaydot').length, w: Math.max(0, ...[...document.querySelectorAll('#ov .belaydot')].map(e => e.getBoundingClientRect().width)) })`);
+  const belays = () => P.ev(`({ sym: document.querySelectorAll('#ov use[href*="#bel-"]').length, dot: document.querySelectorAll('#ov .belaydot').length, w: Math.max(0, ...[...document.querySelectorAll('#ov .belaydot')].map(e => e.getBoundingClientRect().width)),
+    line: Math.max(...[...document.querySelectorAll('#ov path[data-line]')].map(e => +e.getAttribute('stroke-width'))) * ${E}.S.view.s, z: ${E}.S.view.s })`);
   const b0 = await belays(), stz = await box('#stage');
   for (let i = 0; i < 6; i++) { await P.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: stz.x + stz.w / 2, y: stz.y + stz.h / 2, deltaX: 0, deltaY: -300 }); await sleep(80); }
   await sleep(400);
@@ -121,6 +122,7 @@ try {
   await P.press('f'); await sleep(500);
   const b2 = await belays();
   ok('relais : symbole à la vue ajustée, petit point en gros plan', b0.sym > 0 && b0.dot === 0 && b1.sym === 0 && b1.dot === b0.sym && b1.w < 12 && b2.sym === b0.sym && b2.dot === 0, JSON.stringify([b0, b1, b2]));
+  ok('trait : largeur limitée à l\'écran en gros plan, inchangée à la vue ajustée', b1.z > 3 * b0.z && b1.line <= Math.max(7, b0.line) + 0.1 && Math.abs(b2.line - b0.line) < 0.01, [b0, b1, b2].map(b => b.line.toFixed(1) + ' px').join(', '));
   // appareil lent (rendu coûteux) : le tracé est redessiné en cours de geste, sinon tout grossit, pixellisé, jusqu'à la fin
   let drift = 1, layered = false;
   for (let i = 0; i < 20; i++) {
