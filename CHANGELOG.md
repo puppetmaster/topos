@@ -24,6 +24,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   Rien ne change quand les deux voies ont la même couleur.
 
 ### Corrigé
+- Éditeur, zoom sur téléphone ou gros secteur : pendant le geste, le tracé grossissait en se pixellisant et les poignées
+  devenaient énormes. Il est maintenant redessiné en cours de route.
 - Éditeur en plein écran : la photo ne change plus de taille ni de cadrage quand on change d'outil, qu'on choisit une
   voie ou qu'un bouton apparaît (Multi, stylet, Terminer, Aimant…). Les barres du haut et du bas gardent leur hauteur :
   une ligne chacune (deux rangées fixes en bas sur téléphone), ce qui ne tient pas défile ; les outils restent en
@@ -68,8 +70,6 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   utilise se publie sous la licence de votre choix.
 
 ### Corrigé
-- Éditeur, zoom sur téléphone ou gros secteur : pendant le geste, le tracé grossissait en se pixellisant et les poignées
-  devenaient énormes. Il est maintenant redessiné en cours de route.
 - Cotations UIAA et YDS : toute l'échelle est lue (I, III+, IV+, XI à XII+ ; 5.0 à 5.5, 5.9+, 5.10 sans lettre, 5.15a…). Une
   de ces cotations empêchait de construire le topo, et le pavé de cotation en proposait. Fontainebleau : 1, 2 et les
   cotations doubles (6C/6C+).
