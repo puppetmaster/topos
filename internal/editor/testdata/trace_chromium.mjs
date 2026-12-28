@@ -123,14 +123,23 @@ try {
   ok('plein écran : voie choisie dans la vue', inside(await selRect(), await box('#stage')), JSON.stringify([await selRect(), await box('#stage')]));
   ok('plein écran : Infos, Annuler, Rétablir dans la barre du bas', await shown('#f-fsinfo') && await P.ev(`[...document.querySelectorAll('.fsgrp .fsonly')].every(e=>e.getClientRects().length>0)`));
   ok('plein écran : Annuler en icône, comme l\'en-tête', await P.ev(`!!document.querySelector('.fsgrp .fsonly svg.hico')`));
-  // Infos : le panneau à côté de la photo, qui rétrécit ; la voie reste visible
-  await P.click('#f-fsinfo'); await sleep(800);
+  // Infos : la fiche courte dans la barre du bas ; Tout : le panneau posé sur la photo. La photo garde sa taille et son
+  // zoom, la voie choisie reste dans la partie découverte
+  const fs0 = await box('#stage'), zf = await zoom();
+  await P.click('#f-fsinfo'); await sleep(400);
+  ok('Infos : fiche courte de la voie choisie', await shown('#f-fscard') && await P.ev(`document.querySelector('#f-fsc-grade').value === (${E}.S.routes.find(r=>r.id===${E}.S.sel).grade || '')`));
+  ok('Infos : Photos et zoom laissent la place', !await shown('#f-photos') && !await shown('.zoomgrp'));
+  ok('Infos : photo de même taille', JSON.stringify(await box('#stage')) === JSON.stringify(fs0));
+  await P.click('#f-fsall'); await sleep(800);
   const sb = await box('#stage'), side = await box('#f-side');
-  ok('Infos : panneau à côté de la photo, sans la recouvrir', side.w > 200 && sb.r <= side.x + 1, JSON.stringify([sb, side]));
-  ok('Infos : voie choisie toujours visible', inside(await selRect(), sb), JSON.stringify([await selRect(), sb]));
-  // Échap : d'abord le panneau, puis la voie, puis le plein écran (même ordre que Retour)
+  ok('Tout : panneau posé sur la photo, qui garde sa taille et son zoom', side.w > 200 && JSON.stringify(sb) === JSON.stringify(fs0) && Math.abs(await zoom() / zf - 1) < 0.001, JSON.stringify([fs0, sb, side]));
+  const sr = await selRect();
+  ok('Tout : voie choisie dans la partie découverte', inside(sr, sb) && sr.r <= side.x + 1, JSON.stringify([sr, side]));
+  // Échap : d'abord le panneau, puis la fiche courte, puis la voie, puis le plein écran (même ordre que Retour)
   await P.press('Escape', 0, 'Escape'); await sleep(300);
-  ok('Échap 1 : panneau fermé, voie gardée, plein écran gardé', await P.ev(`!${E}.S.fsSide && ${E}.S.sel!=null && ${E}.S.fs`));
+  ok('Échap 1 : panneau fermé, voie gardée, plein écran gardé', await P.ev(`!${E}.S.fsSide && ${E}.S.fsCard && ${E}.S.sel!=null && ${E}.S.fs`));
+  await P.press('Escape', 0, 'Escape'); await sleep(300);
+  ok('Échap 1 bis : fiche courte fermée', await P.ev(`!${E}.S.fsCard && ${E}.S.sel!=null`) && await shown('#f-photos'));
   await P.press('Escape', 0, 'Escape'); await sleep(300);
   ok('Échap 2 : voie désélectionnée', await P.ev(`${E}.S.sel==null && ${E}.S.fs`));
   ok('sans voie : ni pastille ni actions dans la barre', !await shown('.ctxroute') && !await shown('#f-ctxbar'));
