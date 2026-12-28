@@ -160,11 +160,26 @@ func (s *Server) pullNow(ctx context.Context, show bool) {
 	s.broadcast("history")
 }
 
+// accountConnected : un compte vient d'être connecté. Les pages l'apprennent, et la récupération repart tout de suite :
+// sans cela, « reconnectez votre compte » restait affiché jusqu'à la suivante, deux minutes plus tard.
+func (s *Server) accountConnected() {
+	s.broadcast("github")
+	bg := s.bg
+	if bg == nil {
+		bg = context.Background()
+	}
+	s.wg.Add(1)
+	go func() { defer s.wg.Done(); defer s.recoverTask("pullNow"); s.pullNow(bg, true) }()
+}
+
 // pullAuth : l'échec d'une récupération vient-il de la connexion au compte ? Accès refusé, ou dépôt d'une forge
-// connue alors qu'aucun compte n'est connecté : un dépôt privé y passe pour introuvable.
+// connue alors qu'aucun compte n'est connecté : un dépôt privé y passe pour introuvable. Le réseau coupé n'en est pas un.
 func (s *Server) pullAuth(repo *history.Repo, err error) bool {
 	if errors.Is(err, history.ErrAccess) {
 		return true
+	}
+	if errors.Is(err, history.ErrOffline) {
+		return false
 	}
 	if _, _, ok := s.gh.repoOf(repo.Remote()); ok && s.gh.account() == nil {
 		return true
