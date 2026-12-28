@@ -30,7 +30,8 @@ function scheduleSvg() {
     svgQueued = false;
     const t0 = performance.now();
     renderSvg();
-    svgCost = 0.7 * svgCost + 0.3 * (performance.now() - t0);
+    svgAt = performance.now();
+    svgCost = 0.7 * svgCost + 0.3 * (svgAt - t0);
   });
 }
 
@@ -60,17 +61,29 @@ function provMove() {
 }
 
 // Zoom (pincement, molette, curseur) : les tracés suivent la transformation CSS de #world ; renderSvg ne recalcule
-// que les épaisseurs (en 1/zoom). Sur un appareil où il coûte plus d'une demi-image (téléphone, gros secteur), il
-// n'est refait qu'une fois le geste posé, et #world reste une couche composée pendant le geste : le zoom ne fait
-// alors que déplacer des pixels déjà dessinés, sans saccade. Ailleurs, rien ne change (un rendu par image).
-let svgCost = 0, zoomSvgT = 0;
+// que les épaisseurs (en 1/zoom). Sur un appareil où il coûte plus d'une demi-image (téléphone, gros secteur),
+// #world reste une couche composée pendant le geste : le zoom ne fait alors que déplacer des pixels déjà dessinés, sans
+// saccade. Agrandis, ces pixels se voient et les poignées grossissent : le tracé est redessiné en cours de geste dès que
+// l'échelle a changé de plus d'un quart, au plus un cinquième du temps, puis une fois le geste posé.
+let svgCost = 0, zoomSvgT = 0, svgScale = 0, svgAt = 0; // svgScale, svgAt : zoom et heure du dernier rendu
 function scheduleZoomSvg() {
   if (svgCost < 8) { scheduleSvg(); return; }
-  el.stage.classList.add('zooming');
+  if (svgQueued) return; // rendu déjà prévu pour l'image suivante, au zoom qu'il trouvera
+  const drift = Math.max(S.view.s / svgScale, svgScale / S.view.s);
   clearTimeout(zoomSvgT);
-  zoomSvgT = setTimeout(() => { el.stage.classList.remove('zooming'); scheduleSvg(); }, 150);
+  const redraw = () => { el.stage.classList.remove('zooming'); scheduleSvg(); }; // sans la couche, tout est redessiné net
+  if (drift > 1.25 && performance.now() - svgAt > Math.max(100, 5 * svgCost)) { redraw(); return; }
+  el.stage.classList.add('zooming');
+  zoomSvgT = setTimeout(redraw, 150);
 }
 
+// Gros plan : le symbole d'un relais, qui grossit avec la photo, cacherait le bout du tracé qu'on ajuste. Dès qu'on a
+// zoomé et qu'il dépasse BELAY_MAX pixels à l'écran, un point noir de taille constante le remplace (éditeur seulement).
+const BELAY_MAX = 22;
+function belayAsDot(bsz) {
+  return bsz * S.view.s > BELAY_MAX && !!stageWH && S.view.s > fitView(stageWH.w, stageWH.h).s * 1.2;
+}
+const belayDot = (x, y, k) => sv('circle', { class: 'belaydot', cx: x, cy: y, r: 3.5 * k, fill: '#111', stroke: '#fff', 'stroke-width': 1.2 * k, 'pointer-events': 'none' });
 
 // calque des annotations de la photo : éditable avec l'outil Annoter, sinon inerte. Inerte, il est gardé tant que
 // les annotations, la taille et le zoom ne changent pas : glisser un nœud ou une étiquette ne le refait pas (des
@@ -98,6 +111,7 @@ const routeMemo = new Map();
 
 function renderSvg() {
   syncBelayBox(); syncCtxBar(); syncShared();
+  svgScale = S.view.s;
   if (!photo()) { el.ov.replaceChildren(); return; }
   if (S.hideLines) { // H : seuls les tracés, pastilles et cotations disparaissent ; les annotations restent
     const k = 1 / S.view.s, annots = annotsLayer(k);
@@ -142,9 +156,11 @@ function renderSvg() {
   }
   const badgeAt = badgePlaces(routes);
   const bsc = badgeScale(), bw = 5.4 * MM * pk * bsc * u;          // côté d'une pastille
+  const bsz = 4.4 * MM * pk * bsc * u, dots = belayAsDot(bsz);      // symbole d'un relais ; en gros plan, un point
+  const bh = dots ? 7 * k : bsz / 2;                               // demi-côté de ce qui est dessiné
   const narrow = el.stage.clientWidth < 600; // lu une fois : chaque lecture après un changement du DOM force une mise en page
   // tout ce dont dépend le dessin d'une voie, hors la voie elle-même (routeMemo)
-  const common = JSON.stringify([k, S.W, S.H, S.photoId, sel != null, narrow, lw, bw, bsc, P, S.belayDefault, S.pitchPieces, S.pitchHalo,
+  const common = JSON.stringify([k, S.W, S.H, S.photoId, sel != null, narrow, lw, bw, bsc, dots, P, S.belayDefault, S.pitchPieces, S.pitchHalo,
     S.warning, S.siteWarning, unknownBand().color, effScale(photo(), 'grade'), fontsKey(), tool && tool.rid, topo.lines || null, (photo() || {}).line_style || null]);
   const seen = new Set();
   for (const r of routes) {
@@ -214,14 +230,14 @@ function renderSvg() {
     // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
     const rel = r.ext ? new Map() : relayTypes(l);
     if (!r.ext && joinAt(r)) rel.delete(l.points.length - 1); // arrivée commune : pas de relais à la jonction, la référence continue
-    const bsz = 4.4 * MM * pk * bsc * u;
     for (const [i, t] of rel) {
       const p = l.points[i]; if (!p) continue;
       // pas de relais (aucun) : rien dans le PDF ni sur le site ; ici, un repère discret sur la voie choisie seulement
       if ((t || S.belayDefault) === 'aucun') {
-        if (isSel) g.append(sv('circle', { class: 'nobelay', cx: p[0] * S.W, cy: p[1] * S.H, r: bsz * 0.42, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.9, 'stroke-width': 1.4 * u, 'stroke-dasharray': `${2.4 * u} ${2 * u}`, 'pointer-events': 'none' }));
+        if (isSel) g.append(sv('circle', { class: 'nobelay', cx: p[0] * S.W, cy: p[1] * S.H, r: bh * 0.84, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.9, 'stroke-width': dots ? 1.4 * k : 1.4 * u, 'stroke-dasharray': dots ? `${2.4 * k} ${2 * k}` : `${2.4 * u} ${2 * u}`, 'pointer-events': 'none' }));
         continue;
       }
+      if (dots) { g.append(belayDot(p[0] * S.W, p[1] * S.H, k)); continue; }
       g.append(belaySymbol(t || S.belayDefault, p[0] * S.W - bsz / 2, p[1] * S.H - bsz / 2, bsz));
     }
     // pastille numérotée : carré blanc arrondi, bord de la couleur de la voie, numéro noir (comme le PDF)
@@ -321,8 +337,8 @@ function renderSvg() {
         if (bel) {
           // relais : la poignée entoure le symbole (anneau de la voie quand le point est actif ou survolé) ;
           // un nœud non auto y ajoute une petite marque de type, en haut à droite du symbole
-          g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: bsz / 2 + 3 * k, fill: 'transparent', stroke: active ? col : hov ? '#fff' : 'none', 'stroke-width': 2.5 * k }));
-          if (nt !== 'auto') g.append(...nodeShape(nt, cx + bsz / 2, cy - bsz / 2, 4.5 * k, { fill: '#fff', stroke: '#111', 'stroke-width': 1.6 * k, 'pointer-events': 'none' }, active ? col : '#111'));
+          g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: bh + 3 * k, fill: 'transparent', stroke: active ? col : hov ? '#fff' : 'none', 'stroke-width': 2.5 * k }));
+          if (nt !== 'auto') g.append(...nodeShape(nt, cx + bh, cy - bh, 4.5 * k, { fill: '#fff', stroke: '#111', 'stroke-width': 1.6 * k, 'pointer-events': 'none' }, active ? col : '#111'));
           return;
         }
         const rr = (active || hov ? 8 : 6) * k;

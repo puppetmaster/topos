@@ -112,6 +112,26 @@ try {
   // ni Annuler (l'en-tête et la colonne les portent)
   ok('normal : pas de choix de la voie dans la barre du bas', !await shown('#f-fsroute') && !await shown('.fsgrp .fsnav'));
   ok('normal : Infos et Annuler du bas masqués', !await shown('#f-fsinfo') && !await shown('.fsgrp .fsonly'));
+  // relais : son symbole à la vue ajustée ; en gros plan, un petit point qui ne cache pas le bout du tracé
+  const belays = () => P.ev(`({ sym: document.querySelectorAll('#ov use[href*="#bel-"]').length, dot: document.querySelectorAll('#ov .belaydot').length, w: Math.max(0, ...[...document.querySelectorAll('#ov .belaydot')].map(e => e.getBoundingClientRect().width)) })`);
+  const b0 = await belays(), stz = await box('#stage');
+  for (let i = 0; i < 6; i++) { await P.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: stz.x + stz.w / 2, y: stz.y + stz.h / 2, deltaX: 0, deltaY: -300 }); await sleep(80); }
+  await sleep(400);
+  const b1 = await belays();
+  await P.press('f'); await sleep(500);
+  const b2 = await belays();
+  ok('relais : symbole à la vue ajustée, petit point en gros plan', b0.sym > 0 && b0.dot === 0 && b1.sym === 0 && b1.dot === b0.sym && b1.w < 12 && b2.sym === b0.sym && b2.dot === 0, JSON.stringify([b0, b1, b2]));
+  // appareil lent (rendu coûteux) : le tracé est redessiné en cours de geste, sinon tout grossit, pixellisé, jusqu'à la fin
+  let drift = 1, layered = false;
+  for (let i = 0; i < 20; i++) {
+    await P.ev(`svgCost = 30`);
+    await P.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: stz.x + stz.w / 2, y: stz.y + stz.h / 2, deltaX: 0, deltaY: -100 }); await sleep(50);
+    const [d, z] = await P.ev(`[${E}.S.view.s / svgScale, document.querySelector('#stage').classList.contains('zooming')]`);
+    drift = Math.max(drift, d); layered = layered || z;
+  }
+  await sleep(600);
+  ok('zoom sur appareil lent : tracé redessiné pendant le geste', layered && drift < 2.5 && await P.ev(`${E}.S.view.s === svgScale && !document.querySelector('#stage').classList.contains('zooming')`), 'agrandi au plus ' + drift.toFixed(2) + ' fois');
+  await P.press('f'); await sleep(500);
   // zoom de l'utilisateur, puis plein écran : le zoom reste, la voie choisie reste dans la vue
   const st = await box('#stage');
   const [cx, cy] = await P.ev(`(()=>{const S=${E}.S, r=S.routes.find(x=>x.id===S.sel), st=document.querySelector('#stage').getBoundingClientRect(), p=r.line.points[1]; return [st.x+S.view.tx+p[0]*S.W*S.view.s, st.y+S.view.ty+p[1]*S.H*S.view.s];})()`);

@@ -16,6 +16,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   autre que l'effilée est enregistrée.
 
 ### Modifié
+- Éditeur, photo zoomée : un relais devient un petit point noir au lieu de son symbole agrandi, qui cachait le bout du
+  tracé. Le symbole revient en dézoomant ; le PDF et la page web ne changent pas.
 - Tronçon commun de deux voies de couleurs différentes (une voie qui en rejoint une autre, ou une variante qui part
   d'une voie) : il est maintenant dessiné en tirets alternés des deux couleurs, sur le site, dans le PDF et dans
   l'éditeur. On voit ainsi que la voie la plus dure continue jusqu'au relais, au lieu de disparaître sous l'autre.
@@ -26,6 +28,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   la poignée). La photo garde sa taille et son zoom ; elle glisse seulement pour que la voie choisie reste découverte.
 
 ### Corrigé
+- Éditeur, zoom sur téléphone ou gros secteur : pendant le geste, le tracé grossissait en se pixellisant et les poignées
+  devenaient énormes. Il est maintenant redessiné en cours de route.
 - Éditeur en plein écran sur téléphone : le panneau Infos s'ouvrait vide quand la feuille du mode normal était
   repliée.
 - Éditeur en plein écran : la photo ne change plus de taille ni de cadrage quand on change d'outil, qu'on choisit une
