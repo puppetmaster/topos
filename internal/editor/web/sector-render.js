@@ -172,9 +172,8 @@ function renderSvg() {
   const bsc = badgeScale(), bw = 5.4 * MM * pk * bsc * u;          // côté d'une pastille
   const bsz = 4.4 * MM * pk * bsc * u, dots = belayAsDot(bsz);      // symbole d'un relais ; en gros plan, un point
   const bh = dots ? 7 * k : bsz / 2;                               // demi-côté de ce qui est dessiné
-  const narrow = el.stage.clientWidth < 600; // lu une fois : chaque lecture après un changement du DOM force une mise en page
   // tout ce dont dépend le dessin d'une voie, hors la voie elle-même (routeMemo)
-  const common = JSON.stringify([k, S.W, S.H, S.photoId, sel != null, narrow, lw, ul, bw, bsc, dots, P, S.belayDefault, S.pitchPieces, S.pitchHalo,
+  const common = JSON.stringify([k, S.W, S.H, S.photoId, sel != null, lw, ul, bw, bsc, dots, P, S.belayDefault, S.pitchPieces, S.pitchHalo,
     S.warning, S.siteWarning, unknownBand().color, effScale(photo(), 'grade'), fontsKey(), tool && tool.rid, topo.lines || null, (photo() || {}).line_style || null]);
   const seen = new Set();
   for (const r of routes) {
@@ -194,7 +193,7 @@ function renderSvg() {
     const memo = mkey && routeMemo.get(r.id);
     if (memo && memo.common === common && memo.key === mkey) { out.push(memo.g); leaders.push(...memo.leaders); tags.push(...memo.tags); continue; }
     const tags0 = tags.length, leaders0 = leaders.length;
-    const g = sv('g', { opacity: dim ? (narrow ? 0.12 : 0.4) : previewing ? 0.3 : 1 });
+    const g = sv('g', { opacity: dim ? 0.4 : previewing ? 0.3 : 1 });
     // grande voie : morceaux colorés par cotation + halo continu (comme le PDF et la page web) ;
     // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
     const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
@@ -403,7 +402,7 @@ function renderSvg() {
     for (const cs of parts) {
       if (!cs || !cs.length) continue;
       out.push(sv('path', { class: 'sharedline', d: segsD(cs), fill: 'none', stroke: col, 'stroke-width': lwr, 'stroke-linecap': 'butt', 'stroke-linejoin': 'round',
-        'stroke-dasharray': `${lwr * 3} ${lwr * 3}`, opacity: dim ? (narrow ? 0.12 : 0.4) : 1, 'pointer-events': 'none' }));
+        'stroke-dasharray': `${lwr * 3} ${lwr * 3}`, opacity: dim ? 0.4 : 1, 'pointer-events': 'none' }));
     }
   }
   for (const id of routeMemo.keys()) if (!seen.has(id)) routeMemo.delete(id);

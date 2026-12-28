@@ -2298,3 +2298,75 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .fieldroute input { padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: var(--fg); font-family: inherit; }
 .fieldroute input.bad { border-color: var(--danger); }
 body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top)); bottom: auto; } /* sur la photo, jamais sur la carte */
+
+/* ---------- téléphone (≤ 600 px) : la photo en grand (sector-view.js, homeView) ---------- */
+/* vignette de la photo entière : le cadre montre ce qui est à l'écran ; la toucher ou y glisser déplace la vue */
+.minimap { display: none; }
+@media (max-width: 600px) {
+  .minimap:not([hidden]) { display: block; position: absolute; z-index: 5; left: var(--s2); bottom: var(--s2); width: 96px; max-height: 96px; overflow: hidden; border: 2px solid #fff; border-radius: var(--r-sm);
+    background: #000; box-shadow: 0 1px 4px rgb(0 0 0 / .5); touch-action: none; cursor: pointer; }
+  .minimap img { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .minimap .minibox { position: absolute; background: none; border: 2px solid #ffd43b; box-shadow: 0 0 0 100px rgb(0 0 0 / .45); pointer-events: none; }
+
+  /* barre d'outils d'une voie choisie : tout tient sur l'écran, sans défiler. Des icônes ; Aimant, Simplifier, Départ
+     commun, Autre départ, Prolonger et Déplacer ensemble sont dans ⋯ (phoneTraceItems). Des points choisis : leur type et
+     Retirer prennent la place du numéro et de l'aimant. */
+  .toolbar .ctxacts .lb, .toolbar .tracegrp .lb, .toolbar .ctxacts .caret, .toolbar .tracegrp .caret { display: none; }
+  .toolbar .tracegrp #f-simplify, .toolbar .tracegrp #f-common, .toolbar .tracegrp #f-addstart, .toolbar .ctxacts #f-extend, .toolbar > .sharedgrp { display: none; }
+  .toolbar:has(#f-nodetype, #f-removept):has(.nodegrp:not([hidden])) :is(.ctxroute, #f-magnet) { display: none; }
+  .toolbar:has(> .ctxacts:not([hidden])) { gap: var(--s1); }
+  .toolbar .ctxacts, .toolbar .tracegrp { flex: none; overflow: visible; gap: 2px; }
+  .toolbar .tracegrp { padding-left: 0; border-left: 0; }
+  .toolbar .nodegrp { padding: 0; border: 0; }
+  .toolbar .ctxacts .btn, .toolbar .tracegrp .btn { min-width: 40px; padding: 0; justify-content: center; }
+  .toolbar .toolgrp .btn.tool { min-width: 40px; }
+  .toolbar .ctxroute { padding-left: 0; border-left: 0; }
+
+  /* en-tête de la feuille ouverte sur une voie : numéro, nom et ⋯ (placeTitle) ; fermée : la ligne qui l'ouvre */
+  .sheetslot, .sheethead > .kebabbox { display: none; }
+  .editor:not(.sfs) #f-side:not([data-sheet="ferme"]) .sheethead.sel .sheettitle { display: none; }
+  .editor:not(.sfs) #f-side:not([data-sheet="ferme"]) .sheethead.sel .sheetslot { display: block; flex: 1 1 auto; min-width: 0; }
+  .editor:not(.sfs) #f-side:not([data-sheet="ferme"]) .sheethead.sel > .kebabbox { display: block; }
+  /* sans voie choisie, la liste dit déjà tout : la ligne « Voies et réglages » n'est là que feuille fermée */
+  .editor:not(.sfs) #f-side:not([data-sheet="ferme"]) .sheethead:not(.sel) { display: none; }
+  .sheethead .kebab { min-width: 40px; min-height: 44px; font-size: 1.15rem; }
+  .sheethead .titlerow { display: flex; align-items: center; gap: var(--s1); }
+  .sheethead .titlerow strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side .sheethead .titlerow #f-num { flex: none; width: 2.9rem; min-height: 36px; margin: 0; padding: 0; text-align: center; font-weight: 700; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--input-border); }
+  .side .sheethead .titlerow #f-name { flex: 1 1 auto; min-width: 0; width: auto; margin: 0; padding: 0 var(--s1); font-weight: 700; font-size: 1.1rem; text-overflow: ellipsis; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--fg); }
+  .side .sheethead .titlerow #f-name:focus { border-color: var(--input-border); background: var(--bg); }
+  .editor:not(.sfs) #detailview .detailhead { display: none; }
+
+  /* messages : en haut de la photo (--toast-top, placeToasts), à gauche du bouton plein écran ; jamais sur les champs */
+  body:has(.editor):not(:has(.editor.field)) #toasts { top: var(--toast-top, 9.5rem); bottom: auto; left: var(--s2); right: auto; transform: none; align-items: flex-start; max-width: calc(100vw - 72px); }
+
+  /* cartes de sites et de secteurs : une ligne chacune, la photo à gauche, ⋯ à droite ; un appui long les déplace */
+  .sitecards { gap: var(--s2); }
+  .sitecards .cardwrap { flex-direction: row; min-height: 96px; -webkit-touch-callout: none; user-select: none; }
+  .sitecards .cardwrap:hover { transform: none; }
+  .sitecards a.card { flex-direction: row; min-width: 0; border-radius: var(--radius) 0 0 var(--radius); }
+  .sitecards .card .thumb { flex: 0 0 7rem; aspect-ratio: auto; }
+  .sitecards .card .body { flex: 1 1 auto; min-width: 0; align-self: center; padding: var(--s2) 0 var(--s2) var(--s3); }
+  .sitecards .card h3 { font-size: 1.05rem; }
+  .sitecards .card .prog { margin-top: 2px; }
+  .sitecards .prog .proglabel { flex-wrap: wrap; gap: 0 var(--s2); justify-content: flex-start; }
+  .sitecards .cardwrap:has(.f-trace) .proglabel > span + span { display: none; } /* « Tracer (n) » le dit */
+  .sitecards .cardwrap > .cardfoot { position: relative; top: auto; right: auto; flex: none; flex-direction: column; justify-content: center; padding: var(--s1); border: 0; background: none; }
+  .sitecards .cardfoot :is(.draghandle, .footnum) { display: none; }
+  .sitecards .cardfoot .kebab { border-color: transparent; background: none; box-shadow: none; }
+  .sitecards .cardfoot .f-trace { order: 2; padding: 0 var(--s2); }
+  .sitecards .cardwrap.dragging { opacity: .85; box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+  /* le bouton d'ajout suit la liste, pleine largeur */
+  .pagewrap:has(> .sitecards) { display: flex; flex-direction: column; align-items: stretch; }
+  .pagewrap:has(> .sitecards) > .summary { display: contents; }
+  .pagewrap:has(> .sitecards) > .summary > div:first-child { margin-bottom: var(--block); }
+  .pagewrap:has(> .sitecards) > .summary > .sumlinks { order: 1; flex-wrap: nowrap; margin-top: var(--s3); }
+  .pagewrap:has(> .sitecards) > .summary > .sumlinks > .btn.accent { flex: 1; min-height: 44px; border-style: dashed; }
+  /* onglets d'une page : une ligne qui défile, l'onglet ouvert en vue (tabBar) */
+  .tabbar > .tabnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabbar > .tabnav > * { flex: none; }
+}
+@media (max-width: 360px) {
+  .toolbar .toolgrp .btn.tool, .toolbar .ctxacts .btn, .toolbar .tracegrp .btn { min-width: 34px; }
+  .toolbar:has(> .ctxacts:not([hidden])) .ctxroute { display: none; }
+}

@@ -9,6 +9,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur sur téléphone : la photo s'affiche en grand. À l'ouverture d'un secteur, la photo entière et la liste des voies
+  dessous ; une voie choisie, la photo prend toute la hauteur, centrée sur elle, et une vignette montre où l'on est (la
+  toucher déplace la vue). « Ajuster » montre toujours la photo entière.
+
+### Modifié
+- Éditeur sur téléphone : la barre d'outils d'une voie tient sur l'écran sans défiler (le reste est dans ⋯), les autres voies
+  restent bien visibles, les messages s'affichent en haut de la photo et non plus sur les champs, et la fiche d'une voie
+  n'écrit son nom et son numéro qu'une fois. L'onglet « Voies » ramène à la liste.
+- Accueil d'un topo et page d'un site sur téléphone : une carte par ligne, photo à gauche, et des onglets sur une seule
+  ligne. Un appui long sur une carte la déplace.
+
 ## [0.30.1] - 2026-12-28
 
 ### Corrigé

@@ -507,8 +507,8 @@ function renderForm() {
     if (!r && S.shownSel != null) panel.scrollTop = S.listScroll || 0;
   }
   S.shownSel = r && !S.quick ? S.sel : null;
-  if (!r) { el.form.replaceChildren(); return; }
-  if (r.ext) return borderForm(r);
+  if (!r) { el.form.replaceChildren(); placeTitle(); return; }
+  if (r.ext) { borderForm(r); placeTitle(); return; }
   const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
   // description : l'éditeur des pages, compact et sur une ligne (le site et le PDF n'en montrent que gras, italique, liens)
   const descField = rr => {
@@ -607,6 +607,7 @@ function renderForm() {
     bigwall(r),
     choiceCard(r),
     onphoto].filter(Boolean));
+  placeTitle();
   syncBelayBox(); syncCalc();
 }
 

@@ -20,6 +20,7 @@ function applyView() {
   el.zoom.textContent = Math.round(v.s * 100) + '%';
   if (el.zoomRange && +el.zoomRange.value !== zToV(v.s)) el.zoomRange.value = zToV(v.s);
   photoResCheck();
+  syncMini();
 }
 
 // ----- résolution de la photo affichée -----
@@ -72,42 +73,120 @@ function photoResCheck() {
   }, 250);
 }
 
-function fit() {
+// home : vue de départ (homeView) plutôt que la photo entière ; « Ajuster » montre toujours tout
+function fit(home) {
   const r = el.stage.getBoundingClientRect();
   // Zone encore sans taille (onglet en arrière-plan, panneau masqué) : on
   // réessaiera dès qu'elle en aura une, sinon le zoom resterait à 0 %.
   if (!(r.width > 0 && r.height > 0 && S.W > 0 && S.H > 0)) { S.needFit = true; return; }
   S.needFit = false;
   stopViewAnim();
-  stageWH = { w: r.width, h: r.height };
-  S.view = fitView(r.width, r.height);
+  stageWH = { w: r.width, h: r.height, c: sheetCover() };
+  autoView = null;
+  S.view = { ...(home === true ? homeView(r.width, r.height) : fitView(r.width, r.height)) }; // copie : le zoom la modifie sur place, autoView reste
   applyView(); renderSvg();
 }
 
-// vue « tout voir » pour une zone w × h
-function fitView(w, h) {
+// vue « tout voir » pour une zone w × h, dont la feuille du téléphone couvre les c derniers pixels
+function fitView(w, h, c = sheetCover()) {
+  h = Math.max(80, h - c);
   const s = Math.min(w / S.W, h / S.H) * 0.97;
   return { s, tx: (w - S.W * s) / 2, ty: (h - S.H * s) / 2 };
 }
-const nearFit = (v, w, h) => { const f = fitView(w, h); return Math.abs(v.s / f.s - 1) < 0.01 && Math.abs(v.tx - f.tx) < 2 && Math.abs(v.ty - f.ty) < 2; };
+
+// ----- téléphone : la photo en grand -----
+// Une photo en largeur ne prend qu'un quart d'un écran de téléphone. Sans voie choisie, elle est entière en haut et la
+// liste des voies remplit le reste (phoneHome) ; une voie choisie, la photo prend toute la hauteur, la voie au milieu
+// (tallView), et une vignette (syncMini) montre où l'on est. Une vue déplacée ou zoomée à la main n'est jamais remplacée :
+// autoView est la dernière vue posée ainsi.
+let autoView = null;
+const TALL_MAX = 4.5; // au plus : la photo fait 4,5 fois la largeur de l'écran (panorama)
+function tallView(w, h, c = sheetCover()) {
+  const f = fitView(w, h, c), hh = Math.max(80, h - c), s = Math.min(hh / S.H, TALL_MAX * w / S.W);
+  if (s < f.s * 1.15) return f; // photo en hauteur : entière, elle remplit déjà l'écran
+  const xs = selRoute().line.points.map(p => p[0]), mid = (Math.min(...xs) + Math.max(...xs)) / 2 * S.W * s;
+  const wide = S.W * s;
+  return { s, tx: wide <= w ? (w - wide) / 2 : Math.min(0, Math.max(w - wide, w / 2 - mid)), ty: (hh - S.H * s) / 2 };
+}
+const selDrawnHere = () => { const r = selRoute(), l = r && r.line; return !!l && l.photo === S.photoId && l.points.length > 0; };
+// vue de départ : la photo entière ou, sur téléphone, en hauteur autour de la voie choisie
+function homeView(w, h) {
+  if (!phone() || S.fs || S.field || !selDrawnHere()) return fitView(w, h);
+  return (autoView = tallView(w, h));
+}
+const phoneNormal = () => phone() && !S.fs && !S.field && S.mode === 'select' && !!photo();
+// aucune voie choisie : la feuille fermée s'ouvre sur la liste, sous la photo entière
+const hasHome = () => phoneNormal() && S.sel == null && S.routes.length > 0;
+function phoneHome() { if (hasHome() && sheetStop === 'ferme') setSheet('apercu'); }
+// le choix d'une voie a changé (prev : la précédente) ; keep : la feuille reste comme elle est (rechargement)
+function phoneSel(prev, keep) {
+  if (!phoneNormal()) return;
+  if (S.sel == null) { if (sheetStop === 'ferme') setSheet('apercu'); else { applySheet(); reframe(true); } return; }
+  // choisie dans la liste ou sur la photo entière : la feuille se ferme, place au tracé ; pas encore tracée : sa fiche
+  // reste ouverte sur « Tracer cette voie » ; ‹ et › de la fiche la gardent ouverte ; saisie rapide : la liste reste
+  if (prev == null && !keep && !S.quick && selDrawnHere()) setSheet('ferme');
+  else applySheet();
+  reframe(true);
+}
+
+// Vignette de la photo entière, avec le cadre de ce qui est à l'écran : dès que la photo dépasse nettement l'écran d'un
+// téléphone. La toucher ou y glisser déplace la vue. Pendant un tracé elle s'efface : on peut poser un point dessous.
+function syncMini() {
+  const m = el.mini; if (!m) return;
+  const v = S.view, w = stageWH ? stageWH.w : 0, hh = stageWH ? stageWH.h : 0, p = photo();
+  const on = phone() && !!p && !S.field && !S.fsSide && S.mode === 'select' && (S.fs || sheetStop === 'ferme') && !!v && w > 0 && (S.W * v.s > w * 1.35 || S.H * v.s > hh * 1.35);
+  m.hidden = !on;
+  if (!on) return;
+  const src = mediaAt(p.url, 160, p.w);
+  if (el.miniImg.getAttribute('src') !== src) el.miniImg.src = src;
+  m.style.aspectRatio = S.W + ' / ' + S.H;
+  const pc = x => Math.max(0, Math.min(1, x)), x0 = pc(-v.tx / (S.W * v.s)), x1 = pc((w - v.tx) / (S.W * v.s)), y0 = pc(-v.ty / (S.H * v.s)), y1 = pc((hh - v.ty) / (S.H * v.s));
+  Object.assign(el.miniBox.style, { left: x0 * 100 + '%', width: (x1 - x0) * 100 + '%', top: y0 * 100 + '%', height: (y1 - y0) * 100 + '%' });
+}
+function miniMove(ev) {
+  const b = el.mini.getBoundingClientRect(), v = S.view, k = (t, size, img) => (img <= size ? (size - img) / 2 : Math.min(0, Math.max(size - img, t)));
+  stopViewAnim();
+  v.tx = k(stageWH.w / 2 - (ev.clientX - b.left) / b.width * S.W * v.s, stageWH.w, S.W * v.s);
+  v.ty = k(stageWH.h / 2 - (ev.clientY - b.top) / b.height * S.H * v.s, stageWH.h, S.H * v.s);
+  applyView(); scheduleSvg();
+}
+function buildMini() {
+  // sans nom accessible : la photo se déplace déjà au doigt et au clavier, la vignette n'ajoute rien à lire
+  el.miniImg = h('img', { alt: '', draggable: false });
+  el.miniBox = h('span', { class: 'minibox' });
+  el.mini = h('div', { class: 'minimap', id: 'f-mini', 'aria-hidden': 'true', hidden: true, onpointerdown: ev => {
+    ev.preventDefault(); ev.stopPropagation(); el.mini.setPointerCapture(ev.pointerId); miniMove(ev);
+  }, onpointermove: ev => { if (el.mini.hasPointerCapture(ev.pointerId)) miniMove(ev); } }, el.miniImg, el.miniBox);
+  return el.mini;
+}
+
+const nearFit = (v, w, h, c) => { const f = fitView(w, h, c); return Math.abs(v.s / f.s - 1) < 0.01 && Math.abs(v.tx - f.tx) < 2 && Math.abs(v.ty - f.ty) < 2; };
 
 // ----- recadrage quand la zone de la photo change de taille -----
 // Plein écran, panneau Infos, rotation, glissière du panneau : une photo vue en entier le reste (à la nouvelle taille) ;
 // une photo zoomée garde son zoom et son centre, et la voie choisie reste dans la vue (keepSelVisible). Le passage est
 // animé (animateView), sauf si l'utilisateur préfère moins d'animations. Android change la taille de l'écran en
 // plusieurs fois à l'entrée du plein écran : chaque étape repart de la cible de la précédente.
-let stageWH = null, viewAnim = null;
+let stageWH = null, viewAnim = null; // stageWH : taille de la zone et, en c, hauteur que la feuille du téléphone en couvre
 
-function reframe() {
-  const r = el.stage.getBoundingClientRect();
+// sel : la voie choisie a changé (téléphone, phoneSel) ; la photo entière ou en hauteur passe à la vue de départ
+function reframe(sel) {
+  const r = el.stage.getBoundingClientRect(), c = sheetCover();
   if (!(r.width > 0 && r.height > 0)) return;
-  if (S.needFit || !stageWH || !(S.W > 0)) { fit(); return; }
+  if (S.needFit || !stageWH || !(S.W > 0)) { fit(true); return; }
+  placeToasts();
   const old = stageWH;
-  if (Math.abs(old.w - r.width) < 0.5 && Math.abs(old.h - r.height) < 0.5) { scheduleSvg(); return; }
-  stageWH = { w: r.width, h: r.height };
-  const v = viewAnim ? viewAnim.to : S.view, wasFit = viewAnim ? viewAnim.fit : nearFit(v, old.w, old.h);
+  if (sel !== true && Math.abs(old.w - r.width) < 0.5 && Math.abs(old.h - r.height) < 0.5 && old.c === c) { scheduleSvg(); return; }
+  stageWH = { w: r.width, h: r.height, c };
+  const v = viewAnim ? viewAnim.to : S.view, wasAuto = !!autoView && sameView(autoView, v), wasFit = viewAnim ? viewAnim.fit : nearFit(v, old.w, old.h, old.c);
+  if (wasAuto || (wasFit && sel === true)) {
+    autoView = null;
+    const to = selDrawnHere() ? (autoView = tallView(r.width, r.height)) : fitView(r.width, r.height);
+    if (sameView(to, v)) { if (!viewAnim) { S.view = { ...to }; applyView(); scheduleSvg(); } } else animateView(to, !autoView);
+    return;
+  }
   const to = wasFit ? fitView(r.width, r.height)
-    : keepSelVisible({ s: v.s, tx: v.tx + (r.width - old.w) / 2, ty: v.ty + (r.height - old.h) / 2 }, r.width, r.height);
+    : keepSelVisible({ s: v.s, tx: v.tx + (r.width - old.w) / 2, ty: v.ty + (r.height - old.h) / 2 }, r.width, Math.max(80, r.height - c));
   animateView(to, wasFit);
 }
 
@@ -133,7 +212,7 @@ function stopViewAnim() { if (viewAnim) { cancelAnimationFrame(viewAnim.raf); vi
 // passe de la vue actuelle à « to » en 220 ms (le tracé suit à chaque image) ; fit : « to » est la vue « tout voir »
 function animateView(to, fit) {
   stopViewAnim();
-  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { S.view = to; applyView(); renderSvg(); return; }
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { S.view = { ...to }; applyView(); renderSvg(); return; }
   const from = { ...S.view }, t0 = performance.now(), D = 220;
   const a = viewAnim = { to, fit, raf: 0 };
   const step = now => {
@@ -144,7 +223,7 @@ function animateView(to, fit) {
     S.view = { s, tx: from.tx + (to.tx - from.tx) * e, ty: from.ty + (to.ty - from.ty) * e };
     applyView();
     if (k < 1) { scheduleSvg(); a.raf = requestAnimationFrame(step); }
-    else { viewAnim = null; S.view = to; applyView(); renderSvg(); }
+    else { viewAnim = null; S.view = { ...to }; applyView(); renderSvg(); }
   };
   a.raf = requestAnimationFrame(step);
 }
@@ -188,13 +267,13 @@ function loadPhoto() {
   if (!p) { photoRes = { id: null, tier: 0 }; el.img.removeAttribute('src'); return; }
   S.W = p.w || 1000; S.H = p.h || 1000;
   sizeWorld();
-  fit(); // le zoom d'ajustement choisit la résolution chargée
+  fit(true); // le zoom d'ajustement choisit la résolution chargée
   const src = photoSrc(p);
   photoRes = { id: p.id, tier: src.tier };
   el.img.onload = () => {
     el.img.onload = null; // une résolution plus fine chargée ensuite ne refait pas l'ajustement
     if (!p.w) { S.W = el.img.naturalWidth; S.H = el.img.naturalHeight; sizeWorld(); applyRef(); }
-    fit();
+    fit(true);
   };
   el.img.src = src.url;
 }
@@ -371,7 +450,8 @@ function setFullscreen(on) {
   S.fs = on;
   el.editor.classList.toggle('sfs', on);
   if (!on) { setFsSide(false); setFsCard(false); }
-  renderFsBtn(); syncFsBar(); placeToolBox();
+  renderFsBtn(); syncFsBar(); placeToolBox(); placeTitle();
+  if (!on) phoneHome();
   const d = document, root = d.documentElement;
   if (on && !d.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   if (!on && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {});
@@ -403,7 +483,7 @@ function setFsSide(on) {
     S.fsFit = false;
     if (fsUntouched(viewAnim ? viewAnim.to : S.view, st)) animateView(fitView(st.width, st.height), true);
   }
-  placeToolBox();
+  placeToolBox(); syncMini();
 }
 const toggleFsSide = () => setFsSide(!S.fsSide);
 
@@ -532,7 +612,8 @@ function stepBack() {
   if (S.buf) { setBuf(''); return true; }
   if (S.mode !== 'select') { setMode('select'); return true; }
   if (S.selPts.length) { setSelPts([]); S.selPt = null; renderSvg(); updateHint(); return true; }
-  if (phone() && !S.fs && sheetStop !== 'ferme') { setSheet('ferme'); return true; } // téléphone : la feuille se referme d'abord
+  // téléphone : la feuille se referme d'abord ; sans voie choisie, la liste sous la photo est le point de départ
+  if (phone() && !S.fs && sheetStop !== 'ferme' && !(hasHome() && sheetStop === 'apercu')) { setSheet(hasHome() ? 'apercu' : 'ferme'); return true; }
   if (S.sel != null) { deselect(); return true; }
   if (S.fs) { setFullscreen(false); return true; }
   return false;
@@ -568,5 +649,5 @@ function initView() {
   // plein écran, panneau Infos, rotation de l'écran… : la vue se recadre (reframe)
   new ResizeObserver(() => reframe()).observe(el.stage);
   window.addEventListener('resize', () => fsVoletPlace());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.needFit) fit(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.needFit) fit(true); });
 }

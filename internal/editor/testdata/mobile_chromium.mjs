@@ -58,12 +58,40 @@ try {
   P = await openTab(375, 812);
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1000);
-  ok('téléphone : feuille fermée au départ', await P.ev(`document.querySelector('#f-side').dataset.sheet`) === 'ferme');
+  const sheetAt = () => P.ev(`document.querySelector('#f-side').dataset.sheet`);
+  // vue : part de la photo à l'écran, et bords du cadre par rapport à la zone de la photo que la feuille ne couvre pas
+  const look = () => P.ev(`(()=>{const i=document.querySelector('#world img').getBoundingClientRect(), s=document.querySelector('#stage').getBoundingClientRect(), f=document.querySelector('#f-side').getBoundingClientRect(), m=document.querySelector('#f-mini');
+    return { w: i.width/s.width, top: i.top-s.top, under: i.bottom-f.top, h: i.height/s.height, mini: m.offsetWidth>0, sel: ${E}.S.sel }; })()`);
+  let lk = await look();
+  ok('téléphone, aucune voie choisie : photo entière, liste des voies dessous', await sheetAt() === 'apercu' && lk.sel === null && lk.w <= 1 && lk.top >= 0 && lk.under <= 0 && !lk.mini && await P.ev(`document.querySelector('#routes li').getBoundingClientRect().bottom < innerHeight`), JSON.stringify(lk));
+  const mid = sel => P.ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`);
+  await P.tap(...await mid('#routes li:nth-child(2) .nm')); await sleep(600);
+  lk = await look();
+  ok('voie choisie dans la liste : photo en hauteur, vignette, feuille fermée', await sheetAt() === 'ferme' && lk.sel !== null && lk.w > 1.3 && lk.h > 0.9 && lk.mini, JSON.stringify(lk));
+  ok('barre d\'outils : tout tient à l\'écran', await P.ev(`[...document.querySelectorAll('.toolbar button')].filter(b=>b.offsetWidth).every(b=>{const r=b.getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b;})`));
+  const tx0 = await P.ev(`${E}.S.view.tx`);
+  await P.tap(...await P.ev(`(()=>{const b=document.querySelector('#f-mini').getBoundingClientRect(); return [b.right-4,b.y+b.height/2];})()`));
+  ok('vignette touchée : la vue se déplace, la voie reste choisie', await P.ev(`${E}.S.view.tx`) < tx0 && (await look()).sel === lk.sel, tx0 + ' → ' + await P.ev(`${E}.S.view.tx`));
+  // zoomée à la main, la vue garde son échelle au changement de voie ; la voie suivante y est amenée
+  await P.ev(`zoomBy(1.8)`); await sleep(300);
+  const zs = await P.ev(`${E}.S.view.s`);
+  await P.tap(...await mid('#f-sheet-next')); await sleep(600);
+  ok('zoom fait à la main gardé d\'une voie à l\'autre', Math.abs(await P.ev(`${E}.S.view.s`) / zs - 1) < 0.01 && await P.ev(`${E}.S.sel`) !== lk.sel);
+  await P.ev(`document.querySelector('#f-fit').click()`); await sleep(300);
+  ok('Ajuster : photo entière', (await look()).w <= 1);
+  await P.tap(...await mid('#f-sheet-title')); await sleep(600);
+  ok('fiche : le nom et le numéro une seule fois, dans l\'en-tête de la feuille', await P.ev(`(()=>{const n=document.querySelector('#f-name'), g=document.querySelector('#f-grade').getBoundingClientRect(); return n.closest('.sheethead') && n.offsetWidth>60 && document.querySelector('#f-sheet-title').offsetWidth===0 && document.querySelector('.detailhead').offsetWidth===0 && document.querySelector('#f-routemenu').offsetWidth>0 && g.bottom<innerHeight-100;})()`));
+  await P.ev(`toast('Essai')`);
+  ok('message : sur la photo, pas sur la fiche', await P.ev(`(()=>{const t=document.querySelector('#toasts .toast:last-child').getBoundingClientRect(), s=document.querySelector('#stage').getBoundingClientRect(), f=document.querySelector('#f-side').getBoundingClientRect(); return t.top>=s.top && t.bottom<=f.top;})()`));
+  await P.tap(...await mid('#tab-routes')); await sleep(600);
+  lk = await look();
+  ok('onglet Voies : retour à la liste et à la photo entière', lk.sel === null && lk.w <= 1 && await sheetAt() === 'apercu', JSON.stringify(lk));
   ok('photo : touch-action none (le doigt trace, ne fait pas défiler)', await P.ev(`getComputedStyle(document.querySelector('#stage')).touchAction`) === 'none');
   const n0 = await P.ev(`${E}.S.routes.length`);
   const tool = await P.ev(`(()=>{const b=document.querySelectorAll('.toolbar button')[1].getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`);
   await P.tap(...tool); await sleep(300);
   ok('outil Tracer au doigt', await P.ev(`${E}.S.mode`) === 'draw');
+  ok('Tracer : la feuille laisse toute la photo', await sheetAt() === 'ferme');
   const img = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x,b.y,b.width,b.height];})()`);
   const at = (fx, fy) => [img[0] + img[2] * fx, img[1] + img[3] * fy];
   for (const [fx, fy] of [[0.87, 0.9], [0.88, 0.65], [0.89, 0.4], [0.9, 0.15]]) await P.tap(...at(fx, fy));
@@ -80,6 +108,25 @@ try {
   await P.metrics(480); await sleep(600);
   ok('clavier : le champ Nom reste à l\'écran', await vis() && await P.ev(`document.activeElement.id`) === 'f-name', await P.ev(`JSON.stringify(document.querySelector('#f-name').getBoundingClientRect())`));
   await P.metrics(812); await sleep(300);
+
+  // ----- page du site : cartes sur une ligne ; un appui long en déplace une -----
+  await P.goto(BASE + '/edit/site/demo');
+  await P.waitFor(`document.querySelectorAll('.cardwrap[data-slug]').length > 1`); await sleep(500);
+  const order = () => P.ev(`[...document.querySelectorAll('.cardwrap[data-slug]')].map(c=>c.dataset.slug).join()`);
+  const card = n => P.ev(`(()=>{const b=document.querySelectorAll('.cardwrap[data-slug]')[${n}].getBoundingClientRect(); return [b.x+60,b.y+b.height/2,b.height];})()`);
+  const o0 = await order(), c0 = await card(0), c1 = await card(1);
+  ok('cartes : une par ligne, basses', c0[2] < 150 && Math.abs(c0[0] - c1[0]) < 1, JSON.stringify([c0, c1]));
+  const press = async hold => {
+    await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c0[0], y: c0[1], id: 0 }] }); await sleep(hold);
+    for (let i = 1; i <= 8; i++) { await P.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: c0[0], y: c0[1] + (c1[1] + 20 - c0[1]) * i / 8, id: 0 }] }); await sleep(20); }
+    await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(1200);
+  };
+  await press(30);
+  ok('carte : glisser sans attendre fait défiler, ne déplace rien', await order() === o0);
+  await P.ev(`document.querySelector('.pagescroll').scrollTop = 0`); await sleep(200);
+  await press(700);
+  const o1 = await order();
+  ok('carte : appui long puis glisser la déplace, sans ouvrir la page', o1 !== o0 && o1.split(',')[1] === o0.split(',')[0] && await P.ev(`location.pathname`) === '/edit/site/demo', o0 + ' → ' + o1);
 
   // ----- mode terrain (sector-field.js) -----
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');

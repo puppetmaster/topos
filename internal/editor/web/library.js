@@ -531,7 +531,7 @@ PAGES.topo = async function topoPage(key, focus) {
       stand ? null : h('p', { class: 'helpline' }, tr('Corriger un site le corrige dans tous les topos qui l\'utilisent.')),
       h('h2', { class: 'sr', id: 'sitelist-h' }, tr('Sites du topo')),
       h('div', { class: 'cards sitecards sitelist', role: 'list', 'aria-labelledby': 'sitelist-h' }, topo.sites.map(siteItem))))));
-  sortable($('.sitelist'), { itemSel: '.cardwrap', axis: 'x', key: e => e.dataset.site, label: e => tr('Site ') + nameOf(e.dataset.site, topo.sites),
+  sortable($('.sitelist'), { itemSel: '.cardwrap', axis: 'x', press: true, key: e => e.dataset.site, label: e => tr('Site ') + nameOf(e.dataset.site, topo.sites),
     enabled: () => nSites > 1, onMove: (from, to) => moveTo(topo.sites[from].slug, to) });
   if (focus && focus.site) {
     const it = $(`.sitelist .cardwrap[data-site="${CSS.escape(focus.site)}"]`);
@@ -648,7 +648,7 @@ PAGES.site = async function sitePage(slug, focus) {
         : h('div', { class: 'emptystate' }, h('h3', null, tr('Aucun secteur dans ce site')), h('p', null, tr('Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.')),
           h('button', { class: 'btn primary', onclick: addSector }, tr('Créer le premier secteur')))))));
   const cardsBox = $('.cards');
-  if (cardsBox) sortable(cardsBox, { itemSel: '.cardwrap', axis: 'x', key: e => e.dataset.slug, label: e => tr('Secteur ') + nameOf(e.dataset.slug, st.sectors),
+  if (cardsBox) sortable(cardsBox, { itemSel: '.cardwrap', axis: 'x', press: true, key: e => e.dataset.slug, label: e => tr('Secteur ') + nameOf(e.dataset.slug, st.sectors),
     enabled: () => nSec > 1, onMove: async (from, to) => { await moveSectorTo(st, st.sectors[from].slug, to); await redraw({ slug: st.sectors[to].slug, handle: true }); } });
   if (focus && focus.slug) { const w = $(`.cardwrap[data-slug="${CSS.escape(focus.slug)}"]`); const k = w && (focus.handle ? $('.draghandle', w) : $('.kebab', w)); if (k) k.focus(); }
 };

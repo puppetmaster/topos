@@ -305,9 +305,12 @@ function crumbNav(items, guard) {
 }
 // Onglets d'une page : { items: [{ id, label, href }], active } ; extra : contrôle à droite (aperçu d'un site partagé).
 function tabBar(t, label, guard, extra) {
-  return h('div', { class: 'tabbar' }, h('nav', { class: 'tabnav', 'aria-label': label || tr('Sections de la page') }, t.items.map(it => h('a', {
+  const nav = h('nav', { class: 'tabnav', 'aria-label': label || tr('Sections de la page') }, t.items.map(it => h('a', {
     class: 'ptab', href: it.href, 'aria-current': it.id === t.active ? 'page' : null,
-    onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, it.label))), extra || null);
+    onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, it.label)));
+  // téléphone : les onglets défilent sur une ligne ; celui qui est ouvert est en vue
+  requestAnimationFrame(() => { const a = nav.querySelector('[aria-current]'); if (a && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2; });
+  return h('div', { class: 'tabbar' }, nav, extra || null);
 }
 
 // ---------- composants communs : boutons, état, en-tête, menu, aide ----------

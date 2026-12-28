@@ -44,9 +44,10 @@ function setField(on) {
   if (!!S.field === on) return;
   if (on) {
     if (S.fs) setFullscreen(false);
-    setSheet('ferme'); showPhotos(false);
+    showPhotos(false);
     if (S.hideLines) toggleHideLines();
     if (S.mode !== 'select') setMode('select');
+    setSheet('ferme');
     S.fieldStatus = el.status.nextSibling; S.fieldStatusBox = el.status.parentNode;
     el.fieldStatus.append(el.status);
   } else {
@@ -58,6 +59,8 @@ function setField(on) {
   el.fieldHead.hidden = el.fieldCard.hidden = !on;
   fieldKey = '';
   if (on) { el.fieldTitle.textContent = S.name; if (S.sel != null) deselect(); renderField(); }
+  placeTitle();
+  if (!on) phoneHome();
 }
 
 // Retour et Échap : une étape en arrière (tracé en cours, voie choisie), puis le mode se ferme
