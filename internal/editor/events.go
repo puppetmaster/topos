@@ -239,6 +239,15 @@ func (s *Server) notifyChange() {
 	}
 }
 
+// notifyData : l'état du dépôt des données a changé (récupération, envoi) : les pages de l'éditeur relisent /api/publish.
+func (s *Server) notifyData() {
+	s.pres.mu.Lock()
+	defer s.pres.mu.Unlock()
+	for c := range s.pres.clients {
+		send(c, map[string]string{"type": "data"})
+	}
+}
+
 // validWhere : identifiant de page, court et sans caractère spécial.
 func validWhere(w string) bool {
 	if len(w) > 200 {

@@ -82,14 +82,17 @@ func TestAutoPull(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.autoPull(t.Context())
+	if p := pull(); p.Phase != "" || p.Version.IsZero() || p.Latest.IsZero() {
+		t.Fatalf("en cours, dates : %+v", p)
+	}
 	if p := pull(); p.Behind != 1 || p.Merged != 0 || p.Conflict || p.Error != "" || strings.Contains(topoYAML(dir), "Ailleurs") || !slices.Equal(p.By, []string{"x"}) {
 		t.Fatalf("en cours : %+v", p)
 	}
-	// versionnée : fusionnée
-	if _, err := s.versionAll(""); err != nil {
-		t.Fatal(err)
+	// « Mettre à jour » : versionnée puis fusionnée, sans attendre
+	if w := do(s, "POST", "/api/github/data/pull", nil, `{"save":true}`); w.Code != 202 {
+		t.Fatalf("mise à jour : %d %s", w.Code, w.Body)
 	}
-	s.autoPull(t.Context())
+	s.wg.Wait()
 	if p := pull(); p.Merged != 1 || p.Behind != 0 || p.MergedAt == nil || p.Conflict || p.LastMerged != 1 || !slices.Equal(p.MergedBy, []string{"x"}) {
 		t.Fatalf("fusion : %+v", p)
 	}
@@ -98,6 +101,9 @@ func TestAutoPull(t *testing.T) {
 	}
 	if out, _ := exec.Command("git", "-C", bare, "log", "--format=%s", "main").Output(); strings.Count(string(out), "\n") != 2 {
 		t.Errorf("la récupération a envoyé des versions :\n%s", out)
+	}
+	if p := pull(); p.Phase != "" || p.Version.IsZero() {
+		t.Fatalf("après la fusion : %+v", p)
 	}
 	// rien de neuf : la date de la dernière fusion reste
 	s.autoPull(t.Context())
@@ -125,12 +131,33 @@ func TestAutoPull(t *testing.T) {
 		t.Errorf("topo.yaml après conflit : %s", topoYAML(dir))
 	}
 
-	// envoi en cours (verrou pris) : la récupération passe son tour
+	// dépôt injoignable : dit, avec la date de la version affichée
+	_ = repo.SetRemote(bare + "-absent")
+	s.autoPull(t.Context())
+	if p := pull(); p.Error == "" || p.Phase != "" || p.Version.IsZero() {
+		t.Fatalf("injoignable : %+v", p)
+	}
+	_ = repo.SetRemote(bare)
+
+	// envoi en cours (verrou pris) : la récupération passe son tour, une vérification annoncée est retirée
 	s.gh.smu.Lock()
+	c := &evClient{ch: make(chan string, 8)}
+	s.pres.mu.Lock()
+	s.pres.clients[c] = struct{}{}
+	s.pres.mu.Unlock()
+	s.setPhase(pullCheck, history.PullResult{})
+	select { // les pages ouvertes de l'éditeur l'apprennent
+	case m := <-c.ch:
+		if m != `{"type":"data"}` {
+			t.Errorf("annonce : %s", m)
+		}
+	default:
+		t.Error("les pages de l'éditeur ne sont pas prévenues")
+	}
 	before := pull()
 	s.autoPull(t.Context())
 	s.gh.smu.Unlock()
-	if after := pull(); after.At != before.At {
+	if after := pull(); after.At != before.At || after.Phase != "" {
 		t.Error("récupération pendant un envoi")
 	}
 }

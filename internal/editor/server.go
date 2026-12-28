@@ -627,6 +627,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/github/data", s.handleDataGet)
 		mux.HandleFunc("POST /api/github/data/connect", jsonOnly(s.handleDataConnect))
 		mux.HandleFunc("POST /api/github/data/sync", jsonOnly(s.handleDataSync))
+		mux.HandleFunc("POST /api/github/data/pull", jsonOnly(s.handleDataPull))
 		mux.HandleFunc("GET /api/github/data/conflicts", s.handleDataConflicts)
 		mux.HandleFunc("POST /api/github/data/resolve", jsonOnly(s.handleDataResolve)) // pas de shared : la fusion prend le verrou en écriture
 	}

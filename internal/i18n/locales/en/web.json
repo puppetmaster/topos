@@ -98,7 +98,6 @@
   " du PDF": " of the PDF",
   " du site ": " of the site ",
   " du topo (le dépôt qui contient topo.yaml ou library.yaml, pas celui de la page web) :": " of the topo (the repository that contains topo.yaml or library.yaml, not the web page one):",
-  " dès que vos modifications sont enregistrées.": " as soon as your changes are saved.",
   " déplacé": " moved",
   " en cours de vérification": " being checked",
   " est aussi sur cette page": " is also on this page",
@@ -2824,5 +2823,25 @@
   "Incurvée": "Curved",
   "Chevron et point de départ": "Chevron and start dot",
   "Pointe de la flèche": "Arrowhead",
-  "Pointe": "Arrowhead"
+  "Pointe": "Arrowhead",
+  " La plus récente date du {0}{1}.": " The latest is from {0}{1}.",
+  "Mettre à jour": "Update",
+  "Topo à jour": "Topo up to date",
+  "Ce topo n'est pas à jour : les mêmes passages ont été modifiés ici et ailleurs.": "This topo is out of date: the same parts were changed here and elsewhere.",
+  "Mise à jour vers la version du {0}{1}…": "Updating to the version from {0}{1}…",
+  "Choisir quoi garder": "Choose what to keep",
+  "Ce topo n'est pas à jour.": "This topo is out of date.",
+  "Impossible de vérifier si ce topo est à jour.": "Couldn't check whether this topo is up to date.",
+  " Vous voyez la version du {0}.": " You're seeing the version from {0}.",
+  " par {0}": " by {0}",
+  " : version du {0}": ": version from {0}",
+  "1 version plus récente{1} attend que vos modifications soient enregistrées.": [
+    "1 newer version{1} is waiting for your changes to be saved.",
+    "{0} newer versions{1} are waiting for your changes to be saved."
+  ],
+  "Recherche d'une version plus récente…": "Looking for a newer version…",
+  "Vos modifications ne sont pas encore enregistrées : mise à jour remise à plus tard.": "Your changes aren't saved yet: update postponed.",
+  " Version du {0}.": " Version from {0}.",
+  "Mise à jour du topo…": "Updating the topo…",
+  "Une version plus récente existe : téléchargement…": "A newer version exists: downloading…"
 }

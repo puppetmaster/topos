@@ -270,7 +270,7 @@ func (s *scope) runPublishAll(ctx context.Context, key string, withPDF, repair b
 		s.logf("publication de %s : %v", key, err)
 	}
 	s.broadcast("publish:" + key)
-	s.broadcast("github:data")
+	s.notifyData()
 	s.broadcast("history")
 }
 
