@@ -52,7 +52,7 @@ sudo pacman -Syu croquis
 Le paquet de chaque version (`croquis-<version>-1-x86_64.pkg.tar.zst`) est aussi joint à sa page de version :
 `sudo pacman -U croquis-*.pkg.tar.zst` l'installe sans le dépôt.
 
-Le fichier `SHA256SUMS-desktop` donne l'empreinte de chaque paquet, pour vérifier un téléchargement.
+Les fichiers `SHA256SUMS-desktop` et `SHA256SUMS-macos` donnent l'empreinte de chaque paquet, pour vérifier un téléchargement.
 
 ## Premiers pas
 

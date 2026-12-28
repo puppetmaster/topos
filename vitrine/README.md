@@ -32,13 +32,16 @@ fournisseur DNS un enregistrement `CNAME` vers `puppetmaster.github.io`, puis re
 
 ## Nouvelle version de croquis
 
-Les liens de téléchargement visent les fichiers d'une version précise (leurs noms la contiennent). À chaque version :
+Les liens de téléchargement visent les fichiers d'une version précise (leurs noms la contiennent). À chaque version, une
+fois les paquets joints à la release :
 
 ```sh
-sed -i 's/0\.28\.0/0.28.1/g' vitrine/index.html vitrine/en/index.html
+scripts/vitrine-version.py 0.28.2
 ```
 
-puis vérifier que les cinq liens de chaque page répondent (`curl -sIL -o /dev/null -w '%{http_code}\n' <lien>`).
+La commande essaie chaque lien avant d'écrire les deux pages. Le paquet macOS arrive parfois bien après les autres (attente
+d'un runner GitHub) : ses boutons gardent alors la version précédente, affichée sur la carte ; relancer la commande
+quand il est en ligne.
 
 ## Refaire les captures
 
