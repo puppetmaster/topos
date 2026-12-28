@@ -22,6 +22,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   Rien ne change quand les deux voies ont la même couleur.
 
 ### Corrigé
+- Éditeur en plein écran : la photo ne change plus de taille ni de cadrage quand on change d'outil, qu'on choisit une
+  voie ou qu'un bouton apparaît (Multi, stylet, Terminer, Aimant…). Les barres du haut et du bas gardent leur hauteur :
+  une ligne chacune (deux rangées fixes en bas sur téléphone), ce qui ne tient pas défile ; les outils restent en
+  icônes.
 - Éditeur en plein écran : les outils Simplifier et Départ commun ouvraient leur panneau dans le panneau latéral, masqué
   en plein écran, si bien qu'on ne pouvait ni régler ni appliquer. Le panneau flotte maintenant sur la photo, sans
   changer la mise en page ; il revient dans le panneau latéral quand on ouvre Infos ou qu'on quitte le plein écran.

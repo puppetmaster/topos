@@ -178,7 +178,7 @@ function initField() {
     onchange: ev => { const f = ev.target.files[0]; ev.target.value = ''; uploadPhotoFile(f); } });
   const col = el.stage.closest('.stagecol');
   col.prepend(el.fieldHead); col.append(el.fieldCard, el.fieldCam);
-  el.fieldBtn = h('button', { class: 'btn sm ib primary fieldbtn', type: 'button', id: 'f-field', title: tr('Mode terrain : photo, tracé au doigt, nom et cotation, en plein écran'), onclick: () => setField(true) }, fieldCamIco(), tr('Terrain'));
-  el.bar.insertBefore(el.fieldBtn, el.photosBtn.nextSibling);
+  el.fieldBtn = h('button', { class: 'btn sm ib primary fieldbtn', type: 'button', id: 'f-field', title: tr('Mode terrain : photo, tracé au doigt, nom et cotation, en plein écran'), onclick: () => setField(true) }, fieldCamIco(), h('span', { class: 'lb' }, tr('Terrain')));
+  el.photosBtn.after(el.fieldBtn);
   if (location.hash === FIELD_HASH) { history.replaceState(history.state, '', location.pathname + location.search); setField(true); }
 }

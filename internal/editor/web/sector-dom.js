@@ -510,11 +510,15 @@ function initDom() {
     onclick: () => showPhotos(el.photosPanel.hidden) },
     svgIco([sv('rect', { x: 2, y: 3, width: 12, height: 10, rx: 1.5 }), sv('path', { d: 'M2.5 11.5l3.5-3.5 2.5 2.5 2-2 3 3' }), sv('circle', { cx: 10.5, cy: 6, r: 1 })]),
     h('span', { class: 'lb' }, tr('Photos')), el.secCount.photos);
+  // trois groupes, sans effet hors du plein écran (display: contents) : ce qui est toujours là (Photos, zoom), la voie et
+  // l'historique, puis ce qui va et vient (Multi, stylet, photo, saisie, avertissements). En plein écran, les barres
+  // gardent ainsi une hauteur fixe : ce qui apparaît défile dans sa rangée au lieu d'en ajouter une (edit.css, .sfs)
   el.bar = h('div', { class: 'stagebar' },
-    el.photosBtn,
-    el.zoomGrp = h('div', { class: 'zoomgrp', role: 'group', 'aria-label': tr('Zoom de la photo') }, el.zoomRange, el.zoom,
-      h('button', { class: 'btn sm', id: 'f-fit', title: tr('Tout voir (F)'), onclick: fit }, tr('Ajuster'))),
-    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote);
+    el.barMain = h('div', { class: 'barmain' }, el.photosBtn,
+      el.zoomGrp = h('div', { class: 'zoomgrp', role: 'group', 'aria-label': tr('Zoom de la photo') }, el.zoomRange, el.zoom,
+        h('button', { class: 'btn sm', id: 'f-fit', title: tr('Tout voir (F)'), onclick: fit }, tr('Ajuster')))),
+    el.fsGrp,
+    h('div', { class: 'barextra' }, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote));
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: tr('Ce que le PDF et le site dessinent sur la photo'), onchange: ev => {
