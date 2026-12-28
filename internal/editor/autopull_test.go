@@ -147,6 +147,17 @@ func TestAutoPull(t *testing.T) {
 	if !s.pullAuth(repo, errors.New("dépôt introuvable")) {
 		t.Error("dépôt GitHub sans compte connecté : se reconnecter attendu")
 	}
+	if s.pullAuth(repo, fmt.Errorf("récupération : %w", history.ErrOffline)) {
+		t.Error("réseau coupé : se reconnecter n'y changerait rien")
+	}
+	// reconnecté : la récupération repart aussitôt, le message d'échec s'en va
+	_ = repo.SetRemote(bare)
+	s.gh.setPull(pullState{Error: "accès refusé", Auth: true})
+	s.accountConnected()
+	s.wg.Wait()
+	if p := pull(); p.Error != "" || p.Auth || p.Phase != "" || p.At.IsZero() {
+		t.Fatalf("après la reconnexion : %+v", p)
+	}
 	_ = repo.SetRemote(bare)
 
 	// envoi en cours (verrou pris) : la récupération passe son tour, une vérification annoncée est retirée

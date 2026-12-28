@@ -538,7 +538,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     classic: [tr('Classique'), tr('Nom et cotation sur une ligne, description dessous.')],
     trail: [tr('Sentier balisé'), tr('Chaque voie a sa marque peinte, reliée à la suivante par un pointillé.')],
     legend: [tr('Légende de carte'), tr('Pavé de couleur, points jusqu\'à la cotation, profil de la paroi sous la photo.')],
-    poster: [tr('Affiche'), tr('La cotation en grand dans un disque de couleur.')],
+    poster: [tr('Affiche'), tr('La cotation en grand, dans la couleur du niveau.')],
   };
   function routesCard() {
     const btns = (meta.route_layouts || Object.keys(ROUTE_LAYOUTS)).map(k => {
@@ -602,7 +602,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     compact: [tr('Compact'), tr('Textes et marges resserrés, titres en bandeau ; plus de voies par page. Pour un topo de poche, choisissez aussi le format A5 (onglet Informations du topo).')],
     balisage: [tr('Balisage'), tr('Numéros peints comme des marques de sentier, liste des voies en parcours balisé.')],
     relief: [tr('Relief'), tr('Courbes de niveau, couleurs adoucies, profil de la paroi et liste en légende de carte.')],
-    affiche: [tr('Affiche'), tr('Photos en deux tons, grand bandeau de titre et son soleil, cotations dans de grands disques.')],
+    affiche: [tr('Affiche'), tr('Photos en deux tons, grand bandeau de titre et son soleil, cotations en grand dans leur couleur.')],
   };
   function styleCard() {
     const btns = meta.variants.map(v => {

@@ -225,7 +225,7 @@ func (s *Server) finishOAuth(ctx context.Context, st *ghOAuth, f forge.Forge, co
 		return "", err
 	}
 	s.logf("%s : compte %s connecté", f.Name(), u.Login)
-	s.broadcast("github")
+	s.accountConnected()
 	return u.Login, nil
 }
 

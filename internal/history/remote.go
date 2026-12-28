@@ -36,6 +36,9 @@ var ErrUnrelated = i18n.New("le dépôt contient déjà d'autres données que ce
 // reconnecter.
 var ErrAccess = i18n.New("accès au dépôt refusé : reconnectez votre compte GitHub (ou vérifiez la clé SSH de cette machine)")
 
+// ErrOffline : le dépôt distant ne répond pas (réseau coupé).
+var ErrOffline = i18n.New("dépôt injoignable : vérifiez la connexion à Internet")
+
 // NoBranchError : le dépôt distant a des versions, mais pas sur la branche locale.
 // Related : celles de ses branches qui partagent l'historique du dossier (même topo, le
 // dossier est seulement sur une autre branche, ex. une copie d'essai) ; vide : d'autres
@@ -293,7 +296,7 @@ func netError(err error) error {
 		strings.Contains(m, "Permission denied") || strings.Contains(m, "403"):
 		return ErrAccess
 	case strings.Contains(m, "Could not resolve host") || strings.Contains(m, "unable to access"):
-		return i18n.New("dépôt injoignable : vérifiez la connexion à Internet")
+		return ErrOffline
 	case strings.Contains(m, "rejected"):
 		return i18n.New("envoi refusé : le dépôt a changé pendant l'envoi, recommencez")
 	case strings.Contains(m, "not found") || strings.Contains(m, "does not appear to be a git repository"):
