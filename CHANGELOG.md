@@ -17,6 +17,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Dans les listes de voies aussi : étiquette de la cotation, pastilles de numéro, filets et profil de la paroi en dégradé, sur
   le site, dans le PDF et dans l'éditeur.
 
+### Modifié
+- Styles Balisage, Relief et Affiche : chaque niveau a la même couleur que dans les autres styles (5 vert, 6 bleu, 7 orange,
+  8 bordeaux, 9 violet), dans des tons propres au style. Un topo qui a choisi ses couleurs les garde.
+
 ### Corrigé
 - Éditeur, liste des voies : une grande voie affichait parfois la cotation d'une longueur plus facile, quand une autre voie
   du secteur avait la même cotation que sa longueur la plus dure.
