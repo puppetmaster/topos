@@ -1,9 +1,9 @@
 # Variante « Affiche » : posée sur le thème par défaut, l'allure des affiches de voyage des années 30 :
 # photos en deux tons (bleu nuit et crème), aplats de couleur, grand bandeau de titre et son soleil,
-# cotations dans de grands disques ; police géométrique Jost.
+# cotations en grand dans la couleur du niveau ; police géométrique Jost.
 name: affiche
 label: Affiche
-description: Photos en deux tons, grand bandeau de titre et son soleil, cotations dans de grands disques.
+description: Photos en deux tons, grand bandeau de titre et son soleil, cotations en grand dans leur couleur.
 fonts:
   title: Jost Affiche
   body: Jost

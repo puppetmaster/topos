@@ -26,7 +26,7 @@ belay:
 # Liste des voies d'un secteur, dans le PDF et sur le site :
 # classic (nom et cotation sur une ligne, description dessous) | trail (marques peintes reliées
 # par un pointillé, comme un sentier) | legend (légende de carte, profil de la paroi sous la photo) |
-# poster (cotation en grand dans un disque de couleur).
+# poster (cotation en grand dans la couleur du niveau).
 routes:
   layout: classic
 # Traits du style : numéros sur la photo, square (carré blanc) | blaze (marque peinte) | ring
