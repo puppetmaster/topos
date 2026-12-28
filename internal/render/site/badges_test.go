@@ -72,11 +72,11 @@ routes:
 	if n := strings.Count(page, ` data-grad `); n != 1 {
 		t.Errorf("%d pastilles en dégradé, attendu 1", n)
 	}
-	// liste : étiquette coupée en deux couleurs, la barre gardée dans le texte
+	// liste : étiquette en dégradé, chaque moitié du texte lisible sur sa couleur
 	all := string(fileList(t, out)["voies.html"])
 	for name, p := range map[string]string{"secteur": page, "toutes les voies": all} {
-		if strings.Count(p, `class="grade two"`) != 1 || !strings.Contains(p, `<span>8c&#43;<span class="g-bar">/</span></span><span style="--c:#720072;`) {
-			t.Errorf("%s : étiquette 8c+/9a en deux couleurs attendue une fois :\n%s", name, p)
+		if strings.Count(p, `class="grade two"`) != 1 || !strings.Contains(p, `;--c2:#720072;--t2:#ffffff">8c&#43;/<span>9a</span></span>`) {
+			t.Errorf("%s : étiquette 8c+/9a en dégradé attendue une fois :\n%s", name, p)
 		}
 	}
 }

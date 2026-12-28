@@ -14,8 +14,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   second, au sommet, et le liseré de sa pastille aussi ; sur la photo, chaque moitié de la cotation est écrite dans sa
   couleur. Dans l'éditeur, sur le site et dans le PDF, pour les quatre systèmes
   de cotation et pour chaque longueur d'une grande voie. Une 6a/b garde une seule couleur.
-- Dans les listes de voies aussi : étiquette de la cotation coupée en deux couleurs sur le site et dans le PDF, pastille du
-  numéro terminée par la seconde couleur dans l'éditeur.
+- Dans les listes de voies aussi : étiquette de la cotation, pastilles de numéro, filets et profil de la paroi en dégradé, sur
+  le site, dans le PDF et dans l'éditeur.
 
 ### Corrigé
 - Éditeur, liste des voies : une grande voie affichait parfois la cotation d'une longueur plus facile, quand une autre voie

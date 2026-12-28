@@ -481,7 +481,9 @@ function syncFsCard() {
   set(c.name, r ? r.name || '' : ''); set(c.grade, r ? r.grade || '' : '');
   set(c.length, r && r.length ? r.length : ''); set(c.status, r ? r.status || '' : '');
   c.grade.classList.toggle('bad', !!r && gradeState(r.grade) === 'bad');
-  c.grade.style.borderLeftColor = r && !r.ext ? r.color || '' : '';
+  const two = r && !r.ext && fadeOf(effGrade(r)); // à cheval sur deux niveaux : liseré en dégradé, sous un bord transparent
+  c.grade.style.borderLeftColor = two ? 'transparent' : r && !r.ext ? r.color || '' : '';
+  c.grade.style.background = two ? `linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(to top, ${r.color}, ${two}) border-box` : '';
 }
 
 // saisie dans la fiche courte : la voie change, et la fiche du panneau (s'il est ouvert) montre la même valeur

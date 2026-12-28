@@ -459,8 +459,8 @@ func grade2(g, color string) *Grade2View {
 	return &Grade2View{head, tail, color}
 }
 
-// HalvesView : étiquette d'une cotation à cheval sur deux niveaux : « 8c+ » (Lo) et « 9a » (Hi), avec le fond et le
-// texte de la seconde moitié ; nil pour une cotation d'une seule couleur.
+// HalvesView : cotation à cheval sur deux niveaux : « 8c+/ » (Lo) et « 9a » (Hi), avec la couleur du second niveau, où
+// finit le dégradé, et celle du texte de Hi ; nil pour une cotation d'une seule couleur.
 type HalvesView struct{ Lo, Hi, Color, TextColor string }
 
 func halves(th *theme.Theme, g grade.Grade) *HalvesView {
@@ -468,7 +468,7 @@ func halves(th *theme.Theme, g grade.Grade) *HalvesView {
 		return nil
 	}
 	lo, hi := render.SplitGrade(g.Raw)
-	return &HalvesView{strings.TrimSpace(strings.TrimSuffix(lo, "/")), strings.TrimSpace(hi), th.BandColor(g.BandTo), th.BandText(g.BandTo)}
+	return &HalvesView{lo, hi, th.BandColor(g.BandTo), th.BandText(g.BandTo)}
 }
 
 // PitchRowView : une ligne du tableau des longueurs d'une grande voie.

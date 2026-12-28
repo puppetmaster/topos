@@ -447,9 +447,10 @@ longueur reste valide et se rend comme avant.
   photo (overlay complet) porte une grande voie, la légende unique a une entrée « Grande voie » avec un échantillon
   du halo (kind `halo`) ; absente si le halo est supprimé.
 - Cotation à cheval sur deux niveaux (`grade.Grade.BandTo`, « 8c+/9a ») : tracé ou morceau en dégradé (`render.Fade`), de sa
-  couleur au pied à celle du niveau du dessus au sommet, et liseré de la pastille de même (`render.BadgeRange`) ; la cotation écrite a une couleur par moitié, et son étiquette
-  pleine (listes du site et du PDF) est coupée en deux (`HalvesView`, `pdf.GradeTo`) ; éditeur : bande au bout de la pastille du numéro
-  (`routeBg`). Un seul axe,
+  couleur au pied à celle du niveau du dessus au sommet, et liseré de la pastille de même (`render.BadgeRange`) ; la cotation écrite a une couleur par moitié, et tout
+  aplat à la couleur du niveau (étiquettes, numéros, filets, marques pleines, profil) est en dégradé : `.two` et `HalvesView` sur le
+  site, `level-paint` et `pdf.GradeTo` dans le PDF, `routeBg` et `badgeBg` dans l'éditeur ; sous un numéro, la seconde couleur ne
+  commence qu'après la moitié, pour qu'il reste lisible. Un seul axe,
   vertical ou horizontal pour une traversée : Typst mesure un dégradé sur la photo (`relative: "parent"`), un axe oblique ne
   donnerait pas le même dessin qu'en SVG. PDF : `lines[].fade`, `pieces[].fade` ; site : `PhotoView.Fades` ; éditeur : `fadeGrad`.
   Les tirets alternés restent réservés au tronçon commun de deux voies.

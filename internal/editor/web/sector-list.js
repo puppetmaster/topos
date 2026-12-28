@@ -625,7 +625,7 @@ function nameSummary(l) {
 const MAX_RECALLS = 6; // model.MaxLabels
 function recallControls(r) {
   const l = r.line, box = h('div', { class: 'recalls', id: 'f-recalls', role: 'group', 'aria-label': tr('Étiquettes de la voie') });
-  const pill = () => h('span', { class: 'recallpill', style: { borderColor: r.color } }, String(r.num));
+  const pill = () => h('span', { class: 'recallpill', style: fadeOf(effGrade(r)) ? { borderColor: 'transparent', background: 'linear-gradient(#fff, #fff) padding-box, ' + badgeBg(r.color, effGrade(r)) + ' border-box' } : { borderColor: r.color } }, String(r.num));
   const sum = () => { const s = $('#f-onphoto-sum'); if (s) s.textContent = nameSummary(l); };
   const paint = () => {
     const ls = l.labels || [];

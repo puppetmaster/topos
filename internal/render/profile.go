@@ -14,6 +14,8 @@ type ProfileBar struct {
 	Grade string  `json:"grade"`
 	Color string  `json:"color"`
 	Text  string  `json:"text"` // couleur lisible sur Color
+	// ColorTo : cotation à cheval sur deux niveaux : couleur du second, au sommet de la barre
+	ColorTo string `json:"color_to,omitempty"`
 }
 
 // MinProfileLevel : hauteur de la barre de la voie la plus facile de la photo (et de toutes, si elles
@@ -31,6 +33,9 @@ func Profile(lvs []LineView) []ProfileBar {
 			continue
 		}
 		out = append(out, ProfileBar{X: lv.Foot.X, Num: r.Num, Grade: r.EffGrade(), Color: lv.Color, Text: lv.TextColor})
+		if lv.BadgeEasy == lv.Color {
+			out[len(out)-1].ColorTo = lv.BadgeHard
+		}
 		ranks = append(ranks, r.Parsed.Rank)
 	}
 	if len(out) == 0 {
