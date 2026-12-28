@@ -181,6 +181,7 @@ type PitchPiece struct {
 	Index      int
 	Grade      string
 	Color      string
+	Fade       *Fade // longueur à cheval sur deux niveaux (nil sinon)
 	Seg0, Seg1 int
 }
 

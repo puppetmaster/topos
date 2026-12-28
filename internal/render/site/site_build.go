@@ -437,6 +437,17 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		return b.String()
 	}
 	d.WriteString(segPath(lv.Segs))
+	fade := func(color string, fd *render.Fade) template.CSS {
+		if fd == nil {
+			return ""
+		}
+		g := FadeView{ID: fmt.Sprintf("fade-%s-%d", model.Slugify(pv.ID), len(pv.Fades)), From: color, To: fd.Color, Y1: fd.A * h, Y2: fd.B * h}
+		if fd.Horizontal {
+			g.X1, g.Y1, g.X2, g.Y2 = fd.A*w, 0, fd.B*w, 0
+		}
+		pv.Fades = append(pv.Fades, g)
+		return template.CSS("stroke:url(#" + g.ID + ")") //nolint:gosec // G203 : identifiant fait d'un slug et d'un rang
+	}
 	v := &LineView{
 		RouteID: routeID(lv.Route.Num), Num: lv.Route.Num, Label: lv.Route.Name, Band: lv.Route.Parsed.Band,
 		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted, LineWidth: lv.Width, Dash: lv.Dash, LineHalo: lv.Halo, Warned: lv.Warned, WarnSide: lv.WarnSide, WarnOwn: lv.WarnOwn, Closed: lv.Closed,
@@ -467,15 +478,21 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		v.StartPath, v.StartColor = strings.Join(sp, " "), render.StartColor(lv)
 	}
 	for _, pc := range lv.PitchPieces {
-		v.Pieces = append(v.Pieces, PieceView{Path: segPath(lv.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color})
+		v.Pieces = append(v.Pieces, PieceView{Path: segPath(lv.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color, Fade: fade(pc.Color, pc.Fade)})
+	}
+	if len(v.Pieces) == 0 {
+		v.Fade = fade(lv.Color, lv.Fade)
 	}
 	if c := lv.Common; c != nil {
 		cv := &CommonView{Path: segPath(c.Segs), Color: c.Color}
 		if c.Mixed(lv.Color) {
 			cv.Shared = lv.Color
 		}
+		if len(c.Pieces) == 0 {
+			cv.Fade = fade(c.Color, c.Fade)
+		}
 		for _, pc := range c.Pieces {
-			cv.Pieces = append(cv.Pieces, PieceView{Path: segPath(c.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color})
+			cv.Pieces = append(cv.Pieces, PieceView{Path: segPath(c.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color, Fade: fade(pc.Color, pc.Fade)})
 			if pc.Index >= 0 {
 				cv.Pitches = append(cv.Pitches, PitchSegView{N: fmt.Sprintf("L%d", pc.Index+1), Color: pc.Color, Path: segPath(c.Segs[pc.Seg0:pc.Seg1])})
 			}

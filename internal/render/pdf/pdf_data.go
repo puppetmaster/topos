@@ -440,11 +440,22 @@ type Line struct {
 	// commune, render.CommonPart.Mixed), repassés en tirets de la couleur de la voie,
 	// alternés avec ceux de la référence ; absents sinon.
 	Shared []Piece `json:"shared,omitempty"`
+	// Fade : cotation à cheval sur deux niveaux (absent sinon).
+	Fade *Fade `json:"fade,omitempty"`
+}
+
+// Fade : dégradé d'un tracé à cheval sur deux niveaux (render.Fade) : sa couleur jusqu'à a, color à partir de b.
+type Fade struct {
+	Color      string  `json:"color"`
+	Horizontal bool    `json:"horizontal,omitempty"`
+	A          float64 `json:"a"`
+	B          float64 `json:"b"`
 }
 
 // Piece : un morceau du tracé d'une grande voie (même forme que Line.Start/Segs).
 type Piece struct {
 	Color string       `json:"color"`
+	Fade  *Fade        `json:"fade,omitempty"`
 	Start [2]float64   `json:"start"`
 	Segs  [][6]float64 `json:"segs"`
 }

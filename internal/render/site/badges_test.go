@@ -49,3 +49,24 @@ routes:
 		t.Errorf("couleurs du dégradé absentes :\n%s", page)
 	}
 }
+
+// Cotation à cheval sur deux niveaux : le trait pointe vers un dégradé défini une fois dans la photo.
+func TestSiteFade(t *testing.T) {
+	files := warnFiles("", "", "")
+	files["sites/a/sectors/01-x.yaml"] = `name: Ultime atome
+photos:
+  - id: main
+    file: ../images/p.jpg
+routes:
+  - { num: "1", name: "A", grade: 8c+/9a, line: { photo: main, points: [[0.2, 0.9], [0.2, 0.2]] } }
+  - { num: "2", name: "B", grade: 6a/b, line: { photo: main, points: [[0.5, 0.9], [0.5, 0.2]] } }
+`
+	out, _ := renderDir(t, writeTree(t, files))
+	page := string(fileList(t, out)["a/x.html"])
+	if strings.Count(page, `<linearGradient id="fade-main-0"`) != 1 || strings.Count(page, "<linearGradient") != 1 || strings.Count(page, `style="stroke:url(#fade-main-0)"`) != 1 {
+		t.Errorf("dégradé du tracé absent ou en trop :\n%s", page)
+	}
+	if n := strings.Count(page, ` data-grad `); n != 1 {
+		t.Errorf("%d pastilles en dégradé, attendu 1", n)
+	}
+}

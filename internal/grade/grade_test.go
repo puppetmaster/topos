@@ -141,3 +141,22 @@ func TestWholeScales(t *testing.T) {
 		}
 	}
 }
+
+// Cotation double : BandTo est la bande du niveau du dessus, seulement si les deux moitiés sont à cheval sur deux bandes.
+func TestBandTo(t *testing.T) {
+	for _, c := range []struct{ sys, g, band, to string }{
+		{"french", "8c+/9a", "8", "9"}, {"french", "6c / 7a", "6", "7"}, {"french", "6a/b", "6", ""}, {"french", "7a/+", "7", ""},
+		{"french", "7a/6c", "7", ""}, {"french", "6c", "6", ""}, {"french", "?", "?", ""},
+		{"font", "7C+/8A", "7", "8"}, {"font", "6A/B", "6", ""},
+		{"uiaa", "7/7+", "6", "7"}, {"uiaa", "VII/+", "6", "7"}, {"uiaa", "V/V+", "5", ""},
+		{"yds", "5.11c/d", "6", "7"}, {"yds", "5.14c/5.14d", "8", "9"}, {"yds", "5.10a/b", "5", "6"}, {"yds", "5.12a/b", "7", ""},
+	} {
+		sys, err := Get(c.sys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g, ok := sys.Parse(c.g); !ok || g.Band != c.band || g.BandTo != c.to {
+			t.Errorf("%s %s : %q → %q (lisible %v), attendu %q → %q", c.sys, c.g, g.Band, g.BandTo, ok, c.band, c.to)
+		}
+	}
+}

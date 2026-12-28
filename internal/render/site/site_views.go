@@ -263,6 +263,8 @@ type OrientView struct {
 
 // PhotoView : photo + tracés.
 type PhotoView struct {
+	// Fades : dégradés des tracés à cheval sur deux niveaux (LineView.Fade).
+	Fades []FadeView
 	ID    string
 	Image Image
 	// Neighbors : voies des secteurs voisins tracées sur la photo (lien vers leur fiche).
@@ -353,7 +355,9 @@ type LineView struct {
 	Path                                        string
 	// StartPath : autres départs de la voie (un sous-chemin chacun, vide sans) ; StartColor : leur couleur.
 	StartPath, StartColor string
-	Dotted                bool
+	// Fade : couleur du trait d'une voie à cheval sur deux niveaux (« stroke:url(#…) », voir PhotoView.Fades) ; vide sinon.
+	Fade   template.CSS
+	Dotted bool
 	// LineWidth, Dash, LineHalo : style du tracé (render.EffLineStyle).
 	LineWidth float64
 	Dash      string
@@ -406,6 +410,7 @@ type LineView struct {
 type CommonView struct {
 	Path  string
 	Color string
+	Fade  template.CSS
 	// Shared : couleur de la voie quand la partie commune est d'une autre couleur
 	// (render.CommonPart.Mixed) : elle y est repassée en tirets alternés ; vide sinon.
 	Shared  string
@@ -415,7 +420,16 @@ type CommonView struct {
 }
 
 // PieceView : un morceau coloré du tracé (chemin SVG, couleur de sa cotation).
-type PieceView struct{ Path, Color string }
+type PieceView struct {
+	Path, Color string
+	Fade        template.CSS // voir LineView.Fade
+}
+
+// FadeView : dégradé d'un tracé à cheval sur deux niveaux (render.Fade), en unités du viewBox.
+type FadeView struct {
+	ID, From, To   string
+	X1, Y1, X2, Y2 float64
+}
 
 // PitchSegView : un morceau de tracé entre deux relais et son étiquette « L1 6a ».
 // N : « L1 » ; Path : son chemin SVG (unités du viewBox) ; Pos : centre de

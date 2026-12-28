@@ -26,17 +26,37 @@ func (c converted) Parse(s string) (Grade, bool) {
 	if isUnknownText(s) {
 		return unknown(s), true
 	}
-	first, _, _ := strings.Cut(strings.TrimSpace(s), "/")
-	key, shift := c.norm(strings.NewReplacer("−", "-", "–", "-").Replace(first)), 0
-	if c.near != nil {
-		key, shift = c.near(key)
-	}
-	fr, ok := c.table[key]
+	first, rest, _ := strings.Cut(strings.TrimSpace(s), "/")
+	fr, shift, ok := c.french(first)
 	if !ok {
 		return unknown(s), false
 	}
 	rank, band, _ := frenchRank(fr)
-	return Grade{Raw: s, Rank: rank + shift, Band: band}, true
+	hi := ""
+	if alt, _, ok := c.french(c.secondHalf(first, rest)); ok {
+		_, hi, _ = frenchRank(alt)
+	}
+	return Grade{Raw: s, Rank: rank + shift, Band: band, BandTo: bandTo(band, hi)}, true
+}
+
+// french : équivalent français d'une cotation simple, et petit écart de rang (near).
+func (c converted) french(s string) (fr string, shift int, ok bool) {
+	key := c.norm(strings.NewReplacer("−", "-", "–", "-").Replace(s))
+	if c.near != nil {
+		key, shift = c.near(key)
+	}
+	fr, ok = c.table[key]
+	return fr, shift, ok
+}
+
+// secondHalf complète la seconde moitié d'une cotation double : « c/d » de « 5.11c/d » vaut « 5.11d », « + » de
+// « 7/+ » vaut « 7+ ».
+func (converted) secondHalf(first, rest string) string {
+	rest = strings.TrimSpace(rest)
+	if rest == "" || !strings.Contains("abcd+-", strings.ToLower(rest)) || len(rest) > 1 {
+		return rest
+	}
+	return strings.TrimRight(strings.TrimSpace(first), "abcdABCD+-−–") + rest
 }
 
 // romanPrefixes : le plus long d'abord (« VII » avant « VI », « IV » avant « I »).
@@ -115,5 +135,6 @@ func (font) Parse(s string) (Grade, bool) {
 		return Grade{Raw: s, Rank: rank, Band: "3"}, true
 	}
 	rank, band, _ := frenchRank(first)
-	return Grade{Raw: s, Rank: rank, Band: band}, true
+	_, hi, _ := frenchRank(strings.TrimSpace(rest))
+	return Grade{Raw: s, Rank: rank, Band: band, BandTo: bandTo(band, hi)}, true
 }

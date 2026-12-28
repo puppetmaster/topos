@@ -71,10 +71,11 @@ type routeJSON struct {
 	// Pitches : longueurs (grandes voies). À l'enregistrement, absent = inchangé,
 	// liste vide = longueurs retirées.
 	Pitches []pitchJSON `json:"pitches"`
-	Band    string      `json:"band"`
-	Color   string      `json:"color"`
-	Text    string      `json:"text"`
-	Line    *lineJSON   `json:"line"`
+	fadeJSON
+	Band  string    `json:"band"`
+	Color string    `json:"color"`
+	Text  string    `json:"text"`
+	Line  *lineJSON `json:"line"`
 	// Lines : tracés sur les autres photos (voir model.Route.Lines). La lecture renvoie
 	// toujours une liste ; à l'enregistrement, absent (ou null) = inchangés, [] = retirés.
 	Lines *[]lineJSON `json:"lines"`
@@ -86,9 +87,17 @@ type routeJSON struct {
 	AutoFrame *[4]float64 `json:"auto_frame,omitempty"`
 }
 
+// fadeJSON (lecture seule) : couleur et bande du niveau du dessus d'une cotation à cheval sur deux niveaux
+// (« 8c+/9a »), absentes sinon : le tracé et le liseré de la pastille passent de l'une à l'autre.
+type fadeJSON struct {
+	Fade     string `json:"fade,omitempty"`
+	FadeBand string `json:"fade_band,omitempty"`
+}
+
 // pitchJSON est une longueur d'une grande voie ; Band, Color et Text (lecture
 // seule) donnent la couleur de sa cotation.
 type pitchJSON struct {
+	fadeJSON
 	Orig   int    `json:"orig"`
 	Grade  string `json:"grade"`
 	Length int    `json:"length"`
@@ -221,6 +230,7 @@ type sectorJSON struct {
 // préfixé, écrit dans la pastille), Name, Grade, Band, Color, Text et SectorName décrivent la voie d'origine
 // (vides si elle n'existe plus). À l'enregistrement, seuls Sector, Route et Line comptent.
 type borderJSON struct {
+	fadeJSON
 	Sector     string    `json:"sector"`
 	Route      string    `json:"route"`
 	Line       *lineJSON `json:"line"`
@@ -255,6 +265,7 @@ type pdfPageJSON struct {
 }
 
 type gradeJSON struct {
+	fadeJSON
 	Band  string `json:"band"`
 	Color string `json:"color"`
 	Text  string `json:"text"`
@@ -294,7 +305,11 @@ func apiWriteError(w http.ResponseWriter, err error, conflictMsg string) {
 
 func gradeInfo(t *model.Topo, th *theme.Theme, g string) gradeJSON {
 	parsed, ok := t.System.Parse(g)
-	return gradeJSON{Band: parsed.Band, Color: th.BandColor(parsed.Band), Text: th.BandText(parsed.Band), Valid: ok, Rank: parsed.Rank}
+	var f fadeJSON
+	if parsed.BandTo != "" {
+		f = fadeJSON{th.BandColor(parsed.BandTo), parsed.BandTo}
+	}
+	return gradeJSON{fadeJSON: f, Band: parsed.Band, Color: th.BandColor(parsed.Band), Text: th.BandText(parsed.Band), Valid: ok, Rank: parsed.Rank}
 }
 
 // maxExtraLines : plafond des tracés d'une voie sur les autres photos.

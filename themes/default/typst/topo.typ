@@ -126,8 +126,16 @@
   )
 }
 
+// tracé à cheval sur deux niveaux (« 8c+/9a ») : de sa couleur, au pied, à celle du niveau du dessus ; les positions
+// f.a et f.b sont des fractions de la photo (le parent du tracé), le long d'un seul de ses axes
+#let fade-paint(c, f) = {
+  let pos(v) = calc.max(0, calc.min(1, v)) * 100%
+  let (lo, hi) = if f.a <= f.b { ((rgb(c), pos(f.a)), (rgb(f.color), pos(f.b))) } else { ((rgb(f.color), pos(f.b)), (rgb(c), pos(f.a))) }
+  gradient.linear((lo.at(0), 0%), lo, hi, (hi.at(0), 100%), angle: if f.at("horizontal", default: false) { 0deg } else { 90deg }, relative: "parent", space: rgb)
+}
+
 // liseré d'une pastille de voie : sa couleur, ou pour une grande voie à plusieurs tranches de couleur, un dégradé de
-// la longueur la plus facile (en bas) à la plus dure (en haut) ; le fond reste blanc
+// la longueur la plus facile (en bas) à la plus dure (en haut), de même pour une cotation à cheval sur deux niveaux ; le fond reste blanc
 #let badge-paint(ln) = {
   let e = ln.at("badge_easy", default: none)
   if e == none { rgb(ln.color) } else { gradient.linear(rgb(ln.badge_hard), rgb(e), angle: 90deg, relative: "self") }
@@ -663,11 +671,11 @@
         path(ln, ws)
       }
       for ln in ph.lines {
-        let st(c) = (paint: rgb(c), thickness: lw-of(ln), cap: "round", join: "round", dash: dash-of(ln))
+        let st(c, fade: none) = (paint: if fade == none { rgb(c) } else { fade-paint(c, fade) }, thickness: lw-of(ln), cap: "round", join: "round", dash: dash-of(ln))
         for s in starts-of(ln) { path(s, st(s.color)) }
         // grande voie : chaque morceau (entre deux relais) à la couleur de sa cotation
         let pcs = ln.at("pieces", default: ())
-        if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color)) } } else { path(ln, st(ln.color)) }
+        if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color, fade: pc.at("fade", default: none))) } } else { path(ln, st(ln.color, fade: ln.at("fade", default: none))) }
       }
       // tronçon commun avec une voie d'une autre couleur : la voie y repasse en tirets
       // de sa couleur, alternés avec ceux de la référence (au-dessus de tous les tracés)

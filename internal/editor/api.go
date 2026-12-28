@@ -241,12 +241,12 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 			Warning: &warning, Warned: render.RouteWarned(r),
 			Orig: i, UID: uids[r], Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
 			Openers: append([]string{}, r.Openers...), Status: r.Status, Length: r.Length, Pitches: []pitchJSON{},
-			Band: g.Band, Color: g.Color, Text: g.Text,
+			fadeJSON: g.fadeJSON, Band: g.Band, Color: g.Color, Text: g.Text,
 		}
 		for j, p := range r.Pitches {
 			pg := gradeInfo(t, th, p.Grade)
 			rj.Pitches = append(rj.Pitches, pitchJSON{Orig: j, Grade: p.Grade, Length: p.Length, Bolts: p.Bolts, Name: p.Name, Description: p.Description,
-				Band: pg.Band, Color: pg.Color, Text: pg.Text, Rank: pg.Rank})
+				fadeJSON: pg.fadeJSON, Band: pg.Band, Color: pg.Color, Text: pg.Text, Rank: pg.Rank})
 		}
 		if l := r.Line; l != nil {
 			rj.Line = lineToJSON(l)
@@ -284,6 +284,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		if ns, r := site.BorderRoute(b); r != nil {
 			g := gradeInfo(t, th, r.EffGrade())
 			bj.Num, bj.Name, bj.Grade, bj.Band, bj.Color, bj.Text, bj.SectorName = ns.Short()+r.Num, r.Name, r.EffGrade(), g.Band, g.Color, g.Text, ns.Name
+			bj.fadeJSON = g.fadeJSON
 		}
 		v.Borders = append(v.Borders, bj)
 	}

@@ -446,6 +446,11 @@ longueur reste valide et se rend comme avant.
   `.pitchseg` dans le SVG ; la longueur sélectionnée garde son surlignage blanc/coloré par-dessus). Légende : dès qu'une
   photo (overlay complet) porte une grande voie, la légende unique a une entrée « Grande voie » avec un échantillon
   du halo (kind `halo`) ; absente si le halo est supprimé.
+- Cotation à cheval sur deux niveaux (`grade.Grade.BandTo`, « 8c+/9a ») : tracé ou morceau en dégradé (`render.Fade`), de sa
+  couleur au pied à celle du niveau du dessus au sommet, et liseré de la pastille de même (`render.BadgeRange`). Un seul axe,
+  vertical ou horizontal pour une traversée : Typst mesure un dégradé sur la photo (`relative: "parent"`), un axe oblique ne
+  donnerait pas le même dessin qu'en SVG. PDF : `lines[].fade`, `pieces[].fade` ; site : `PhotoView.Fades` ; éditeur : `fadeGrad`.
+  Les tirets alternés restent réservés au tronçon commun de deux voies.
 - Site : mêmes cotations sur la ligne du nom (`.pitch-grades`, chaque `.pg` porte `data-pr`/`data-pitch` comme les
   lignes du tableau) et même tableau réduit (`table.pitches`, `RouteView.PitchDetails`), étiquettes `.pitch-tag` (`.pt-n` « L2 », `.pt-g` cotation ; couleur de la cotation) sur la photo et morceaux `.pitch-seg`
   (SVG) liés aux lignes par `data-pr` (voie) et `data-pitch` (L1…) ; survoler, mettre au point ou cliquer une ligne

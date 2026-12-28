@@ -474,6 +474,7 @@ et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (mai
   Le zoom est gardé d'un mode à l'autre ; une photo vue en entier est réajustée en douceur.
 - **Pavé de cotation** : sur écran tactile, un petit clavier compose la cotation (chiffre, lettre, signe, et « / » pour une
   cotation double comme 6a/b ou 6c/7a) et rappelle celles déjà utilisées dans le secteur.
+  Une voie à cheval sur deux niveaux (6c/7a, 8c+/9a) est tracée en dégradé, d'une couleur à l'autre.
 - **Application Android** : le bouton Retour défait d'abord ce qui est ouvert (menu, panneau, tracé en cours…), puis
   revient à la page précédente.
 
