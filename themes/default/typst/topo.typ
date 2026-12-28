@@ -1193,109 +1193,137 @@
 #let credits-on-intro = state("credits-on-intro", false)
 
 
-// Crédits et table des secteurs.
-#let maxc = calc.max(1, ..data.sectors.map(s => calc.max(0, ..s.histogram.map(b => b.count)))) // 1 au moins : aperçu d'une page seule (aucun secteur)
-// Ligne de la table des secteurs : nom (lien et page), nombre de voies, histogramme.
-#let sector-row(sec, s: 1.0, pad: 4.5mm) = block(breakable: false, above: 0pt, below: 0pt, inset: (bottom: pad * s), grid(columns: (1fr, auto, auto), column-gutter: 3mm, align: (left + horizon, right + horizon, right + bottom),
-  {
-    if scope == "" { link(label("sec-" + sec-key(sec)), strong(sec.name)) } else { strong(sec.name) }
-    linebreak()
-    text(size: 7.8pt * k, fill: c-muted)[#n-routes(sec.num_routes)#if sec.orientation != "" [ · #sec.orientation]]
-    if sec.at("warn", default: false) { text(size: 7.8pt * k, weight: "bold", fill: c-warn)[ · #inline-no-entry(3mm * k) #warn-word] }
-  },
-  if scope == "" { context text(fill: c-muted, size: 8pt * k)[#L.page #counter(page).at(label("sec-" + sec-key(sec))).first()] },
-  stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom + center,
-    stack(dir: ttb, spacing: 0.3mm,
-      if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
-        text(size: 5.5pt, fill: c-muted, str(b.count)),
-        rect(width: 3.4mm * k, height: 9mm * k * s * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
-      else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) },
-      // le niveau sous la barre : sans lui, les nombres ne disent pas de quelle cotation il s'agit
-      text(size: 5pt * k, fill: c-muted, b.band)))))
-))
 // Sites : secteurs d'un site, dans data.sectors (seuls ceux présents : un aperçu partiel n'en a pas tous).
 #let site-sectors(st) = data.sectors.filter(sec => sec.at("site", default: "") == st.slug)
-// Nom du site dans la table : lien vers sa page d'ouverture, avec le numéro de page.
-#let site-heading(st) = if scope == "" {
-  context {
-    if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }
-    let pg = counter(page).at(label("site-" + st.slug)).first()
-    link(label("site-" + st.slug), text(font: f-title, weight: "bold", size: 12pt * k, st.name))
-    h(1fr)
-    text(fill: c-muted, size: 8pt * k)[#L.page #pg]
-  }
-} else { if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }; text(font: f-title, weight: "bold", size: 12pt * k, st.name) }
+// ---- table des sites et des secteurs ----
+// Un tableau par site (un seul pour un topo d'un site) : une ligne par secteur, une colonne par niveau, le nombre de voies
+// dans une case de la couleur du niveau, la page à droite.
 #let table-on-intro = state("table-on-intro", false)
 // Zone utile de la table des secteurs : celle d'une page portrait si « stats » est dans pdf.portrait.
 #let stats-p = want-portrait("stats")
 #let tbl-w = if stats-p { cw-p } else { cw }
 #let tbl-h = if stats-p { ch-p } else { ch }
-// pages portrait : deux colonnes (la largeur d'une colonne paysage, histogramme compris)
-#let table-cols = if stats-p or (a5 and not land) { 2 } else { 3 }
-#let table-colw = (tbl-w - (table-cols - 1) * gut) / table-cols
 #let table-title = title-rule(if multi { L.sites } else { L.sectors }, size: 17pt)
-// blocs insécables de la table : nom de site collé à son premier secteur, puis secteurs
-#let table-groups(s) = if multi {
-  sites.map(st => {
-    let rows = site-sectors(st).map(sec => sector-row(sec, s: s))
-    let head = block(breakable: false, above: 0pt, below: 0pt, { block(below: 2.5mm, site-heading(st)); rows.at(0, default: none) })
-    (head, ..rows.slice(calc.min(1, rows.len())), v(2mm))
-  }).flatten() + data.at("draft_sites", default: ()).map(name => block(breakable: false, above: 0pt, below: 2mm * s,
+// niveaux du tableau : du premier au dernier que le topo contient, puis « ? » s'il a des voies sans niveau connu
+#let table-bands = if data.sectors.len() == 0 { () } else {
+  let hs = data.sectors.at(0).histogram
+  let used = hs.enumerate().map(((i, b)) => data.sectors.any(sec => sec.histogram.at(i).count > 0))
+  let known = range(hs.len()).filter(i => hs.at(i).band != "?")
+  let on = known.filter(i => used.at(i))
+  range(hs.len()).filter(i => if hs.at(i).band == "?" { used.at(i) } else { on.len() > 0 and i >= on.first() and i <= on.last() })
+}
+// format des tableaux dans une largeur w : une colonne de tableaux en portrait, deux en paysage ; cw, largeur d'un niveau
+#let table-fmt(w) = {
+  let n = calc.max(1, calc.floor((w + gut) / (112mm * k + gut)))
+  let colw = (w - (n - 1) * gut) / n
+  (w: w, cols: n, colw: colw, cw: calc.min(8.6mm * k, (colw * 0.52 - 21mm * k) / calc.max(1, table-bands.len())))
+}
+#let table-line(f, cells) = grid(columns: (1fr, 9mm * k) + (f.cw,) * table-bands.len() + (12mm * k,),
+  align: (left + horizon,) + (center + horizon,) * (table-bands.len() + 1) + (right + horizon,), ..cells)
+// ligne d'un secteur ; s : échelle des hauteurs
+#let table-row(f, sec, s) = block(width: 100%, breakable: false, above: 0pt, below: 0pt, inset: (x: 1.5mm * k), stroke: (bottom: 0.3pt + c-muted.transparentize(70%)), {
+  let rh = 4.9mm * k * s
+  table-line(f, (
+    block(inset: (y: 0.5mm * k * s), {
+      set par(leading: 0.35em)
+      let name = text(size: 8.4pt * k, weight: "semibold", sec.name)
+      if scope == "" { link(label("sec-" + sec-key(sec)), name) } else { name }
+      if sec.orientation != "" { text(size: 7pt * k, fill: c-muted)[ #sec.orientation] }
+      if sec.at("warn", default: false) { [ ]; inline-no-entry(2.6mm * k) }
+    }),
+    box(height: rh, align(horizon, text(size: 7.8pt * k, fill: c-muted, str(sec.num_routes)))),
+    ..table-bands.map(i => {
+      let b = sec.histogram.at(i)
+      if b.count == 0 { text(size: 7pt * k, fill: c-muted.transparentize(50%))[·] } else {
+        box(width: f.cw * 0.88, height: rh * 0.82, radius: calc.min(st-corners, 0.8mm * k), fill: rgb(b.color),
+          align(center + horizon, text(size: 7.4pt * k, weight: "bold", fill: rgb(b.at("text", default: "#000000")), str(b.count))))
+      }
+    }),
+    if scope == "" { context text(size: 8.4pt * k, str(counter(page).at(label("sec-" + sec-key(sec))).first())) },
+  ))
+})
+// en-tête d'un tableau : nom du site (lien vers sa page ; none : nombre de secteurs), nombre de voies, niveaux, page ; cont : suite sur une autre colonne
+#let table-head(f, st, secs, cont: false) = block(width: 100%, breakable: false, above: 0pt, below: 0pt, fill: c-muted.transparentize(88%),
+  radius: calc.min(st-corners, 1mm), inset: (x: 1.5mm * k, y: 0.9mm * k), table-line(f, (
+    if st == none { if not cont { text(size: 8pt * k, weight: "bold", fill: c-muted, counted(secs.len(), L.at("sector_one", default: "secteur"), L.at("sectors_word", default: "secteurs"))) } } else {
+      if st.at("warn", default: false) { inline-no-entry(3.2mm * k); h(1.2mm * k) }
+      let name = text(font: f-title, weight: "bold", size: 12pt * k, st.name)
+      if scope == "" { link(label("site-" + st.slug), name) } else { name }
+      if cont { text(size: 8pt * k, fill: c-muted)[ …] }
+    },
+    if st != none or not cont { text(size: 8pt * k, weight: "bold", str(secs.map(sec => sec.num_routes).sum(default: 0))) },
+    ..table-bands.map(i => text(size: 8pt * k, weight: "bold", fill: c-muted, data.sectors.at(0).histogram.at(i).band)),
+    if st != none and scope == "" { context text(size: 8.4pt * k, weight: "bold")[#L.page #counter(page).at(label("site-" + st.slug)).first()] },
+  )))
+// tableaux à l'échelle s, avec leurs hauteurs (à lire dans un contexte)
+#let table-group(f, st, secs, s) = {
+  let hof(it) = measure(block(width: f.colw, it)).height
+  let rows = secs.map(sec => table-row(f, sec, s))
+  (head: table-head(f, st, secs), cont: table-head(f, st, secs, cont: true), hh: hof(table-head(f, st, secs)), rows: rows, hs: rows.map(hof))
+}
+#let table-groups(f, s) = if multi {
+  sites.map(st => table-group(f, st, site-sectors(st), s)) + data.at("draft_sites", default: ()).map(name => {
     // site en construction : nommé, grisé, sans secteurs ni page
-    text(fill: c-muted)[#text(font: f-title, weight: "bold", size: 12pt * k, name) #h(2mm) #box(stroke: (paint: c-muted, thickness: 0.6pt, dash: "dashed"), radius: 2mm, inset: (x: 1.6mm, y: 0.8mm), text(size: 7.5pt * k, L.at("draft", default: "En construction")))]))
-} else { data.sectors.map(sec => sector-row(sec, s: s)) }
-// Bloc d'accès d'un topo à un seul site, dernier élément de la table (sinon rien) : dans le flux des colonnes, il
-// prend la place libre de la dernière au lieu de partir seul sur une page quand la table remplit la sienne.
-#let table-access() = if not multi and data.at("access", default: none) != none {
-  block(breakable: false, above: 5mm, align(center, access-block(data.access)))
-}
-#let table-body(s) = {
-  columns(table-cols, gutter: gut, { for it in table-groups(s) { it }; table-access() })
-}
-// Colonnes équilibrées : coupures de hs (hauteurs des blocs, dans l'ordre) en n colonnes au plus,
-// la plus haute aussi basse que possible. columns() ne convient pas sur une page partagée : il
-// remplit la première colonne jusqu'au bas de la page et repousserait ce qui suit (les crédits).
-#let balance-cols(hs, n) = {
-  let total = hs.sum(default: 0pt)
-  let low = calc.max(total / n, ..hs, 0pt)
-  let high = total
-  for _ in range(0, 32) {
-    if high - low <= 0.1pt { break }
-    let mid = (low + high) / 2
-    let cols = 1
-    let acc = 0pt
-    for h in hs {
-      if acc + h > mid and acc > 0pt { cols += 1; acc = 0pt }
-      acc += h
+    let head = block(width: 100%, inset: (x: 1.5mm * k), text(fill: c-muted)[#text(font: f-title, weight: "bold", size: 12pt * k, name) #h(2mm) #box(stroke: (paint: c-muted, thickness: 0.6pt, dash: "dashed"), radius: 2mm, inset: (x: 1.6mm, y: 0.8mm), text(size: 7.5pt * k, L.at("draft", default: "En construction")))])
+    (head: head, cont: head, hh: measure(block(width: f.colw, head)).height, rows: (), hs: ())
+  })
+} else if data.sectors.len() > 0 { (table-group(f, none, data.sectors, s),) } else { () }
+// Range les tableaux dans des colonnes de hauteur first (première page) puis rest. Un site reste entier quand le vide laissé
+// au bas de la colonne est petit ; sinon il continue sur la suivante, en-tête répété, jamais avec une ligne seule.
+#let table-pack(f, groups, first, rest) = {
+  let cap(i) = if i < f.cols { first } else { rest }
+  let gap = 2.4mm * k
+  let (cols, hs) = ((), ())
+  let (cur, used) = ((), 0pt)
+  for g in groups {
+    let n = g.rows.len()
+    let room = cap(cols.len()) - used - gap
+    let whole = g.hh + g.hs.sum(default: 0pt)
+    if cur.len() > 0 and whole > room and (g.hh + g.hs.slice(0, calc.min(3, n)).sum(default: 0pt) > room or (whole <= cap(cols.len() + 1) and room < 0.3 * cap(cols.len()))) {
+      cols.push(cur); hs.push(used); cur = (); used = 0pt
     }
-    if cols <= n { high = mid } else { low = mid }
+    if cur.len() > 0 { cur.push(v(gap)); used += gap }
+    cur.push(g.head); used += g.hh
+    for (i, r) in g.rows.enumerate() {
+      let need = g.hs.at(i) + if i == n - 2 and i > 1 { g.hs.at(n - 1) } else { 0pt }
+      if used + need > cap(cols.len()) and used > g.hh {
+        cols.push(cur); hs.push(used); cur = (g.cont,); used = g.hh
+      }
+      cur.push(r); used += g.hs.at(i)
+    }
   }
-  let cuts = (0,)
-  let acc = 0pt
-  for (i, h) in hs.enumerate() {
-    if acc + h > high and acc > 0pt { cuts.push(i); acc = 0pt }
-    acc += h
+  if cur.len() > 0 { cols.push(cur); hs.push(used) }
+  (cols: cols, hs: hs)
+}
+// sous les tableaux : sens de la marque rouge, puis accès d'un topo à un seul site
+#let table-foot = {
+  if data.sectors.any(sec => sec.at("warn", default: false)) { block(above: 1.8mm * k, below: 0pt, text(size: 7.5pt * k, fill: c-warn, weight: "bold")[#inline-no-entry(2.6mm * k) #warn-word]) }
+  if not multi and data.at("access", default: none) != none { block(breakable: false, above: 5mm, align(center, access-block(data.access))) }
+}
+// Tableaux rangés : colonnes, pages, et hauteur prise sur la dernière page. Sur une seule page, les colonnes sont
+// équilibrées (la plus haute aussi basse que possible).
+#let table-layout(f, groups, first, rest) = {
+  let p = table-pack(f, groups, first, rest)
+  if f.cols > 1 and p.cols.len() <= f.cols {
+    for i in range(2, 40) {
+      let q = table-pack(f, groups, first * i / 40, rest)
+      if q.cols.len() <= f.cols and calc.max(0pt, ..q.hs) <= first { p = q; break }
+    }
   }
-  cuts.push(hs.len())
-  cuts
+  let pages = calc.max(1, calc.ceil(p.cols.len() / f.cols))
+  (f: f, cols: p.cols, pages: pages, h: calc.max(0pt, ..p.hs.slice(calc.min(p.hs.len(), (pages - 1) * f.cols))))
 }
-#let table-access-h() = if not multi and data.at("access", default: none) != none { measure(block(width: tbl-w, access-block(data.access))).height + 5mm } else { 0pt }
-// table en colonnes équilibrées (à lire dans un contexte) : blocs, coupures et hauteur de la plus haute colonne
-#let table-packed(s) = {
-  let its = table-groups(s)
-  let hs = its.map(it => measure(block(width: table-colw, it)).height)
-  let cuts = balance-cols(hs, table-cols)
-  let colh = range(cuts.len() - 1).map(c => hs.slice(cuts.at(c), cuts.at(c + 1)).sum(default: 0pt))
-  (its: its, cuts: cuts, h: calc.max(0pt, ..colh))
+#let table-render(l) = for n in range(l.pages) {
+  if n > 0 { pagebreak() }
+  block(width: 100%, above: 0pt, below: 0pt, grid(columns: (l.f.colw,) * l.f.cols, column-gutter: gut, align: top,
+    ..range(l.f.cols).map(c => { let i = n * l.f.cols + c; if i < l.cols.len() { stack(..l.cols.at(i)) } else { [] } })))
 }
-#let table-balanced(s) = context {
-  let p = table-packed(s)
-  grid(columns: (table-colw,) * table-cols, column-gutter: gut, align: top,
-    ..range(table-cols).map(c => if c < p.cuts.len() - 1 { stack(..p.its.slice(p.cuts.at(c), p.cuts.at(c + 1))) } else { [] }))
-  if not multi and data.at("access", default: none) != none { v(5mm); align(center, access-block(data.access)) }
+// table sur une page partagée (à lire dans un contexte), et sa hauteur, pied compris ; hors de portée si elle en demande plusieurs
+#let table-shared() = { let f = table-fmt(tbl-w); table-layout(f, table-groups(f, 1.0), tbl-h, tbl-h) }
+#let table-h() = {
+  let l = table-shared()
+  if l.pages > 1 { 2 * tbl-h } else { measure(block(width: tbl-w, { table-render(l); table-foot })).height }
 }
-// hauteur de la table équilibrée (s = 1), accès compris
-#let table-h() = table-packed(1.0).h + table-access-h()
 
 // Présentation : titre, introduction, panorama, ouvreurs, crédits si la place le permet.
 // Page portrait si « intro » est dans pdf.portrait (document paysage) : zone utile iw × ih.
@@ -1344,7 +1372,8 @@
       v(8mm)
       table-title
       v(4mm * k)
-      table-balanced(1.0)
+      table-render(table-shared())
+      table-foot
       doc-legend(iw)
       v(1fr)
       credits-block
@@ -1367,29 +1396,22 @@
     if not credits-on-intro.get() { credits-block; v(8mm * k) }
     table-title
     v(4mm * k)
-    // nombre de pages nécessaires (remplissage colonne par colonne, comme columns())
-    let first = tbl-h - measure(block(width: tbl-w, { if not credits-on-intro.get() { credits-block; v(8mm * k) }; table-title; v(4mm * k) })).height
-    let pages-for(s) = {
-      let (col, n) = (0, 1)
-      let room = first
-      for it in table-groups(s) + (table-access(),) {
-        let h = measure(block(width: table-colw, it)).height
-        // colonne pleine (et non vide) : colonne suivante, ou page suivante
-        if h > room and room < (if n == 1 { first } else { tbl-h }) {
-          col += 1
-          if col == table-cols { col = 0; n += 1 }
-          room = if n == 1 { first } else { tbl-h }
-        }
-        room -= h
-      }
-      n
+    let top = { if not credits-on-intro.get() { credits-block; v(8mm * k) }; table-title; v(4mm * k) }
+    let bottom = { table-foot; doc-legend(tbl-w) }
+    let hof(it) = measure(block(width: tbl-w, it)).height
+    let first = tbl-h - hof(top) - 1mm
+    let f = table-fmt(tbl-w)
+    // lignes resserrées tant que ça économise une page, légende comprise
+    let best = none
+    for s in (1.0, 0.93, 0.86, 0.8) {
+      let l = table-layout(f, table-groups(f, s), first, tbl-h)
+      let fits = if l.pages == 1 { hof({ top; table-render(l); bottom }) <= tbl-h } else { l.h + hof(bottom) + 2mm <= tbl-h }
+      let n = l.pages + if fits { 0 } else { 1 }
+      if best == none or n < best.n { best = (n: n, l: l) }
+      if best.n == 1 { break }
     }
-    // table resserrée (espacements, histogrammes) tant que ça économise une page
-    let s = (1.0, 0.85, 0.7, 0.55).fold((1.0, pages-for(1.0)), (best, s) => {
-      let n = pages-for(s)
-      if n < best.at(1) { (s, n) } else { best }
-    }).at(0)
-    table-body(s)
+    table-render(best.l)
+    table-foot
     doc-legend(tbl-w)
   }
   if stats-p { portrait-pages(stats-body) } else { stats-body }
@@ -2184,10 +2206,8 @@
     }
     let table = {
       v(2mm * k)
-      // 3 colonnes (2 en A5 portrait, ou page portrait) : table basse, panorama plus grand
-      let n = if (a5 and not land) or sp { 2 } else { 3 }
-      grid(columns: (1fr,) * n, column-gutter: if n == 3 { gut } else { 14mm * k }, row-gutter: 2.8mm * k,
-        ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
+      let f = table-fmt(ow)
+      table-render(table-layout(f, (table-group(f, none, site-sectors(st), 1.0),), oh, oh))
     }
     let pano = st.panorama
     let cap = if pano != none and pano.caption != "" {

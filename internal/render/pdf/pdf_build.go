@@ -284,7 +284,7 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 		imgPrefix = ds.Key
 	}
 	for _, h := range t.Histogram(s) {
-		ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
+		ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), rc.Theme.BandText(h.Band), h.Count})
 	}
 	if kind == ScopeFront {
 		d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies

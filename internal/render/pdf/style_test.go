@@ -2,11 +2,13 @@ package pdf_test
 
 import (
 	"context"
+	"fmt"
 	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -182,6 +184,59 @@ func TestPDFDraftSite(t *testing.T) {
 	rc.OutDir = filepath.Join(t.TempDir(), "pdf")
 	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Table des sites : 4 sites et 46 secteurs tiennent sur une page A4 portrait, légende comprise ; un topo trois fois plus
+// gros continue sur les pages suivantes, et le gabarit compile en paysage comme en A5.
+func TestPDFSummaryPages(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	for _, tc := range []struct {
+		name, opts string
+		times      int
+		pages      int // couverture, présentation, table
+	}{
+		{"A4 portrait", "paper: a4, orientation: portrait", 1, 3},
+		{"A4 paysage", "paper: a4, orientation: landscape", 1, 3},
+		{"A5 portrait", "paper: a5, orientation: portrait", 1, 3},
+		{"gros topo", "paper: a4, orientation: portrait", 3, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"topo.yaml": "title: T\npdf: { " + tc.opts + " }\n"}
+			for i, n := range slices.Repeat([]int{13, 14, 11, 8}, tc.times) {
+				site := fmt.Sprintf("sites/s%02d/", i)
+				files[site+"site.yaml"] = fmt.Sprintf("name: Site %d\n", i)
+				files[site+"images/p.jpg"] = ""
+				for j := range n {
+					body := "routes:\n  - { num: \"1\", name: V, grade: 6a }\n  - { num: \"2\", name: W, grade: 8a }\n"
+					if j == 0 {
+						body = strings.SplitN(pdfSectorFor("X", "Aigle"), "\n", 2)[1]
+					}
+					files[fmt.Sprintf("%ssectors/%02d-s%02d.yaml", site, j, j)] = fmt.Sprintf("name: Secteur %d du site\n", j) + body
+				}
+			}
+			topo, err := model.Load(writeSites(t, files))
+			if err != nil {
+				t.Fatal(err)
+			}
+			th, err := theme.Load(topo.Dir, topo.Theme, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = th.Close() }()
+			cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+			defer func() { _ = cache.Close() }()
+			rc := &render.Context{Topo: topo, Theme: th, OutDir: filepath.Join(t.TempDir(), "pdf"), Cache: cache, Logf: func(string, ...any) {}, TypstTimeout: 60 * time.Second, PreviewPPI: 10, PDFScope: "front"}
+			if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+				t.Fatal(err)
+			}
+			if pngs, _ := filepath.Glob(filepath.Join(rc.OutDir, "p-*.png")); len(pngs) != tc.pages {
+				t.Errorf("%d page(s), attendu %d", len(pngs), tc.pages)
+			}
+		})
 	}
 }
 

@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- PDF, table des sites et des secteurs : un tableau, une ligne par secteur et une colonne par niveau, avec le nombre de voies
+  dans une case de la couleur du niveau. Un gros topo tient sur moins de pages, légende comprise. La page d'ouverture d'un site
+  a le même tableau ; en A4 portrait, les noms des secteurs y étaient écrasés.
+
 ## [0.30.1] - 2026-12-28
 
 ### Corrigé
