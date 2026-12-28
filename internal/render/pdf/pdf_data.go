@@ -314,6 +314,7 @@ type SectorPart struct {
 type HistBar struct {
 	Band  string `json:"band"`
 	Color string `json:"color"`
+	Text  string `json:"text"` // couleur lisible sur Color
 	Count int    `json:"count"`
 }
 
