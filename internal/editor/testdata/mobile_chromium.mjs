@@ -96,7 +96,11 @@ try {
   const sel = () => P.ev(`(()=>{const S=${E}.S, r=S.routes.find(x=>x.id===S.sel); return r ? { num:r.num, name:r.name, grade:r.grade, pts:r.line ? r.line.points : [] } : null;})()`);
   const count = () => P.ev(`${E}.S.routes.length`);
   const m0 = await count();
-  ok('terrain : le bouton ouvre le mode', await tapOn('#f-field') && await P.ev(`${E}.S.field && !document.querySelector('#f-fieldcard').hidden`));
+  const sel0 = await P.ev(`${E}.S.sel`);
+  ok('terrain : pas de second bouton hors du plein écran', await P.ev(`document.querySelector('#f-field').offsetWidth`) === 0);
+  ok('terrain : le bouton plein écran ouvre le mode', await tapOn('#f-fs') && await P.ev(`${E}.S.field && !document.querySelector('#f-fieldcard').hidden`));
+  ok('terrain : la voie choisie avant le reste', sel0 != null && await P.ev(`${E}.S.sel`) === sel0, String(sel0));
+  await tapOn('#f-field-next');
   ok('terrain : la photo garde plus de la moitié de l\'écran', await P.ev(`document.querySelector('#stage').clientHeight`) > 812 / 2);
   await swipe(0.93, 0.15, 0.94, 0.88); // du haut vers le bas
   let r = await sel();
@@ -106,6 +110,13 @@ try {
   await P.ev(`(()=>{const i=document.querySelector('#f-field-name'); i.focus(); i.value='Voie du terrain'; i.dispatchEvent(new Event('input',{bubbles:true})); i.blur(); return true;})()`); await sleep(200);
   r = await sel();
   ok('terrain : nom et cotation', r.name === 'Voie du terrain' && r.grade === '6b', JSON.stringify([r.name, r.grade]));
+  const key = k => tapOn(`#f-fieldcard .gchip[data-key="${k}"]`), shown = () => P.ev(`document.querySelector('#f-field-grade').value`);
+  await key('/');
+  ok('pavé : « 6b/ » montré, pas encore enregistré', await shown() === '6b/' && (await sel()).grade === '6b', await shown() + ' ' + (await sel()).grade);
+  await key('c');
+  ok('pavé : cotation double', (await sel()).grade === '6b/c' && await shown() === '6b/c', (await sel()).grade);
+  await key('<');
+  ok('pavé : effacer revient en arrière', (await sel()).grade === '6b' && await shown() === '6b', (await sel()).grade);
   await tapOn('#f-field-next');
   ok('terrain : prêt pour la voie suivante', await sel() === null && await P.ev(`${E}.S.mode`) === 'draw');
   // deux doigts, le premier ayant un peu bougé : un zoom, jamais un trait
@@ -131,6 +142,17 @@ try {
   await P.waitFor(`${E}.S.photos.length === ${np + 1}`); await sleep(500);
   ok('terrain : photo du téléphone redressée', await P.ev(`(()=>{const p=${E}.S.photos.at(-1); return p.w===60 && p.h===80;})()`));
   ok('terrain : le mode reste ouvert après la photo', await P.ev(`${E}.S.field`) === true);
+  // « Tous les outils » : plein écran complet, voie gardée ; « Terrain » en revient ; le bouton rouvre le dernier des deux
+  const fsMode = () => P.ev(`(()=>{const S=${E}.S; return (S.field?'terrain':S.fs?'outils':'normal')+' '+S.sel;})()`);
+  await P.ev(`${E}.selectRoute(${E}.S.routes[0].id)`); await sleep(200);
+  const s0 = await P.ev(`${E}.S.sel`);
+  await tapOn('#f-field-tools'); await sleep(400);
+  ok('terrain : tous les outils, voie gardée', await fsMode() === 'outils ' + s0 && await P.ev(`document.querySelector('.toolbar').offsetHeight > 0`), await fsMode());
+  await tapOn('#f-fs'); await sleep(400); await tapOn('#f-fs'); await sleep(400);
+  ok('plein écran : rouvre tous les outils', await fsMode() === 'outils ' + s0, await fsMode());
+  await tapOn('#f-field'); await sleep(400);
+  ok('terrain : retour depuis tous les outils, voie gardée', await fsMode() === 'terrain ' + s0, await fsMode());
+  await P.ev(`${E}.S.sel=null`);
   await tapOn('#f-field-quit'); await P.ev(`${E}.flush()`); await sleep(500);
   ok('terrain : retour à l\'éditeur complet', await P.ev(`!${E}.S.field && ${E}.S.mode === 'select' && !document.querySelector('.editor').classList.contains('sfs') && !!document.querySelector('.apphead .status, .appbar [class*=status]')`));
   const files = fs.readdirSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors')).map(f => fs.readFileSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors', f), 'utf8')).join('\n');

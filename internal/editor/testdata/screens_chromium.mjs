@@ -238,6 +238,10 @@ try {
     await P.goto(BASE + '/edit/site/demo/mur-echauffement#voie-1');
     await P.waitFor(`!!window.__topoEditor && !!document.querySelector('.stagewrap button')`, 20000); await sleep(300);
     await P.ev(`[...document.querySelectorAll('.stagewrap button')].find(b => /plein écran/i.test(b.title + b.getAttribute('aria-label'))).click()`); await sleep(400);
+    // sur téléphone, le plein écran s'ouvre en mode terrain (ou sur le dernier des deux qui a servi) : la barre complète
+    // est derrière « Tous les outils »
+    if (await P.ev(`!!window.__topoEditor.S.field`)) { await P.ev(`document.querySelector('#f-field-tools').click()`); await sleep(400); }
+    ok(`téléphone ${w}px, plein écran : tous les outils`, await P.ev(`!window.__topoEditor.S.field && window.__topoEditor.S.fs && document.querySelector('.stagebar').offsetHeight > 0`));
     const out = await P.ev(`[...document.querySelectorAll('.stagebar button, .stagebar select')].filter(e => e.offsetWidth && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < 0)).map(e => e.title)`);
     ok(`téléphone ${w}px, plein écran : barre du bas entière à l'écran`, await P.ev(`document.querySelector('.editor').classList.contains('sfs')`) && out.length === 0, JSON.stringify(out));
     await P.capture(`plein-ecran-${w}.png`);

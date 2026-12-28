@@ -739,7 +739,9 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
 - **Mode terrain** (`sector-field.js`) : ni état ni format à part. `setField` pose `S.field` et `S.fs` (mise en page du plein
   écran, sans l'API Fullscreen que l'appareil photo fermerait) ; `renderField` déduit l'étape de `S` (`fieldStep`) après
   chaque `updateStatus` ou `syncMode`, et laisse en place une saisie en cours. Le doigt y trace à main levée comme le stylet
-  (`freeStart`) ; un second doigt posé avant 32 px de trait en fait un zoom (`fieldPinch`).
+  (`freeStart`) ; un second doigt posé avant 32 px de trait en fait un zoom (`fieldPinch`). Sur petit écran tactile
+  (`fieldFit`), `toggleFullscreen` l'ouvre à la place du plein écran, sauf si « Tous les outils » a servi en dernier
+  (`fieldPref`, localStorage).
 - **Photos couchées** (`imgproc.Upright`, à l'envoi) : une orientation EXIF est appliquée aux pixels, car ni le PDF ni les
   images réduites du site ne la lisent. Les photos déjà dans un topo ne sont pas touchées : leurs tracés suivent leurs pixels.
 - **Séance de tracé** (`S.drawMark`, `squashDraw`, `sector-tools.js`) : à la sortie de l'outil Tracer, les étapes
