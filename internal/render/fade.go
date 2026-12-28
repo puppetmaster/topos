@@ -2,6 +2,7 @@ package render
 
 import (
 	"math"
+	"strings"
 
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/grade"
@@ -19,6 +20,13 @@ type Fade struct {
 
 // fadeEdge : part du tracé, à chaque bout, qui garde sa couleur franche (même valeur dans sector-render.js).
 const fadeEdge = 0.25
+
+// SplitGrade coupe une cotation double après la barre (« 8c+/ » et « 9a ») : à cheval sur deux niveaux, chaque moitié
+// est écrite sur la photo dans sa couleur.
+func SplitGrade(g string) (head, tail string) {
+	i := strings.IndexByte(g, '/')
+	return g[:i+1], g[i+1:]
+}
 
 // newFade renvoie le dégradé du chemin segs pour la cotation g (nil : une seule couleur) ; aspect = largeur/hauteur.
 func newFade(rc *Context, g grade.Grade, segs []geom.Bezier, aspect float64) *Fade {

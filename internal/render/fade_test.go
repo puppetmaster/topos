@@ -45,6 +45,9 @@ func TestFade(t *testing.T) {
 	if len(pcs) != 2 || pcs[0].Fade != nil || pcs[1].Fade == nil || !near(pcs[1].Fade.A, 0.4) || !near(pcs[1].Fade.B, 0.2) {
 		t.Errorf("grande voie : seule la longueur 6c/7a est en dégradé : %+v", pcs)
 	}
+	if pl := lvs[4].PitchLabels; len(pl) != 2 || pl[0].ColorTo != "" || pl[1].ColorTo != col("7") {
+		t.Errorf("étiquettes des longueurs : %+v", pl)
+	}
 	if lvs[4].BadgeEasy != col("5") || lvs[4].BadgeHard != col("7") {
 		t.Errorf("grande voie 5b, 6c/7a : liseré %q → %q", lvs[4].BadgeEasy, lvs[4].BadgeHard)
 	}

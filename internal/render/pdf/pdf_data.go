@@ -500,11 +500,13 @@ type PitchRow struct {
 // (centre normalisé), à la couleur de cette cotation (Color ; celle de la voie si
 // la longueur n'a pas de cotation, Grade vide).
 type PitchLabel struct {
-	Text  string  `json:"text"`
-	Grade string  `json:"grade,omitempty"`
-	Color string  `json:"color"`
-	X     float64 `json:"x"`
-	Y     float64 `json:"y"`
+	Text  string `json:"text"`
+	Grade string `json:"grade,omitempty"`
+	Color string `json:"color"`
+	// ColorTo : couleur de la seconde moitié d'une cotation à cheval sur deux niveaux (absente sinon).
+	ColorTo string  `json:"color_to,omitempty"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
 }
 
 // IndexEntry : ligne de l'index alphabétique.

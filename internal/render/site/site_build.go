@@ -456,6 +456,9 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		Grade: lv.Grade, GradePos: PctPoint{lv.GradePos.X * 100, lv.GradePos.Y * 100},
 		HasNum: lv.NumPos != (geom.Point{}), NumPos: PctPoint{lv.NumPos.X * 100, lv.NumPos.Y * 100},
 	}
+	if lv.Fade != nil {
+		v.Grade2 = grade2(lv.Grade, lv.Fade.Color)
+	}
 	if lv.Leader {
 		v.Leader = "M" + f(lv.Foot) + " L" + f(lv.Label)
 	}
@@ -500,7 +503,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		v.Common = cv
 	}
 	for _, pl := range lv.PitchLabels {
-		v.Pitches = append(v.Pitches, PitchSegView{N: pl.Text, Grade: pl.Grade, Color: pl.Color, Path: segPath(lv.Segs[pl.Seg0:pl.Seg1]), Pos: PctPoint{pl.Pos.X * 100, pl.Pos.Y * 100}})
+		v.Pitches = append(v.Pitches, PitchSegView{N: pl.Text, Grade: pl.Grade, Grade2: grade2(pl.Grade, pl.ColorTo), Color: pl.Color, Path: segPath(lv.Segs[pl.Seg0:pl.Seg1]), Pos: PctPoint{pl.Pos.X * 100, pl.Pos.Y * 100}})
 	}
 	if lv.NameText != "" && len(lv.NamePath) >= 2 {
 		var np strings.Builder

@@ -299,10 +299,7 @@ function renderSvg() {
     if (gp) {
       const fs = gs, gt = effGrade(r) || '?';
       tags.push(sv('g', { class: 'gtag', 'data-gtag': r.id, opacity: dim ? 0.4 : 1 },
-        sv('text', {
-          x: gp[0] * S.W, y: gp[1] * S.H + titleMetrics(gt, fs).cap / 2, fill: col, stroke: haloOf(col), 'stroke-width': 0.22 * fs,
-          'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
-        }, gt)));
+        ...gradeText(gt, col, closed ? null : fadeOf(gt), { x: gp[0] * S.W, y: gp[1] * S.H + titleMetrics(gt, fs).cap / 2, 'stroke-width': 0.22 * fs, 'font-size': fs })));
     }
     // étiquettes des longueurs placées par le serveur : « L2 » en petit au-dessus de la cotation de la longueur, à la
     // couleur de cette cotation, halo comme une cotation ; « L2 » seul, un peu plus petit, sans cotation (comme le PDF)
@@ -314,7 +311,8 @@ function renderSvg() {
       const t = (txt, fs, by) => sv('text', { x, y: by, fill: pc, stroke: haloOf(pc), 'stroke-width': 0.2 * gs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs }, txt);
       if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', pa, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }
       const c1 = titleMetrics(pl.text, gs * 0.7).cap, c2 = titleMetrics(pl.grade, gs).cap, y0 = y - (c1 + 0.12 * gs + c2) / 2;
-      tags.push(sv('g', pa, t(pl.text, gs * 0.7, y0 + c1), t(pl.grade, gs, y0 + c1 + 0.12 * gs + c2)));
+      tags.push(sv('g', pa, t(pl.text, gs * 0.7, y0 + c1),
+        ...gradeText(pl.grade, pc, closed ? null : fadeOf(pl.grade), { x, y: y0 + c1 + 0.12 * gs + c2, 'stroke-width': 0.2 * gs, 'font-size': gs })));
     }
     // étiquettes « L1 », « L2 »… de la voie choisie (thème sans étiquettes de longueurs), à côté du milieu de chaque morceau
     if (pg && !plabels.length) {
@@ -502,6 +500,15 @@ const magnetActive = () => S.magnetOn && !S.noMagnet;
 
 // nœud d'une AUTRE voie de la photo le plus proche de pos (normalisé) à moins de MAGNET_PX pixels d'écran :
 // { pos, nums (voies portant un nœud à cette position), key } ou null. skip : Set de « idVoie:indice » à ignorer.
+// cotation écrite sur la photo ; à cheval sur deux niveaux, chaque moitié à sa couleur : d'abord les deux liserés, puis
+// les deux textes, pour qu'un liseré ne morde pas sur la lettre voisine
+function gradeText(txt, col, to, attrs) {
+  const i = txt.indexOf('/') + 1;
+  if (!to || !i) return [sv('text', { ...attrs, fill: col, stroke: haloOf(col), 'stroke-linejoin': 'round', 'paint-order': 'stroke fill' }, txt)];
+  const two = f => sv('text', { ...attrs, 'stroke-linejoin': 'round' }, sv('tspan', f(col), txt.slice(0, i)), sv('tspan', f(to), txt.slice(i)));
+  return [two(c => ({ fill: haloOf(c), stroke: haloOf(c) })), two(c => ({ fill: c, stroke: 'none' }))];
+}
+
 // cotation à cheval sur deux niveaux (« 8c+/9a ») : couleur du niveau du dessus, null sinon
 const fadeOf = g => (g && (grades.get(g) || {}).fade) || null;
 

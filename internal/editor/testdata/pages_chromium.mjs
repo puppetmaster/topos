@@ -784,9 +784,11 @@ try {
     const id = n => __topoEditor.S.routes.find(r => r.num === n).id, st = q => (document.querySelector(q) || { getAttribute() {} }).getAttribute('stroke') || '';
     const stops = u => [...document.querySelectorAll((u.match(/#[\\w-]+/) || ['#x'])[0] + ' stop')].map(x => x.getAttribute('stop-color'));
     return { line: stops(st('path[data-line="' + id('3') + '"]')), badge: stops(st('[data-badge="' + id('3') + '"] rect')), plain: st('path[data-line="' + id('2') + '"]'),
+      text: [...document.querySelectorAll('[data-gtag="' + id('3') + '"] text:last-child tspan')].map(x => x.textContent + x.getAttribute('fill')),
       pieces: [...document.querySelectorAll('.pitchseg')].map(x => x.getAttribute('stroke').startsWith('url(')), list: document.querySelector('#routes').textContent };
   })())`));
   ok('6c/7a : tracé et liseré en dégradé, voie simple unie', fade.line.length === 2 && fade.line[0] !== fade.line[1] && String(fade.badge) === String(fade.line) && /^#/.test(fade.plain), JSON.stringify(fade));
+  ok('6c/7a : chaque moitié écrite dans sa couleur', String(fade.text) === '6c/' + fade.line[0] + ',7a' + fade.line[1], String(fade.text));
   ok('longueur 6c/7a : seul son morceau est en dégradé, la voie est 6c/7a dans la liste', String(fade.pieces) === 'false,true,false' && (fade.list.match(/6c\/7a/g) || []).length === 2, JSON.stringify(fade));
   fs.writeFileSync(pilier, pilierAvant);
   await P.goto(BASE + '/edit/site/demo/pilier-vigie');

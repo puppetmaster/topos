@@ -889,6 +889,9 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			if pl.Grade != "" {
 				pg, _ := rc.Topo.System.Parse(pl.Grade)
 				pl.Color, pl.TextColor = rc.Theme.BandColor(pg.Band), rc.Theme.BandText(pg.Band)
+				if pg.BandTo != "" {
+					pl.ColorTo = rc.Theme.BandColor(pg.BandTo)
+				}
 			}
 		}
 		if br := borders[r]; br != nil {
@@ -905,7 +908,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 				lv.PitchPieces[k].Color, lv.PitchPieces[k].Fade = ClosedColor, nil
 			}
 			for k := range lv.PitchLabels {
-				lv.PitchLabels[k].Color, lv.PitchLabels[k].TextColor = ClosedColor, ClosedText
+				lv.PitchLabels[k].Color, lv.PitchLabels[k].TextColor, lv.PitchLabels[k].ColorTo = ClosedColor, ClosedText, ""
 			}
 		}
 		out = append(out, lv)

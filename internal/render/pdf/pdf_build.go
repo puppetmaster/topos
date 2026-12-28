@@ -498,7 +498,7 @@ func pdfLine(lv render.LineView) Line {
 		}
 	}
 	for _, pl := range lv.PitchLabels {
-		l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
+		l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, ColorTo: pl.ColorTo, X: pl.Pos.X, Y: pl.Pos.Y})
 	}
 	if lv.NameText != "" && len(lv.NamePath) >= 2 {
 		l.NameText, l.NameFactor = lv.NameText, lv.NameFactor

@@ -11,7 +11,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ### Ajouté
 - Voie à cheval sur deux niveaux (6c/7a, 8c+/9a) : son tracé passe en dégradé de la couleur du premier, au pied, à celle du
-  second, au sommet, et le liseré de sa pastille aussi. Dans l'éditeur, sur le site et dans le PDF, pour les quatre systèmes
+  second, au sommet, et le liseré de sa pastille aussi ; sur la photo, chaque moitié de la cotation est écrite dans sa
+  couleur. Dans l'éditeur, sur le site et dans le PDF, pour les quatre systèmes
   de cotation et pour chaque longueur d'une grande voie. Une 6a/b garde une seule couleur.
 
 ### Corrigé

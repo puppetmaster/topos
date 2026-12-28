@@ -66,6 +66,9 @@ routes:
 	if strings.Count(page, `<linearGradient id="fade-main-0"`) != 1 || strings.Count(page, "<linearGradient") != 1 || strings.Count(page, `style="stroke:url(#fade-main-0)"`) != 1 {
 		t.Errorf("dégradé du tracé absent ou en trop :\n%s", page)
 	}
+	if !strings.Contains(page, `<span class="g2-ink">8c+/<span style="--c:#720072">9a</span></span>`) || strings.Count(page, `class="g2"`) != 1 {
+		t.Errorf("8c+/9a : seconde moitié à la couleur du 9 attendue, 6a/b d'une seule couleur :\n%s", page)
+	}
 	if n := strings.Count(page, ` data-grad `); n != 1 {
 		t.Errorf("%d pastilles en dégradé, attendu 1", n)
 	}

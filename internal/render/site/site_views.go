@@ -377,6 +377,8 @@ type LineView struct {
 	Leader   string
 	Grade    string
 	GradePos PctPoint
+	// Grade2 : cotation à cheval sur deux niveaux, chaque moitié à sa couleur (nil sinon).
+	Grade2 *Grade2View
 	// HasNum, NumPos : overlay lines, numéro écrit seul (liseré blanc) et son centre.
 	HasNum bool
 	NumPos PctPoint
@@ -441,6 +443,18 @@ type PitchSegView struct {
 	// Grade : cotation de la longueur (vide : aucune) ; Color : sa couleur (celle
 	// de la voie sans cotation).
 	Grade, Color string
+	Grade2       *Grade2View // voir LineView.Grade2
+}
+
+// Grade2View : « 8c+/ » (Head, couleur de la voie ou de la longueur) et « 9a » (Tail, à la couleur Color).
+type Grade2View struct{ Head, Tail, Color string }
+
+func grade2(g, color string) *Grade2View {
+	if color == "" || !strings.Contains(g, "/") {
+		return nil
+	}
+	head, tail := render.SplitGrade(g)
+	return &Grade2View{head, tail, color}
 }
 
 // PitchRowView : une ligne du tableau des longueurs d'une grande voie.
