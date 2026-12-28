@@ -183,6 +183,12 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 
 /* grade */
 .grade { display: inline-block; min-width: 2.2em; text-align: center; padding: .1em .55em; border-radius: .45em; background: var(--c); color: var(--t); font-weight: 700; font-size: .85rem; white-space: nowrap; }
+/* cotation à cheval sur deux niveaux : étiquette coupée en deux couleurs ; la barre reste dans le texte (lecture, copie) */
+.grade.two { display: inline-flex; padding: 0; overflow: hidden; }
+.grade.two > span { flex: 1 0 auto; padding: .1em .4em; background: var(--c); color: var(--t); }
+.grade.two .g-bar { font-size: 0; }
+/* cotation de toute la grande voie : seulement dans le disque de la disposition poster, les autres montrent ses longueurs */
+.grade-whole { display: none; }
 
 /* secteur */
 .sector-head h1 { margin-bottom: .1em; }
@@ -680,6 +686,9 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 [data-layout="trail"] .route:last-child::before { display: none; }
 [data-layout="trail"] .route-num { position: absolute; left: 0; top: .05rem; min-width: 0; width: 2.35rem; height: 1.75rem; display: grid; place-items: center; background: var(--c); color: var(--t); font-size: 1rem; clip-path: polygon(2% 7%, 48% 0, 98% 5%, 100% 52%, 97% 96%, 52% 100%, 3% 94%, 0 48%); }
 [data-layout="trail"] .route-head .grade { background: none; color: color-mix(in srgb, var(--c) 70%, var(--fg)); border-radius: 0; border-bottom: 3px solid var(--c); padding: 0 .1em .05em; min-width: 0; font: 700 1rem var(--font-title); }
+[data-layout="trail"] .route-head .grade.two { border: 0; padding: 0; }
+[data-layout="trail"] .route-head .grade.two > span { background: none; color: color-mix(in srgb, var(--c) 70%, var(--fg)); border-bottom: 3px solid var(--c); padding: 0 .1em .05em; }
+[data-layout="trail"] .route-head .grade.two .g-bar, [data-layout="legend"] .route-head .grade.two .g-bar { font-size: inherit; }
 [data-layout="trail"] .route-desc { font-style: normal; }
 /* legend : légende de carte, pavé numéroté, points de conduite jusqu'à la cotation */
 [data-layout="legend"] .route { padding: 0 0 0 2.7rem; }
@@ -689,9 +698,14 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 [data-layout="legend"] .route-head::after { content: ""; order: 2; flex: 1 1 1.5rem; align-self: flex-end; margin-bottom: .4em; border-bottom: 2px dotted color-mix(in srgb, var(--muted) 70%, transparent); }
 [data-layout="legend"] .route-head .grade, [data-layout="legend"] .route-head .pitch-grades { order: 3; }
 [data-layout="legend"] .route-head .grade { background: none; color: var(--fg); padding: 0; min-width: 0; font: 700 1.08rem var(--font-title); }
+[data-layout="legend"] .route-head .grade.two > span { background: none; color: var(--fg); padding: 0; }
 /* poster : grand disque de la couleur du niveau portant la cotation */
 [data-layout="poster"] .route { padding: 0 0 0 4.7rem; min-height: 4rem; }
-[data-layout="poster"] .route-head .grade { position: absolute; left: 0; top: 0; width: 3.9rem; height: 3.9rem; min-width: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 700 1.15rem var(--font-title); letter-spacing: -.02em; }
+[data-layout="poster"] :is(.route-head, .grade-whole) > .grade { position: absolute; left: 0; top: 0; width: 3.9rem; height: 3.9rem; min-width: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 700 1.15rem var(--font-title); letter-spacing: -.02em; }
+[data-layout="poster"] .grade-whole { display: contents; }
+[data-layout="poster"] :is(.route-head, .grade-whole) > .grade.two { display: flex; align-items: stretch; }
+[data-layout="poster"] :is(.route-head, .grade-whole) > .grade.two > span { flex: 1 1 0; min-width: 0; padding: 0 .12em; font-size: .92rem; display: flex; align-items: center; justify-content: flex-end; }
+[data-layout="poster"] :is(.route-head, .grade-whole) > .grade.two > span:last-child { justify-content: flex-start; }
 [data-layout="poster"] .route-num { font-weight: 400; color: var(--muted); min-width: 0; }
 [data-layout="poster"] .route-name { font-size: 1.2rem; }
 [data-layout="poster"] .route-desc { font-style: normal; }

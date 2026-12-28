@@ -325,7 +325,7 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 	for _, r := range s.Routes {
 		dr := pdfRoute(rc, st, s, r)
 		ds.Routes = append(ds.Routes, dr)
-		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, render.RouteConcerned(st, s, r)})
+		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, render.RouteConcerned(st, s, r), dr.GradeTo})
 	}
 	ds.Overview, ds.Parts = pdfParts(st, s, t.Lang)
 	d.Sectors = append(d.Sectors, ds)
@@ -423,7 +423,7 @@ func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Rout
 	dr := Route{
 		Num: r.Num, Name: r.Name, Grade: g,
 		Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
-		Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
+		Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{}, GradeTo: gradeTo(rc, r.Parsed),
 	}
 	for _, l := range r.AllLines() {
 		if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
@@ -439,7 +439,7 @@ func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Rout
 			pg, _ := t.System.Parse(p.Grade)
 			dr.Pitches = append(dr.Pitches, PitchRow{
 				N: fmt.Sprintf("L%d", i+1), Grade: p.Grade, Color: rc.Theme.BandColor(pg.Band), Text: rc.Theme.BandText(pg.Band),
-				Length: p.Length, Bolts: p.Bolts, Name: p.Name, Desc: mdtypst.Inline(p.Description),
+				Length: p.Length, Bolts: p.Bolts, Name: p.Name, Desc: mdtypst.Inline(p.Description), GradeTo: gradeTo(rc, pg),
 			})
 		}
 	}

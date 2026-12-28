@@ -322,7 +322,7 @@ function syncCtxBar() {
   el.ctxRoute.hidden = !r || !photo();
   if (r) {
     el.ctxNum.textContent = r.num || '?';
-    el.ctxNum.style.background = r.color || unknownBand().color;
+    el.ctxNum.style.background = routeBg(r);
     el.ctxNum.style.color = r.text || '#fff';
     el.ctxName.replaceChildren(h('b', null, r.name || tr('(sans nom)')), r.grade ? h('span', { class: 'ctxgrade' }, r.grade) : '');
     el.ctxName.title = (r.num || '?') + ' · ' + (r.name || tr('(sans nom)')) + (r.grade ? ' · ' + r.grade : '');

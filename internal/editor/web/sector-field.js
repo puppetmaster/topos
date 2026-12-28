@@ -115,11 +115,11 @@ function fieldPinch() {
 
 function fieldRouteCard(r) {
   if (r.ext) return [h('p', { class: 'fieldhint' }, tr('Voie d\'un secteur voisin : elle se règle dans son secteur.')), h('div', { class: 'fieldbtns' }, h('button', { class: 'btn primary', type: 'button', onclick: fieldNext }, tr('Voie suivante')))];
-  const pill = h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num || '?');
+  const pill = h('span', { class: 'pill', style: { background: routeBg(r), color: r.text } }, r.num || '?');
   const name = h('input', { type: 'text', id: 'f-field-name', 'aria-label': tr('Nom de la voie'), placeholder: tr('Nom (peut attendre)'), autocomplete: 'off', enterkeyhint: 'done',
     value: r.name === newRouteName() ? '' : r.name, oninput: ev => field(() => { r.name = ev.target.value.trim() || newRouteName(); }),
     onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } } });
-  const paint = () => { pill.style.background = r.color; pill.style.color = r.text; };
+  const paint = () => { pill.style.background = routeBg(r); pill.style.color = r.text; };
   const grade = h('input', { type: 'text', id: 'f-field-grade', 'aria-label': tr('Cotation'), placeholder: tr('Cotation'), autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'done', value: r.grade,
     oninput: async () => { await quickGrade(r, grade); paint(); grade.classList.toggle('bad', gradeState(r.grade) === 'bad'); },
     onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } } });
@@ -138,7 +138,7 @@ function fieldChips() {
   const list = S.routes.filter(r => r.line || untraced(r));
   return !list.length ? null : h('div', { class: 'fieldchips', role: 'group', 'aria-label': tr('Voies') }, list.map(r =>
     h('button', { type: 'button', class: 'fieldchip' + (r.line ? '' : ' todo'), 'data-id': r.id, onclick: () => fieldPick(r) },
-      h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num || '?'), r.name === newRouteName() ? tr('sans nom') : r.name || tr('sans nom'), r.line ? null : h('small', null, tr('à tracer')))));
+      h('span', { class: 'pill', style: { background: routeBg(r), color: r.text } }, r.num || '?'), r.name === newRouteName() ? tr('sans nom') : r.name || tr('sans nom'), r.line ? null : h('small', null, tr('à tracer')))));
 }
 
 function fieldPhotos() {
@@ -164,7 +164,7 @@ function renderField() {
   const gi = /** @type {HTMLInputElement | null} */ (el.fieldCard.querySelector('#f-field-grade'));
   if (fieldKey.startsWith(base + '|') && gi && r && gi.value === r.grade + '/') return; // « 6a/ » attend sa suite (gradePad)
   if (fieldKey.startsWith(base + '|') && a instanceof HTMLInputElement && el.fieldCard.contains(a)) return;
-  const key = base + '|' + (step === 'route' ? JSON.stringify([r.num, r.name, r.grade, r.color]) : step === 'points' ? r.line.points.length : S.routes.map(x => [x.id, x.num, x.name, x.color, !!x.line].join()).join(';'));
+  const key = base + '|' + (step === 'route' ? JSON.stringify([r.num, r.name, r.grade, routeBg(r)]) : step === 'points' ? r.line.points.length : S.routes.map(x => [x.id, x.num, x.name, routeBg(x), !!x.line].join()).join(';'));
   if (key === fieldKey) return;
   fieldKey = key;
   const hint = t => h('p', { class: 'fieldhint' }, t);
@@ -174,7 +174,7 @@ function renderField() {
         h('button', { class: 'btn primary ib grow1', type: 'button', id: 'f-field-cam', onclick: () => el.fieldCam.click() }, fieldCamIco(), tr('Prendre une photo')),
         h('button', { class: 'btn', type: 'button', onclick: () => el.upload.click() }, tr('Galerie')))]
       : step === 'ready' ? [h('p', { class: 'fieldtitle' }, tr('Glissez le doigt le long de la voie')), hint(tr('Du pied au sommet, d\'un seul trait. Deux doigts : zoomer et déplacer la photo.')), fieldChips(), fieldPhotos()]
-        : step === 'draw' ? [h('p', { class: 'fieldtitle' }, h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num || '?'), ' ', r.name === newRouteName() ? tr('Tracez cette voie') : r.name), hint(tr('Glissez le doigt du pied au sommet, d\'un seul trait.')),
+        : step === 'draw' ? [h('p', { class: 'fieldtitle' }, h('span', { class: 'pill', style: { background: routeBg(r), color: r.text } }, r.num || '?'), ' ', r.name === newRouteName() ? tr('Tracez cette voie') : r.name), hint(tr('Glissez le doigt du pied au sommet, d\'un seul trait.')),
           h('div', { class: 'fieldbtns' }, h('button', { class: 'btn', type: 'button', id: 'f-field-cancel', onclick: fieldNext }, tr('Une autre voie')))]
           : step === 'points' ? [h('p', { class: 'fieldtitle' }, trn(r.line.points.length, '{0} point posé', '{0} points posés', r.line.points.length)), hint(tr('Touchez la photo pour poser la suite, jusqu\'au sommet.')),
             h('div', { class: 'fieldbtns' },

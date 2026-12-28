@@ -148,10 +148,25 @@
   if e == none { rgb(ln.color) } else { gradient.linear(rgb(ln.badge_hard), rgb(e), angle: 90deg, relative: "self") }
 }
 
-#let grade-badge(r, size: 7.8pt) = box(
-  fill: rgb(r.color), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
-  text(fill: rgb(r.text), weight: "bold", size: size * k, r.grade),
-)
+// moitiés d'une cotation à cheval sur deux niveaux (« 8c+ » et « 9a »), none si elle n'a qu'une couleur
+#let grade-halves(r) = if r.at("color_to", default: none) == none or not r.grade.contains("/") { none } else {
+  let i = r.grade.position("/")
+  (r.grade.slice(0, i).trim(), r.grade.slice(i + 1).trim())
+}
+// étiquette d'une cotation, à la couleur de son niveau ; à cheval sur deux niveaux, coupée en deux couleurs
+#let grade-badge(r, size: 7.8pt) = {
+  let halves = grade-halves(r)
+  if halves == none {
+    box(fill: rgb(r.color), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
+      text(fill: rgb(r.text), weight: "bold", size: size * k, r.grade))
+  } else {
+    let part(fill, ink, radius, body) = box(fill: fill, radius: radius, inset: (x: 1.3mm, y: 0.7mm), text(fill: ink, weight: "bold", size: size * k, body))
+    box({
+      part(rgb(r.color), rgb(r.text), (left: 1.1mm), halves.at(0))
+      part(rgb(r.color_to), rgb(r.text_to), (right: 1.1mm), halves.at(1))
+    })
+  }
+}
 
 // ---- accès : coordonnées et code QR ---------------------------------------
 // Code QR dessiné en vectoriel : `rows` (data.json) est la matrice de modules
@@ -218,7 +233,7 @@
   ps.enumerate().map(((i, p)) => box({
     if i > 0 { text(size: 7pt * k * s, fill: c-muted)[→]; h(1.2mm * k) }
     text(size: 7pt * k * s, weight: "bold", fill: c-muted, p.n)
-    if p.grade != "" { h(0.8mm * k); grade-badge((color: p.color, text: p.text, grade: p.grade), size: 7pt * s) }
+    if p.grade != "" { h(0.8mm * k); grade-badge(p, size: 7pt * s) }
   })).join(h(1.2mm * k))
 }
 // Tableau des longueurs d'une grande voie : seules celles qui disent autre chose
@@ -321,9 +336,11 @@
   let mw = 8.6mm * k * s
   let mh = 6.2mm * k * s
   let g = rgb(r.color)
-  let grade = if has-pitches(r) { pitch-grades(r, s) } else {
-    box(stroke: (bottom: 1.6pt * s + g), inset: (bottom: 0.7mm * s, x: 0.3mm),
-      text(font: f-title, weight: "bold", size: 9.6pt * k * s, fill: g.darken(28%), r.grade))
+  let mark(c, body) = box(stroke: (bottom: 1.6pt * s + c), inset: (bottom: 0.7mm * s, x: 0.3mm),
+    text(font: f-title, weight: "bold", size: 9.6pt * k * s, fill: c.darken(28%), body))
+  let halves = grade-halves(r)
+  let grade = if has-pitches(r) { pitch-grades(r, s) } else if halves == none { mark(g, r.grade) } else {
+    box({ mark(g, halves.at(0) + "/"); mark(rgb(r.color_to), halves.at(1)) })
   }
   let body = {
     grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + bottom, right + bottom),
@@ -368,8 +385,15 @@
   let d = 12.5mm * k * s
   let gs = (if r.grade.clusters().len() > 3 { 8.6pt } else { 11pt }) * k * s
   grid(columns: (d, 1fr), column-gutter: 4mm * k, align: (center + horizon, left + horizon),
-    circle(radius: d / 2, fill: rgb(r.color), inset: 0pt,
-      align(center + horizon, text(font: f-title, weight: "bold", size: gs, fill: rgb(r.text), top-edge: "cap-height", bottom-edge: "baseline", r.grade))),
+    {
+      let t(ink, body, size: gs) = text(font: f-title, weight: "bold", size: size, fill: ink, top-edge: "cap-height", bottom-edge: "baseline", body)
+      let halves = grade-halves(r)
+      if halves == none { circle(radius: d / 2, fill: rgb(r.color), inset: 0pt, align(center + horizon, t(rgb(r.text), r.grade))) } else {
+        box(width: d, height: d, radius: d / 2, clip: true, grid(columns: (1fr, 1fr), rows: d, align: (right + horizon, left + horizon), inset: (x: 0.6mm * k * s),
+          fill: (x, _) => if x == 0 { rgb(r.color) } else { rgb(r.color_to) },
+          t(rgb(r.text), size: 7.2pt * k * s, halves.at(0)), t(rgb(r.text_to), size: 7.2pt * k * s, halves.at(1))))
+      }
+    },
     {
       text(size: 11pt * k * s)[#text(fill: c-muted, r.num)#h(2mm)#text(font: f-title, weight: "bold", route-title(r, s, num: false))]
       if has-pitches(r) { v(0.7mm * s); pitch-grades(r, s) }
@@ -2454,7 +2478,7 @@
       align: (left + horizon, center + horizon, right + horizon, left + horizon),
       ..ps.map(p => (
         text(weight: "bold", p.n),
-        if p.grade != "" { grade-badge((color: p.color, text: p.text, grade: p.grade), size: s * 0.95) } else [],
+        if p.grade != "" { grade-badge(p, size: s * 0.95) } else [],
         if p.at("length", default: 0) > 0 [#p.length#sym.space.nobreak m] else [],
         {
           if p.at("name", default: "") != "" { strong(p.name); if p.at("desc", default: "") != "" [ — ] }
@@ -2612,7 +2636,7 @@
 #if show-index { pagebreak(weak: true) }
 #let index-entry(e) = block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
   [#if e.at("warn", default: false) { inline-no-entry(3mm * k); h(0.8mm) }#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + sec-key(e))).first()) }]],
-  grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
+  grade-badge(e, size: 7pt)))
 // Index en pages portrait si « index » est dans pdf.portrait (document paysage).
 #if show-index {
   let toc-body = {

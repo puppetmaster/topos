@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/puppetmaster/topos/internal/grade"
 	"github.com/puppetmaster/topos/internal/mdtypst"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/qr"
@@ -481,6 +482,7 @@ type Route struct {
 	// Photos : photos du secteur sur lesquelles la voie est tracée (2 points au moins), dans
 	// l'ordre de ses tracés ; toujours une liste (mise en page « each »).
 	Photos []string `json:"photos"`
+	GradeTo
 }
 
 // PitchRow : une longueur d'une grande voie. N : « L1 » ; Length en mètres et
@@ -494,6 +496,21 @@ type PitchRow struct {
 	Bolts  int    `json:"bolts,omitempty"`
 	Name   string `json:"name,omitempty"`
 	Desc   string `json:"desc,omitempty"`
+	GradeTo
+}
+
+// GradeTo : fond et texte de la seconde moitié d'une cotation à cheval sur deux niveaux (« 8c+/9a »), dont l'étiquette
+// est en deux couleurs ; absents sinon.
+type GradeTo struct {
+	ColorTo string `json:"color_to,omitempty"`
+	TextTo  string `json:"text_to,omitempty"`
+}
+
+func gradeTo(rc *render.Context, g grade.Grade) GradeTo {
+	if g.BandTo == "" {
+		return GradeTo{}
+	}
+	return GradeTo{rc.Theme.BandColor(g.BandTo), rc.Theme.BandText(g.BandTo)}
 }
 
 // PitchLabel : étiquette « L1 » + cotation de la longueur posée sur la photo
@@ -523,4 +540,5 @@ type IndexEntry struct {
 	Key  string `json:"key,omitempty"`
 	// Warn : voie concernée par un avertissement.
 	Warn bool `json:"warn,omitempty"`
+	GradeTo
 }

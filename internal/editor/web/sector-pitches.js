@@ -274,7 +274,7 @@ function ensureGrade(pi) {
   if (!pi.grade) return;
   fetchGrade(pi.grade).then(info => {
     Object.assign(pi, { band: info.band, color: info.color, text: info.text });
-    const b = el.form.querySelector('.bwcard[data-pid="' + pi.pid + '"] .gradebadge'); if (b) b.style.background = info.color;
+    const b = el.form.querySelector('.bwcard[data-pid="' + pi.pid + '"] .gradebadge'); if (b) b.style.background = badgeBg(info.color, pi.grade);
     renderSvg(); syncCalc();
   }).catch(() => { /* ignoré */ });
 }
@@ -461,11 +461,11 @@ function bigwall(r) {
     return h('div', { class: 'bwrelay' + (top ? ' summit' : '') }, icon, h('span', { class: 'bwrl' }, top ? tr('Sommet') : tr('Relais ') + (k + 1)), sel);
   };
   const card = (pi, i) => {
-    const badge = h('span', { class: 'gradebadge', style: { background: pi.color || unknownBand().color } });
+    const badge = h('span', { class: 'gradebadge', style: { background: badgeBg(pi.color, pi.grade) } });
     const mark = bad => { gin.classList.toggle('bad', !!bad); gin.title = bad ? tr('Cotation illisible pour ce système de cotation') : ''; };
     const gin = h('input', { type: 'text', class: 'f-pitch-grade', value: pi.grade, maxlength: 20, 'aria-label': tr('Cotation de la longueur {0}', i + 1),
       oninput: async ev => {
-        field(() => { pi.grade = ev.target.value.trim(); const c = grades.get(pi.grade); if (c) Object.assign(pi, { band: c.band, color: c.color, text: c.text }); badge.style.background = pi.color || unknownBand().color; });
+        field(() => { pi.grade = ev.target.value.trim(); const c = grades.get(pi.grade); if (c) Object.assign(pi, { band: c.band, color: c.color, text: c.text }); badge.style.background = badgeBg(pi.color, pi.grade); });
         syncCalc();
         const asked = pi.grade;
         mark(!asked);
@@ -474,7 +474,7 @@ function bigwall(r) {
           const info = await fetchGrade(asked);
           if (pi.grade !== asked) return; // saisie plus récente
           Object.assign(pi, { band: info.band, color: info.color, text: info.text });
-          badge.style.background = info.color; mark(info.valid === false); syncCalc();
+          badge.style.background = badgeBg(info.color, pi.grade); mark(info.valid === false); syncCalc();
         } catch (e) { /* ignoré */ }
       } });
     mark(!pi.grade);

@@ -512,6 +512,12 @@ function gradeText(txt, col, to, attrs) {
 // cotation à cheval sur deux niveaux (« 8c+/9a ») : couleur du niveau du dessus, null sinon
 const fadeOf = g => (g && (grades.get(g) || {}).fade) || null;
 
+// fond d'une pastille pleine (listes, fiche) : la couleur du niveau ; à cheval sur deux niveaux, une bande de la seconde au
+// bout droit, assez étroite pour laisser le numéro sur la première
+const twoTone = (color, grade, w) => { const to = fadeOf(grade); return to ? `linear-gradient(to left, ${to} ${w}, ${color} ${w})` : color; };
+const routeBg = r => twoTone(r.color || unknownBand().color, effGrade(r), '.5rem');
+const badgeBg = (color, grade) => twoTone(color || unknownBand().color, grade, '50%');
+
 // dégradé d'un tracé de chemin d : sa couleur au pied, `to` au sommet, le long d'un seul axe de la photo (même règle
 // que render.Fade) ; un quart du tracé garde sa couleur franche à chaque bout
 function fadeGrad(id, d, col, to) {

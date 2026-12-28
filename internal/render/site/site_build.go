@@ -339,7 +339,7 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 	}
 	rv := &RouteView{
 		ID: routeID(r.Num), UID: b.routeUID(t, r), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
-		TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
+		TextColor: rc.Theme.BandText(r.Parsed.Band), Halves: halves(rc.Theme, r.Parsed), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
 		Status: r.Status, Sector: sv, HasLine: slices.ContainsFunc(r.AllLines(), func(l *model.Line) bool { return photoByID[l.Photo] != nil }), Rank: r.Parsed.Rank,
 		SectorKey: s.Name, SectorLabel: s.Name, Length: r.EffLength(),
 	}
@@ -350,7 +350,7 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 		for i, pt := range r.Pitches {
 			pg, _ := t.System.Parse(pt.Grade)
 			rv.Pitches = append(rv.Pitches, PitchRowView{
-				N: fmt.Sprintf("L%d", i+1), Grade: pt.Grade, Color: rc.Theme.BandColor(pg.Band), TextColor: rc.Theme.BandText(pg.Band),
+				N: fmt.Sprintf("L%d", i+1), Grade: pt.Grade, Color: rc.Theme.BandColor(pg.Band), TextColor: rc.Theme.BandText(pg.Band), Halves: halves(rc.Theme, pg),
 				Name: pt.Name, Length: pt.Length, Bolts: pt.Bolts, Desc: mdInline(pt.Description),
 			})
 			rv.PitchDetails = rv.PitchDetails || pt.Length > 0 || pt.Bolts > 0 || pt.Name != "" || pt.Description != ""

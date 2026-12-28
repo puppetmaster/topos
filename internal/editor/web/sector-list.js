@@ -263,7 +263,7 @@ function renderList() {
       onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectRoute(r.id); } },
     },
       canSort ? sortHandle(tr('la voie ') + (r.num || r.name || '')) : null,
-      h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
+      h('span', { class: 'pill', style: { background: routeBg(r), color: r.text } }, r.num),
       h('span', { class: 'nm' }, r.name || tr('(sans nom)')),
       warned(r) ? warnSign() : null,
       choiceTag(r),
@@ -298,7 +298,7 @@ function renderQuick(vis) {
     if (!r) continue;
     li.classList.toggle('sel', r.id === S.sel);
     const pill = li.querySelector('.pill');
-    pill.textContent = r.num; pill.style.background = r.color; pill.style.color = r.text;
+    pill.textContent = r.num; pill.style.background = routeBg(r); pill.style.color = r.text;
     const nm = li.querySelector('.qname'), gr = li.querySelector('.qgrade');
     if (document.activeElement !== nm && nm.value !== r.name) nm.value = r.name;
     if (document.activeElement !== gr && gr.value !== r.grade) gr.value = r.grade;
@@ -382,7 +382,7 @@ function syncRoutesView() {
   const r = selRoute(), detail = !!r && !S.quick;
   el.listView.hidden = detail; el.detailView.hidden = !detail;
   if (!detail) return;
-  el.dPill.textContent = r.num; el.dPill.style.background = r.color; el.dPill.style.color = r.text;
+  el.dPill.textContent = r.num; el.dPill.style.background = routeBg(r); el.dPill.style.color = r.text;
   el.dName.textContent = r.name || tr('(sans nom)');
   el.dPill.classList.toggle('border', !!r.ext); if (r.ext) { el.dPill.style.background = '#fff'; el.dPill.style.color = r.color; el.dPill.style.borderColor = r.color; }
   // voie voisine : le menu ⋯ ne garde que son tracé (routeMenuItems)
@@ -518,16 +518,16 @@ function renderForm() {
   };
   let numBefore = r.num;
   let numColor = () => {}; // couleur du numéro (titre) quand la cotation change ; fixée plus bas
-  const gbadge = h('span', { class: 'gradebadge', style: { background: r.color } });
+  const gbadge = h('span', { class: 'gradebadge', style: { background: badgeBg(r.color, r.grade) } });
   const gradeErr = h('p', { class: 'fielderr', id: 'f-grade-err', role: 'alert', hidden: true });
   const gradeIn = h('input', {
     type: 'text', value: r.grade, id: 'f-grade', 'aria-describedby': 'f-grade-err', autocomplete: 'off', oninput: async ev => {
-      field(() => { r.grade = ev.target.value.trim(); applyGrade(r); gbadge.style.background = r.color; numColor(); });
+      field(() => { r.grade = ev.target.value.trim(); applyGrade(r); gbadge.style.background = badgeBg(r.color, r.grade); numColor(); });
       const asked = r.grade;
       try {
-        const g = await fetchGrade(asked);
+        await fetchGrade(asked);
         if (r.grade !== asked) return; // saisie plus récente
-        applyGrade(r); gbadge.style.background = g.color; numColor(); renderList(); renderSvg();
+        applyGrade(r); gbadge.style.background = badgeBg(r.color, r.grade); numColor(); renderList(); renderSvg();
         showGradeState(); updateStatus();
       } catch (e) { /* ignoré */ }
     },
@@ -576,11 +576,11 @@ function renderForm() {
   } });
   // numéro et nom : le titre de la fiche, modifiables directement (le numéro aux couleurs de la cotation)
   const numIn = h('input', { type: 'text', value: r.num, id: 'f-num', 'aria-label': tr('Numéro'), title: tr('Numéro de la voie'), oninput: bind('num'),
-    style: { background: r.color, color: r.text },
+    style: { background: routeBg(r), color: r.text },
     // numéro d'avant la saisie ; la renumérotation des voisines se décide à la validation (change), jamais à chaque frappe
     onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } });
   nameIn.setAttribute('aria-label', tr('Nom')); nameIn.placeholder = tr('Nom de la voie');
-  numColor = () => { numIn.style.background = r.color; numIn.style.color = r.text; };
+  numColor = () => { numIn.style.background = routeBg(r); numIn.style.color = r.text; };
   // cotation, longueur et statut sur une ligne : la pastille de couleur dans le champ de la cotation, « m » dans celui de la longueur
   const metaRow = h('div', { class: 'metarow' },
     h('label', null, tr('Cotation'), h('span', { class: 'inbox gradein' }, gbadge, gradeIn)),
