@@ -410,7 +410,7 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 			return
 		}
 		s.logf("GitHub : compte %s connecté", u.Login)
-		s.broadcast("github")
+		s.accountConnected()
 		return
 	}
 }
@@ -596,6 +596,6 @@ func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {
 	s.gh.login = nil
 	s.gh.mu.Unlock()
 	s.logf("%s : compte %s connecté", f.Name(), u.Login)
-	s.broadcast("github")
+	s.accountConnected()
 	writeJSON(w, 200, s.gh.info())
 }

@@ -15,7 +15,8 @@ const pubSize = n => n >= 1e6 ? decimal((n / 1e6).toFixed(1)) + tr(' Mo') : Math
 //   3. sinon un seul bouton « Publier » : les données sont sauvegardées dans un dépôt privé et le site mis en
 //      ligne sur GitHub Pages (POST /api/publish/all), dépôts créés et nommés par topo. Un échec dit quoi faire.
 // Les réglages (dépôts, publication automatique, compte) sont rangés sous « Options ».
-async function publishDialog() {
+// o.relogin : ouverte par « Se reconnecter » : la connexion au même hébergeur commence tout de suite
+async function publishDialog(o) {
   pubBadge.self = true; // ce qui s'envoie d'ici est annoncé dans la fenêtre : pas de message en plus (pubBadgeRefresh)
   let info;
   try { info = await api('/api/publish'); } catch (e) { toast(e.message, 'err'); return; }
@@ -458,6 +459,7 @@ async function publishDialog() {
 
   paint();
   follow();
+  if (o && o.relogin && info.github && info.github.account) relogin();
   if (info.github && info.github.account) {
     api('/api/github/check').then(r => { check = !!r.ok; if (!check) paint(); }).catch(() => {});
   }
@@ -565,7 +567,7 @@ function syncView(p) {
   if (p.phase === 'merge') return { kind: 'busy', text: latest ? tr('Mise à jour vers la version du {0}{1}…', latest, by) : tr('Mise à jour du topo…') };
   if (p.conflict) return { kind: 'conflict', text: tr('Ce topo n\'est pas à jour : les mêmes passages ont été modifiés ici et ailleurs.'), more: seen, act: { label: tr('Choisir quoi garder'), onclick: () => publishDialog() } };
   // compte déconnecté ou jeton refusé : rien ne se met à jour tant qu'on ne s'est pas reconnecté (« Publier » s'en charge)
-  if (p.error && p.auth) return { kind: 'error', text: tr('Mise à jour impossible : reconnectez votre compte.'), more: tr(' La connexion de croquis à votre compte n\'est plus valable.') + seen, title: p.error, act: { label: tr('Se reconnecter'), onclick: () => publishDialog() } };
+  if (p.error && p.auth) return { kind: 'error', text: tr('Mise à jour impossible : reconnectez votre compte.'), more: tr(' La connexion de croquis à votre compte n\'est plus valable.') + seen, title: p.error, act: { label: tr('Se reconnecter'), onclick: () => publishDialog({ relogin: true }) } };
   if (p.error) return SYNC.closed ? null : { kind: 'error', text: tr('Impossible de vérifier si ce topo est à jour.'), more: seen, title: p.error, act: { label: tr('Réessayer'), onclick: () => syncNow(false) }, close: true };
   if (p.behind > 0) return { kind: 'behind', text: tr('Ce topo n\'est pas à jour.'), more: seen + (latest ? tr(' La plus récente date du {0}{1}.', latest, by) : ''), act: { label: tr('Mettre à jour'), onclick: () => syncNow(true) } };
   if (Date.now() < SYNC.done) return { kind: 'ok', text: '✓ ' + tr('Topo à jour'), more: (mine ? tr(' : version du {0}', mine) : '') };
@@ -609,7 +611,12 @@ async function syncNow(save) {
   if (save && !(await flushAll())) { toast(tr('Vos modifications ne sont pas encore enregistrées : mise à jour remise à plus tard.'), 'err'); return; }
   try { await jsonPost('/api/github/data/pull', { save }); } catch (e) { if (save) toast(e.message, 'err'); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pubBadgeRefresh(); });
+// de retour sur la page (connexion faite dans le navigateur, réseau retrouvé) : une vérification qui avait échoué est refaite
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  pubBadgeRefresh();
+  if (SYNC.pull && SYNC.pull.error && !SYNC.pull.phase && !SYNC.closed) syncNow(false);
+});
 
 // Publier : où en est la récupération automatique (une ligne)
 function pullLine(pull) {

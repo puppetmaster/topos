@@ -32,6 +32,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Corrigé
 - PDF, style Relief : dans le profil de la paroi, les barres de voies très proches ne se recouvrent plus.
 - PDF, style Affiche : une liste calculée au plus juste laissait parfois sa dernière voie seule sur une page de plus.
+- Éditeur : une fois le compte reconnecté, « Mise à jour impossible : reconnectez votre compte » s'en va aussitôt, la
+  vérification repart. « Se reconnecter » ouvre directement la connexion, et un réseau coupé n'est plus pris pour un compte
+  déconnecté.
 
 ## [0.30.1] - 2026-12-28
 
