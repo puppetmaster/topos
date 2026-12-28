@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur, photo zoomée : le trait d'une voie ne s'élargit plus au-delà de quelques pixels, pour laisser voir le rocher
+  qu'on suit. La vue ajustée, le PDF et la page web ne changent pas.
+
 ## [0.28.0] - 2026-12-28
 
 ### Ajouté
