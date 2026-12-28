@@ -206,7 +206,8 @@ La tâche reprend le résultat de la CI GitHub du commit (elle attend sa fin si 
 pour ce commit, ou avec `LOCAL_CI=1`, elle lance `task ci` en local. Puis elle crée le tag, construit les binaires
 (Linux, macOS, Windows) et la release GitHub ; les paquets de l'application de bureau, l'APK Android et le dépôt
 pacman suivent dans les workflows lancés par le tag.
-Après la release, mettre à jour les liens de téléchargement de la vitrine (`sed` de [vitrine/README.md](vitrine/README.md#nouvelle-version-de-croquis)) : si un runner a manqué, une archive peut ne pas avoir été produite : vérifiez les liens.
+Après la release, mettre à jour les liens de téléchargement de la vitrine avec `scripts/vitrine-version.py` ([vitrine/README.md](vitrine/README.md#nouvelle-version-de-croquis)). Les paquets macOS
+attendent parfois longtemps un runner : ils ne retiennent pas les autres, et la vitrine garde leur version précédente.
 Versionnage sémantique ; en 0.x, un changement de format YAML est permis d'une version mineure à l'autre s'il
 s'accompagne d'une conversion (`croquis migrate`).
 
