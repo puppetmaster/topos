@@ -131,7 +131,7 @@ function wrapPhotos(photos) {
 const wrapPitches = (pitches, orig) => (pitches || []).map(pi => {
   const pid = uid++;
   if (orig) orig.set(pid, pi.orig);
-  if (pi.color) grades.set(pi.grade, { band: pi.band, color: pi.color, text: pi.text, rank: pi.rank });
+  if (pi.color) grades.set(pi.grade, { band: pi.band, color: pi.color, text: pi.text, rank: pi.rank, fade: pi.fade, fade_band: pi.fade_band });
   return { pid, grade: pi.grade, length: pi.length || 0, bolts: pi.bolts || 0, name: pi.name || '', description: pi.description || '', band: pi.band, color: pi.color, text: pi.text };
 });
 
@@ -151,7 +151,7 @@ function loadFrom(d) {
   S.routes = d.routes.map((r, i) => {
     const id = uid++;
     S.origById.set(id, i);
-    if (r.grade) grades.set(r.grade, { band: r.band, color: r.color, text: r.text }); // grande voie sans cotation : la couleur vient des longueurs
+    if (r.grade) grades.set(r.grade, { rank: (grades.get(r.grade) || {}).rank, band: r.band, color: r.color, text: r.text, fade: r.fade, fade_band: r.fade_band }); // grande voie sans cotation : la couleur vient des longueurs
     return mkRoute({ id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text,
       lines: [r.line, ...(r.lines || [])].filter(Boolean), choice: r.choice || null, autoFrame: r.auto_frame || null });
   });
@@ -165,7 +165,7 @@ function loadFrom(d) {
 // liste, ni la numérotation, ni l'enregistrement des voies ne les voient. ext : { sector, route, sectorName } ; num :
 // le numéro de la pastille, préfixé de l'abréviation du secteur voisin (« M4 »).
 function mkBorder(b) {
-  if (b.grade && b.color) grades.set(b.grade, { band: b.band, color: b.color, text: b.text });
+  if (b.grade && b.color) grades.set(b.grade, { rank: (grades.get(b.grade) || {}).rank, band: b.band, color: b.color, text: b.text, fade: b.fade, fade_band: b.fade_band });
   return mkRoute({ id: uid++, num: b.num || b.route, name: b.name || '', grade: b.grade || '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [],
     band: b.band, color: b.color, text: b.text, ext: { sector: b.sector, route: b.route, sectorName: b.sector_name || b.sector }, lines: b.line ? [b.line] : [] });
 }
@@ -300,7 +300,7 @@ async function send(snap, o) {
     res.routes.forEach((sr, i) => {
       const id = snap.ids[i]; if (id == null) return;
       S.origById.set(id, i);
-      grades.set(sr.grade, { rank: (grades.get(sr.grade) || {}).rank, band: sr.band, color: sr.color, text: sr.text, valid: true });
+      grades.set(sr.grade, { rank: (grades.get(sr.grade) || {}).rank, band: sr.band, color: sr.color, text: sr.text, fade: sr.fade, fade_band: sr.fade_band, valid: true });
       const cr = route(id);
       if (cr) Object.assign(cr, { band: sr.band, color: sr.color, text: sr.text });
       if (snap.pitchSubst[i]) return; // longueurs non écrites : leurs positions dans le fichier n'ont pas changé

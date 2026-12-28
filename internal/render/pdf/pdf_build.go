@@ -478,10 +478,11 @@ func pdfLine(lv render.LineView) Line {
 	}
 	l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
 	l.Closed = lv.Closed
+	l.Fade = (*Fade)(lv.Fade)
 	l.BadgeEasy, l.BadgeHard = lv.BadgeEasy, lv.BadgeHard
 	for _, pc := range lv.PitchPieces {
 		sg := lv.Segs[pc.Seg0:pc.Seg1]
-		p := Piece{Color: pc.Color, Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}
+		p := Piece{Color: pc.Color, Fade: (*Fade)(pc.Fade), Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}
 		for _, b := range sg {
 			p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
 		}
@@ -497,7 +498,7 @@ func pdfLine(lv render.LineView) Line {
 		}
 	}
 	for _, pl := range lv.PitchLabels {
-		l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
+		l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, ColorTo: pl.ColorTo, X: pl.Pos.X, Y: pl.Pos.Y})
 	}
 	if lv.NameText != "" && len(lv.NamePath) >= 2 {
 		l.NameText, l.NameFactor = lv.NameText, lv.NameFactor

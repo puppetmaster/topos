@@ -70,7 +70,8 @@ type LineView struct {
 	Route     *model.Route
 	Color     string
 	TextColor string
-	Dotted    bool // trait en pointillés (Dash == dotted)
+	Fade      *Fade // cotation à cheval sur deux niveaux : le tracé passe de Color à Fade.Color (nil sinon)
+	Dotted    bool  // trait en pointillés (Dash == dotted)
 	// Width, Dash, Halo : style effectif du tracé (EffLineStyle) : facteur d'épaisseur,
 	// solid | dotted | dashed, liseré auto | none | #rrggbb.
 	Width float64
@@ -196,6 +197,7 @@ func StartColor(lv LineView) string {
 type CommonPart struct {
 	// Color : couleur de la référence (celle du trait si Pieces est vide).
 	Color  string
+	Fade   *Fade
 	Segs   []geom.Bezier
 	Pieces []PitchPiece
 }
@@ -600,13 +602,17 @@ func fromFoot(routes []*model.Route, r *model.Route) ([2]float64, *model.Route) 
 
 // BadgeRange renvoie les couleurs de la longueur la plus facile et de la plus dure
 // d'une grande voie, si elles tombent dans des tranches différentes (vides sinon,
-// et pour une voie d'une longueur) : le liseré de sa pastille va de l'une à l'autre.
+// et pour une voie d'une longueur, sauf cotation à cheval sur deux niveaux, « 8c+/9a ») :
+// le liseré de sa pastille va de l'une à l'autre.
 func BadgeRange(rc *Context, r *model.Route) (easy, hard string) {
 	if !r.MultiPitch() {
-		return "", ""
+		if r.Parsed.BandTo == "" {
+			return "", ""
+		}
+		return rc.Theme.BandColor(r.Parsed.Band), rc.Theme.BandColor(r.Parsed.BandTo)
 	}
 	lo, hi := -1, -1
-	var bLo, bHi string
+	var bLo, bHi, bTo string
 	for _, p := range r.Pitches {
 		g, ok := rc.Topo.System.Parse(p.Grade)
 		if !ok || g.IsUnknown() {
@@ -618,7 +624,9 @@ func BadgeRange(rc *Context, r *model.Route) (easy, hard string) {
 		if hi < 0 || g.Rank > hi {
 			hi, bHi = g.Rank, g.Band
 		}
+		bTo = max(bTo, g.BandTo)
 	}
+	bHi = max(bHi, bTo)
 	if lo < 0 || bLo == bHi {
 		return "", ""
 	}
@@ -710,7 +718,7 @@ func commonSuffix(routes []*model.Route, by map[*model.Route]*LineView, r *model
 	}
 	if lv.JoinRef != nil {
 		if more, mp, ok := commonSuffix(routes, by, lv.JoinRef, lv.JoinIdx, depth+1); ok {
-			segs, pieces = joinPieces(segs, pieces, lv.Color, more, mp, by[lv.JoinRef].Color)
+			segs, pieces = joinPieces(segs, pieces, lv.Color, more, mp, by[lv.JoinRef].Color, lv.Fade, by[lv.JoinRef].Fade)
 		}
 	}
 	return segs, pieces, true
@@ -718,14 +726,14 @@ func commonSuffix(routes []*model.Route, by map[*model.Route]*LineView, r *model
 
 // joinPieces met bout à bout deux chemins et leurs morceaux colorés. Les morceaux
 // couvrent tout le chemin ou sont absents (voie d'une seule couleur) : si un seul des
-// deux en a, l'autre reçoit un morceau de raccord à sa couleur (ca, cb).
-func joinPieces(a []geom.Bezier, pa []PitchPiece, ca string, b []geom.Bezier, pb []PitchPiece, cb string) ([]geom.Bezier, []PitchPiece) {
-	if len(pa) > 0 || len(pb) > 0 {
+// deux en a, l'autre reçoit un morceau de raccord à sa couleur (ca, cb ; dégradés fa, fb).
+func joinPieces(a []geom.Bezier, pa []PitchPiece, ca string, b []geom.Bezier, pb []PitchPiece, cb string, fa, fb *Fade) ([]geom.Bezier, []PitchPiece) {
+	if len(pa) > 0 || len(pb) > 0 || fa != nil || fb != nil {
 		if len(pa) == 0 && len(a) > 0 {
-			pa = []PitchPiece{{Index: -1, Color: ca, Seg1: len(a)}}
+			pa = []PitchPiece{{Index: -1, Color: ca, Fade: fa, Seg1: len(a)}}
 		}
 		if len(pb) == 0 && len(b) > 0 {
-			pb = []PitchPiece{{Index: -1, Color: cb, Seg1: len(b)}}
+			pb = []PitchPiece{{Index: -1, Color: cb, Fade: fb, Seg1: len(b)}}
 		}
 	}
 	out := append([]PitchPiece{}, pa...)
@@ -864,14 +872,15 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
 		lv.Relays, lv.PitchLabels, lv.PitchPieces, lv.PointSegs = g.Relays, g.PitchLabels, g.PitchPieces, g.PointSegs
+		lv.Fade = newFade(rc, r.Parsed, lv.Segs, p.Aspect())
 		lv.Ref, lv.FromIdx = refs[r], idxs[r]
 		lv.JoinRef, lv.JoinIdx = jrefs[r], jidxs[r]
 		for k := range lv.PitchPieces {
 			pp := &lv.PitchPieces[k]
-			pp.Color = lv.Color
+			pp.Color, pp.Fade = lv.Color, lv.Fade
 			if pp.Grade != "" {
 				pg, _ := rc.Topo.System.Parse(pp.Grade)
-				pp.Color = rc.Theme.BandColor(pg.Band)
+				pp.Color, pp.Fade = rc.Theme.BandColor(pg.Band), newFade(rc, pg, lv.Segs[pp.Seg0:pp.Seg1], p.Aspect())
 			}
 		}
 		for k := range lv.PitchLabels {
@@ -880,6 +889,9 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			if pl.Grade != "" {
 				pg, _ := rc.Topo.System.Parse(pl.Grade)
 				pl.Color, pl.TextColor = rc.Theme.BandColor(pg.Band), rc.Theme.BandText(pg.Band)
+				if pg.BandTo != "" {
+					pl.ColorTo = rc.Theme.BandColor(pg.BandTo)
+				}
 			}
 		}
 		if br := borders[r]; br != nil {
@@ -890,13 +902,13 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		lv.Warned, lv.WarnSide, lv.WarnOwn = g.WarnSide != "", g.WarnSide, WarningText(r.Warning) != ""
 		lv.BadgeEasy, lv.BadgeHard = BadgeRange(rc, r)
 		if r.Status == "closed" { // voie fermée : grise, en tirets, longueurs comprises
-			lv.Closed, lv.Color, lv.TextColor = true, ClosedColor, ClosedText
+			lv.Closed, lv.Color, lv.TextColor, lv.Fade = true, ClosedColor, ClosedText, nil
 			lv.Dash, lv.Dotted, lv.BadgeEasy, lv.BadgeHard = model.DashDashed, false, "", ""
 			for k := range lv.PitchPieces {
-				lv.PitchPieces[k].Color = ClosedColor
+				lv.PitchPieces[k].Color, lv.PitchPieces[k].Fade = ClosedColor, nil
 			}
 			for k := range lv.PitchLabels {
-				lv.PitchLabels[k].Color, lv.PitchLabels[k].TextColor = ClosedColor, ClosedText
+				lv.PitchLabels[k].Color, lv.PitchLabels[k].TextColor, lv.PitchLabels[k].ColorTo = ClosedColor, ClosedText, ""
 			}
 		}
 		out = append(out, lv)
@@ -909,16 +921,16 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		lv := &out[i]
 		if lv.Ref != nil {
 			if segs, pieces, ok := commonPrefix(view, by, lv.Ref, lv.FromIdx, 0); ok {
-				lv.Common = &CommonPart{Color: by[lv.Ref].Color, Segs: segs, Pieces: pieces}
+				lv.Common = &CommonPart{Color: by[lv.Ref].Color, Fade: by[lv.Ref].Fade, Segs: segs, Pieces: pieces}
 			}
 		}
 		if lv.JoinRef != nil {
 			if segs, pieces, ok := commonSuffix(view, by, lv.JoinRef, lv.JoinIdx, 0); ok && len(segs) > 0 {
 				if lv.Common == nil {
-					lv.Common = &CommonPart{Color: by[lv.JoinRef].Color}
+					lv.Common = &CommonPart{Color: by[lv.JoinRef].Color, Fade: by[lv.JoinRef].Fade}
 				}
 				c := lv.Common
-				c.Segs, c.Pieces = joinPieces(c.Segs, c.Pieces, c.Color, segs, pieces, by[lv.JoinRef].Color)
+				c.Segs, c.Pieces = joinPieces(c.Segs, c.Pieces, c.Color, segs, pieces, by[lv.JoinRef].Color, c.Fade, by[lv.JoinRef].Fade)
 			}
 		}
 	}

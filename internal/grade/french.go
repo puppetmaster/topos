@@ -43,7 +43,8 @@ func (french) Parse(s string) (Grade, bool) {
 	if !ok || alt && !validAlt(first, rest) {
 		return unknown(s), false
 	}
-	return Grade{Raw: s, Rank: rank, Band: band}, true
+	_, hi, _ := frenchRank(strings.TrimSpace(rest)) // « 6a/b », « 7a/+ » : même bande, rien à lire
+	return Grade{Raw: s, Rank: rank, Band: band, BandTo: bandTo(band, hi)}, true
 }
 
 var altRe = regexp.MustCompile(`^[abc]\+?$`)

@@ -37,6 +37,7 @@ type PitchLabel struct {
 	Text, Grade      string
 	Index            int
 	Color, TextColor string
+	ColorTo          string // couleur de la seconde moitié d'une cotation à cheval sur deux niveaux (vide sinon)
 	Pos              geom.Point
 	Seg0, Seg1       int
 }
@@ -181,6 +182,7 @@ type PitchPiece struct {
 	Index      int
 	Grade      string
 	Color      string
+	Fade       *Fade // longueur à cheval sur deux niveaux (nil sinon)
 	Seg0, Seg1 int
 }
 

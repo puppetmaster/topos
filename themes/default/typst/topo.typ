@@ -126,8 +126,23 @@
   )
 }
 
+// tracé à cheval sur deux niveaux (« 8c+/9a ») : de sa couleur, au pied, à celle du niveau du dessus ; les positions
+// f.a et f.b sont des fractions de la photo (le parent du tracé), le long d'un seul de ses axes
+#let fade-paint(c, f) = {
+  let pos(v) = calc.max(0, calc.min(1, v)) * 100%
+  let (lo, hi) = if f.a <= f.b { ((rgb(c), pos(f.a)), (rgb(f.color), pos(f.b))) } else { ((rgb(f.color), pos(f.b)), (rgb(c), pos(f.a))) }
+  gradient.linear((lo.at(0), 0%), lo, hi, (hi.at(0), 100%), angle: if f.at("horizontal", default: false) { 0deg } else { 90deg }, relative: "parent", space: rgb)
+}
+
+// cotation écrite sur la photo : t(couleur, texte) dessine un bout de texte ; à cheval sur deux niveaux (to non none),
+// « 8c+/ » est dans la première couleur et « 9a » dans la seconde
+#let grade-ink(t, grade, c, to) = if to == none or not grade.contains("/") { t(c, grade) } else {
+  let i = grade.position("/") + 1
+  box({ t(c, grade.slice(0, i)); t(to, grade.slice(i)) })
+}
+
 // liseré d'une pastille de voie : sa couleur, ou pour une grande voie à plusieurs tranches de couleur, un dégradé de
-// la longueur la plus facile (en bas) à la plus dure (en haut) ; le fond reste blanc
+// la longueur la plus facile (en bas) à la plus dure (en haut), de même pour une cotation à cheval sur deux niveaux ; le fond reste blanc
 #let badge-paint(ln) = {
   let e = ln.at("badge_easy", default: none)
   if e == none { rgb(ln.color) } else { gradient.linear(rgb(ln.badge_hard), rgb(e), angle: 90deg, relative: "self") }
@@ -663,11 +678,11 @@
         path(ln, ws)
       }
       for ln in ph.lines {
-        let st(c) = (paint: rgb(c), thickness: lw-of(ln), cap: "round", join: "round", dash: dash-of(ln))
+        let st(c, fade: none) = (paint: if fade == none { rgb(c) } else { fade-paint(c, fade) }, thickness: lw-of(ln), cap: "round", join: "round", dash: dash-of(ln))
         for s in starts-of(ln) { path(s, st(s.color)) }
         // grande voie : chaque morceau (entre deux relais) à la couleur de sa cotation
         let pcs = ln.at("pieces", default: ())
-        if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color)) } } else { path(ln, st(ln.color)) }
+        if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color, fade: pc.at("fade", default: none))) } } else { path(ln, st(ln.color, fade: ln.at("fade", default: none))) }
       }
       // tronçon commun avec une voie d'une autre couleur : la voie y repasse en tirets
       // de sa couleur, alternés avec ceux de la référence (au-dessus de tous les tracés)
@@ -684,14 +699,16 @@
       let gs = calc.max(8pt, calc.min(13pt * k * (w / cw), 13pt)) * tsc.at("grade", default: 1.0)
       for ln in ph.lines {
         if ln.grade == "" { continue } // grande voie étiquetée : ses étiquettes de longueurs la remplacent
-        let g(fill, stroke) = text(font: f-title, weight: "bold", size: gs, fill: fill, stroke: stroke,
-          top-edge: "cap-height", bottom-edge: "baseline", ln.grade)
-        let halo = g(halo-of(ln.color), (paint: halo-of(ln.color), thickness: gs * 0.22, join: "round"))
+        let fade = ln.at("fade", default: none)
+        let to = if fade == none { none } else { fade.color }
+        let g(fill, stroke) = grade-ink((c, body) => text(font: f-title, weight: "bold", size: gs, fill: fill(c), stroke: stroke(c),
+          top-edge: "cap-height", bottom-edge: "baseline", body), ln.grade, ln.color, to)
+        let halo = g(halo-of, c => (paint: halo-of(c), thickness: gs * 0.22, join: "round"))
         let sz = measure(halo)
         let at(body) = place(top + left, dx: ln.grade_pos.at(0) * w - sz.width / 2,
           dy: ln.grade_pos.at(1) * h - sz.height / 2, body)
         at(halo)
-        at(g(rgb(ln.color), none))
+        at(g(c => rgb(c), c => none))
       }
       // nom de la voie écrit le long du tracé : Typst n'a pas de texte sur chemin,
       // chaque lettre est donc posée (et tournée) sur la polyligne name_path ; halo
@@ -745,17 +762,18 @@
       for ln in ph.lines {
         for pl in ln.at("pitch_labels", default: ()) {
           let g(fill, stroke) = {
-            let t(sz, body) = text(font: f-title, weight: "bold", size: sz, fill: fill, stroke: stroke,
+            let t(sz, c, body) = text(font: f-title, weight: "bold", size: sz, fill: fill(c), stroke: stroke(c),
               top-edge: "cap-height", bottom-edge: "baseline", body)
-            if pl.at("grade", default: "") == "" { t(gs * 0.8, pl.text) } else {
-              stack(dir: ttb, spacing: gs * 0.12, align(center, t(gs * 0.7, pl.text)), align(center, t(gs, pl.grade)))
+            if pl.at("grade", default: "") == "" { t(gs * 0.8, pl.color, pl.text) } else {
+              stack(dir: ttb, spacing: gs * 0.12, align(center, t(gs * 0.7, pl.color, pl.text)),
+                align(center, grade-ink((c, body) => t(gs, c, body), pl.grade, pl.color, pl.at("color_to", default: none))))
             }
           }
-          let halo = g(halo-of(pl.color), (paint: halo-of(pl.color), thickness: gs * 0.2, join: "round"))
+          let halo = g(halo-of, c => (paint: halo-of(c), thickness: gs * 0.2, join: "round"))
           let sz = measure(halo)
           let at(body) = place(top + left, dx: pl.x * w - sz.width / 2, dy: pl.y * h - sz.height / 2, body)
           at(halo)
-          at(g(rgb(pl.color), none))
+          at(g(c => rgb(c), c => none))
         }
       }
       // relais : symbole du type, à l'échelle des pastilles (text_scale.badge)

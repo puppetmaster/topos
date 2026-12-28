@@ -17,6 +17,17 @@ type Grade struct {
 	Raw  string // texte d'origine
 	Rank int    // rang comparable (-1 si inconnu)
 	Band string // bande de couleur ("3".."9", "?")
+	// BandTo : bande de la seconde moitié d'une cotation double à cheval sur deux bandes
+	// (« 8c+/9a » : "9") ; vide sinon.
+	BandTo string
+}
+
+// bandTo : bande de la seconde moitié (hi, déjà lue) si elle est plus haute que band, vide sinon.
+func bandTo(band, hi string) string {
+	if hi > band {
+		return hi
+	}
+	return ""
 }
 
 // IsUnknown indique une cotation absente ou "?".

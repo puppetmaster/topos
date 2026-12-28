@@ -153,8 +153,10 @@ function renderSvg() {
     const dash = r.status === 'closed' || ls.dash === 'dashed' ? `${lwr * 2.6} ${lwr * 2.8}` : ls.dash === 'dotted' ? `0 ${lwr * 2.4}` : null;
     const hc = ls.halo === 'none' ? null : ls.halo === 'auto' ? haloOf(col) : ls.halo;
     const g = sv('g', { class: 'derived', 'data-route': r.id, 'data-dash': ls.dash, opacity: sel != null && r.id !== sel ? 0.3 : 0.85 });
+    const to = r.status === 'closed' ? null : fadeOf(effGrade(r)), gid = 'fade-d-' + r.id;
+    if (to) g.append(fadeGrad(gid, d, col, to));
     g.append(hc ? sv('path', { d, fill: 'none', stroke: hc, 'stroke-width': lwr + 1.8 * ul * ls.w, 'stroke-dasharray': dash, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }) : '',
-      sv('path', { d, fill: 'none', stroke: col, 'stroke-width': lwr, 'stroke-dasharray': dash, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+      sv('path', { d, fill: 'none', stroke: to ? `url(#${gid})` : col, 'stroke-width': lwr, 'stroke-dasharray': dash, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
       sv('path', { class: 'derived-hit', d, fill: 'none', stroke: 'transparent', 'stroke-width': 14 * k, 'pointer-events': 'stroke', style: 'cursor:pointer' }));
     const [fx, fy] = dl.points[0];
     const t = sv('text', { x: fx * S.W, y: fy * S.H + 16 * k, 'font-size': 13 * k, 'text-anchor': 'middle', fill: col, stroke: '#fff', 'stroke-width': 3 * k, 'paint-order': 'stroke', 'font-weight': 700, 'pointer-events': 'none' });
@@ -186,7 +188,7 @@ function renderSvg() {
     const previewing = !!(tool && tool.rid === r.id);
     // photo petite (tablette, téléphone) : une voie choisie met les autres presque en retrait, pour que ses pastilles et sa cotation se lisent
     seen.add(r.id);
-    const mkey = isSel || previewing ? null : JSON.stringify([r, lay || null, badgeAt.get(r.id), pathOf(r), effGrade(r), badgeRange(r)]);
+    const mkey = isSel || previewing ? null : JSON.stringify([r, lay || null, badgeAt.get(r.id), pathOf(r), effGrade(r), badgeRange(r), fadeOf(effGrade(r)), (r.pitches || []).map(p => fadeOf(p.grade))]);
     const memo = mkey && routeMemo.get(r.id);
     if (memo && memo.common === common && memo.key === mkey) { out.push(memo.g); leaders.push(...memo.leaders); tags.push(...memo.tags); continue; }
     const tags0 = tags.length, leaders0 = leaders.length;
@@ -230,9 +232,12 @@ function renderSvg() {
       for (const sd of sds) g.append(sv('path', { class: 'startline', 'data-start-line': r.id, d: sd, fill: 'none', stroke: scol, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie
       const covered = pieces.length && pieces.length === belayEnds(l).length;
-      g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+      // cotation à cheval sur deux niveaux : dégradé du premier, au pied, au second
+      const paint = (id, dd, c, grade) => { const to = closed ? null : fadeOf(grade); if (!to || to === c) return c; g.append(fadeGrad(id, dd, c, to)); return `url(#${id})`; };
+      g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : paint('fade-' + r.id, d, col, effGrade(r)), 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+      const pg0 = x => (r.pitches.find(p => p.pid === x.pid) || {}).grade; // sans cotation : celle de la voie
       for (const x of pieces) {
-        g.append(sv('path', { class: 'pitchseg', d: x.d, fill: 'none', stroke: closed ? col : x.color || col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
+        g.append(sv('path', { class: 'pitchseg', d: x.d, fill: 'none', stroke: paint(`fade-${r.id}-${x.pid}`, pg0(x) ? x.d : d, closed ? col : x.color || col, pg0(x) || effGrade(r)), 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
       }
     }
     // relais : symbole du type (mêmes dessins que la page web et le PDF), dernier point compris ;
@@ -294,10 +299,7 @@ function renderSvg() {
     if (gp) {
       const fs = gs, gt = effGrade(r) || '?';
       tags.push(sv('g', { class: 'gtag', 'data-gtag': r.id, opacity: dim ? 0.4 : 1 },
-        sv('text', {
-          x: gp[0] * S.W, y: gp[1] * S.H + titleMetrics(gt, fs).cap / 2, fill: col, stroke: haloOf(col), 'stroke-width': 0.22 * fs,
-          'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
-        }, gt)));
+        ...gradeText(gt, col, closed ? null : fadeOf(gt), { x: gp[0] * S.W, y: gp[1] * S.H + titleMetrics(gt, fs).cap / 2, 'stroke-width': 0.22 * fs, 'font-size': fs })));
     }
     // étiquettes des longueurs placées par le serveur : « L2 » en petit au-dessus de la cotation de la longueur, à la
     // couleur de cette cotation, halo comme une cotation ; « L2 » seul, un peu plus petit, sans cotation (comme le PDF)
@@ -309,7 +311,8 @@ function renderSvg() {
       const t = (txt, fs, by) => sv('text', { x, y: by, fill: pc, stroke: haloOf(pc), 'stroke-width': 0.2 * gs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs }, txt);
       if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', pa, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }
       const c1 = titleMetrics(pl.text, gs * 0.7).cap, c2 = titleMetrics(pl.grade, gs).cap, y0 = y - (c1 + 0.12 * gs + c2) / 2;
-      tags.push(sv('g', pa, t(pl.text, gs * 0.7, y0 + c1), t(pl.grade, gs, y0 + c1 + 0.12 * gs + c2)));
+      tags.push(sv('g', pa, t(pl.text, gs * 0.7, y0 + c1),
+        ...gradeText(pl.grade, pc, closed ? null : fadeOf(pl.grade), { x, y: y0 + c1 + 0.12 * gs + c2, 'stroke-width': 0.2 * gs, 'font-size': gs })));
     }
     // étiquettes « L1 », « L2 »… de la voie choisie (thème sans étiquettes de longueurs), à côté du milieu de chaque morceau
     if (pg && !plabels.length) {
@@ -497,13 +500,40 @@ const magnetActive = () => S.magnetOn && !S.noMagnet;
 
 // nœud d'une AUTRE voie de la photo le plus proche de pos (normalisé) à moins de MAGNET_PX pixels d'écran :
 // { pos, nums (voies portant un nœud à cette position), key } ou null. skip : Set de « idVoie:indice » à ignorer.
+// cotation écrite sur la photo ; à cheval sur deux niveaux, chaque moitié à sa couleur : d'abord les deux liserés, puis
+// les deux textes, pour qu'un liseré ne morde pas sur la lettre voisine
+function gradeText(txt, col, to, attrs) {
+  const i = txt.indexOf('/') + 1;
+  if (!to || !i) return [sv('text', { ...attrs, fill: col, stroke: haloOf(col), 'stroke-linejoin': 'round', 'paint-order': 'stroke fill' }, txt)];
+  const two = f => sv('text', { ...attrs, 'stroke-linejoin': 'round' }, sv('tspan', f(col), txt.slice(0, i)), sv('tspan', f(to), txt.slice(i)));
+  return [two(c => ({ fill: haloOf(c), stroke: haloOf(c) })), two(c => ({ fill: c, stroke: 'none' }))];
+}
+
+// cotation à cheval sur deux niveaux (« 8c+/9a ») : couleur du niveau du dessus, null sinon
+const fadeOf = g => (g && (grades.get(g) || {}).fade) || null;
+
+// dégradé d'un tracé de chemin d : sa couleur au pied, `to` au sommet, le long d'un seul axe de la photo (même règle
+// que render.Fade) ; un quart du tracé garde sa couleur franche à chaque bout
+function fadeGrad(id, d, col, to) {
+  const n = (d.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+  const [x0, y0] = n, [x1, y1] = n.slice(-2), hor = Math.abs(x1 - x0) > Math.abs(y1 - y0);
+  const a = hor ? x0 : y0, b = hor ? x1 : y1, p = a + (b - a) * 0.25, q = b - (b - a) * 0.25;
+  return sv('linearGradient', { id, class: 'fade', gradientUnits: 'userSpaceOnUse', x1: hor ? p : 0, y1: hor ? 0 : p, x2: hor ? q : 0, y2: hor ? 0 : q },
+    sv('stop', { offset: 0, 'stop-color': col }), sv('stop', { offset: 1, 'stop-color': to }));
+}
+
 // couleurs de la longueur la plus facile et de la plus dure d'une grande voie, si elles sont de tranches différentes
 // (null sinon) : liseré de sa pastille en dégradé (même règle que render.BadgeRange)
 function badgeRange(r) {
   const ps = (r.pitches || []).length >= 2 ? r.pitches.filter(p => p.grade && p.color && p.band && !isNaN(+p.band)) : [];
-  if (!ps.length) return null;
+  if (!ps.length) { const to = (r.pitches || []).length < 2 && fadeOf(effGrade(r)); return to ? { easy: r.color, hard: to } : null; }
   let lo = ps[0], hi = ps[0];
-  for (const p of ps) { if (+p.band < +lo.band) lo = p; if (+p.band > +hi.band) hi = p; }
+  for (const p of ps) {
+    if (+p.band < +lo.band) lo = p;
+    if (+p.band > +hi.band) hi = p;
+    const f = grades.get(p.grade);
+    if (f && f.fade && +f.fade_band > +hi.band) hi = { band: f.fade_band, color: f.fade };
+  }
   return lo.band === hi.band ? null : { easy: lo.color, hard: hi.color };
 }
 

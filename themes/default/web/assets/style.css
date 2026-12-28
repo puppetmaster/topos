@@ -399,6 +399,12 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .photo-wrap.has-active .num-tag:not(.is-active) { opacity: .22; }
 .photo-wrap.is-filtering .num-tag.is-off { opacity: .08; }
 .photo-wrap .num-tag.is-active { visibility: hidden; } /* la pastille de la voie active, révélée, le remplace */
+/* cotation à cheval sur deux niveaux : les liserés des deux moitiés dessous, les deux couleurs dessus */
+.g2 { position: relative; display: inline-block; }
+.g2-halo { position: absolute; inset: 0; color: transparent; }
+.g2-halo span { -webkit-text-stroke-color: var(--h, #fff); }
+.g2-ink { position: relative; display: block; -webkit-text-stroke: 0; }
+.g2-ink span { color: var(--c); }
 .grade-tag.is-active { transform: translate(-50%, -50%) scale(1.2); z-index: 2; }
 
 /* Nom de la voie écrit le long du tracé (SVG textPath) : même style que la cotation.
