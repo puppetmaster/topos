@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.28.0] - 2026-12-28
+
 ### Ajouté
 - Annotations : sept formes de pointe pour les flèches (effilée, triangle, chevron, arrondie, harpon, incurvée, chevron
   avec un point de départ), au choix dans l'éditeur (rangée de boutons dessinés sous le style du chemin, aussi dans la
@@ -1329,7 +1331,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.3...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/puppetmaster/topos/compare/v0.27.3...v0.28.0
 [0.27.3]: https://github.com/puppetmaster/topos/compare/v0.27.2...v0.27.3
 [0.27.2]: https://github.com/puppetmaster/topos/compare/v0.27.1...v0.27.2
 [0.27.1]: https://github.com/puppetmaster/topos/compare/v0.27.0...v0.27.1
