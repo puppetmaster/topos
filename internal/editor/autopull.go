@@ -47,6 +47,8 @@ type pullState struct {
 	MergedBy   []string `json:"merged_by,omitempty"`
 	Conflict   bool     `json:"conflict,omitempty"` // fusion impossible : « Publier » pour choisir
 	Error      string   `json:"error,omitempty"`    // récupération impossible (réseau, accès…)
+	// Auth : l'échec vient de la connexion au compte (déconnecté, jeton refusé) : la page propose de se reconnecter
+	Auth bool `json:"auth,omitempty"`
 }
 
 // pullCheck : on demande au dépôt s'il a du nouveau. Dit aux pages à l'ouverture du topo ou à la demande seulement :
@@ -139,6 +141,7 @@ func (s *Server) pullNow(ctx context.Context, show bool) {
 		st.Conflict = true
 	case err != nil:
 		st.Error = scrubPaths(err.Error())
+		st.Auth = s.pullAuth(repo, err)
 		if st.Error != prev.Error {
 			s.logf("récupération automatique : %s", st.Error)
 		}
@@ -155,6 +158,18 @@ func (s *Server) pullNow(ctx context.Context, show bool) {
 	s.gh.setPull(st)
 	s.notifyData()
 	s.broadcast("history")
+}
+
+// pullAuth : l'échec d'une récupération vient-il de la connexion au compte ? Accès refusé, ou dépôt d'une forge
+// connue alors qu'aucun compte n'est connecté : un dépôt privé y passe pour introuvable.
+func (s *Server) pullAuth(repo *history.Repo, err error) bool {
+	if errors.Is(err, history.ErrAccess) {
+		return true
+	}
+	if _, _, ok := s.gh.repoOf(repo.Remote()); ok && s.gh.account() == nil {
+		return true
+	}
+	return false
 }
 
 // POST /api/github/data/pull {save?} -> 202 : récupère tout de suite ce qui a été fait ailleurs, sans rien envoyer.

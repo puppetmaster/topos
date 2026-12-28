@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Éditeur, photo zoomée : le relais n'est un petit point que pendant le tracé ; la voie tracée, il reprend sa forme.
+- Éditeur : quand le compte est déconnecté ou que sa connexion n'est plus valable, la mise à jour du topo le dit et propose
+  de se reconnecter ; avant, elle échouait sans rien dire de clair.
+
 ## [0.30.0] - 2026-12-28
 
 ### Ajouté

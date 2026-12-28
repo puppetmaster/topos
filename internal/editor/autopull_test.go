@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -134,8 +136,16 @@ func TestAutoPull(t *testing.T) {
 	// dépôt injoignable : dit, avec la date de la version affichée
 	_ = repo.SetRemote(bare + "-absent")
 	s.autoPull(t.Context())
-	if p := pull(); p.Error == "" || p.Phase != "" || p.Version.IsZero() {
+	if p := pull(); p.Error == "" || p.Phase != "" || p.Version.IsZero() || p.Auth {
 		t.Fatalf("injoignable : %+v", p)
+	}
+	// compte déconnecté ou jeton refusé : l'échec vient de la connexion, la page propose de se reconnecter
+	if !s.pullAuth(repo, fmt.Errorf("récupération : %w", history.ErrAccess)) {
+		t.Error("accès refusé : se reconnecter attendu")
+	}
+	_ = repo.SetRemote("https://github.com/o/prive.git") // dépôt privé, aucun compte : GitHub le dit introuvable
+	if !s.pullAuth(repo, errors.New("dépôt introuvable")) {
+		t.Error("dépôt GitHub sans compte connecté : se reconnecter attendu")
 	}
 	_ = repo.SetRemote(bare)
 

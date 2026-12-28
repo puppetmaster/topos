@@ -392,7 +392,8 @@ le relais du point choisi), **Simplifier**, **Départ commun** et **Autre dépar
 Sur la photo, l'éditeur dessine tracés, cotations, noms, relais et pastilles exactement comme le PDF : même police,
 mêmes épaisseurs, mêmes tailles par rapport à la photo. Placer une pastille ou une cotation à la main donne donc le
 résultat du papier. Le zoom agrandit tout comme une loupe ; seuls les points et poignées gardent une taille constante. En gros plan,
-chaque relais devient un petit point noir, pour ne pas cacher le bout du tracé, et le trait cesse de s'élargir, pour laisser
+pendant que vous tracez, chaque relais devient un petit point noir, pour ne pas cacher le bout du tracé ; la voie tracée,
+il reprend sa forme. Le trait cesse de s'élargir, pour laisser
 voir le rocher ; tout reprend son aspect imprimé en dézoomant.
 
 Au pied des voies serrées, les pastilles numérotées ne se recouvrent jamais : chacune s'écarte au minimum, avec un

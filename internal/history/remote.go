@@ -32,6 +32,10 @@ var ErrConflict = i18n.New("des modifications faites ailleurs touchent les même
 // l'ouvrir dans un dossier vide (clone).
 var ErrUnrelated = i18n.New("le dépôt contient déjà d'autres données que celles de ce dossier (mêmes fichiers, contenus différents) : rien n'a été fusionné")
 
+// ErrAccess : le dépôt distant refuse l'accès (jeton expiré ou retiré, compte déconnecté, clé SSH absente) : se
+// reconnecter.
+var ErrAccess = i18n.New("accès au dépôt refusé : reconnectez votre compte GitHub (ou vérifiez la clé SSH de cette machine)")
+
 // NoBranchError : le dépôt distant a des versions, mais pas sur la branche locale.
 // Related : celles de ses branches qui partagent l'historique du dossier (même topo, le
 // dossier est seulement sur une autre branche, ex. une copie d'essai) ; vide : d'autres
@@ -287,7 +291,7 @@ func netError(err error) error {
 	switch {
 	case strings.Contains(m, "Authentication failed") || strings.Contains(m, "could not read Username") ||
 		strings.Contains(m, "Permission denied") || strings.Contains(m, "403"):
-		return i18n.New("accès au dépôt refusé : reconnectez votre compte GitHub (ou vérifiez la clé SSH de cette machine)")
+		return ErrAccess
 	case strings.Contains(m, "Could not resolve host") || strings.Contains(m, "unable to access"):
 		return i18n.New("dépôt injoignable : vérifiez la connexion à Internet")
 	case strings.Contains(m, "rejected"):
