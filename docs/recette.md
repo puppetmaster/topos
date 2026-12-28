@@ -186,9 +186,9 @@ par-dessus l'ancien). Un compte de test GitHub ou Codeberg.
    « Exporter (.po) » de l'onglet Traductions arrive dans Téléchargements.
 8. En cas d'échec, Retour (tout en haut) affiche les dernières lignes du journal : notez-les.
 
-9. **Mode terrain** (téléphone) : « Terrain » sous la photo d'un secteur ; « Prendre une photo » ouvre l'appareil photo ;
+9. **Mode terrain** (téléphone) : le bouton plein écran, sur la photo d'un secteur ; « Prendre une photo » ouvre l'appareil photo ;
    glisser le doigt du pied au sommet crée la voie, puis cotation et « Voie suivante » ; deux doigts zooment ; tourner le
-   téléphone ne perd rien ; « Quitter » : les voies sont dans l'éditeur.
+   téléphone ne perd rien ; « Tous les outils » puis « Terrain » : la voie choisie le reste ; le bouton du coin quitte.
 
 ## 10. Topos multilingues
 

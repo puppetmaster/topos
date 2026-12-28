@@ -1604,6 +1604,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 /* plein écran : une icône dans le coin haut droit de la photo (les actions du tracé occupent le coin gauche) */
 .stagewrap > .fsbtn { position: absolute; z-index: 6; top: var(--s2); right: var(--s2); min-width: 40px; min-height: 40px; padding: 0; justify-content: center;
   background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.stagewrap > .fsbtn[aria-pressed=true] { color: var(--fg); }
 .stagewrap > .fsbtn .hico, .stagewrap > .fsbtn svg { width: 18px; height: 18px; }
 .stagebar .penbtn[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .editor.sfs { position: fixed; inset: 0; z-index: 40; height: 100vh; height: 100dvh; background: var(--bg); grid-template-rows: auto minmax(0, 1fr); } /* en-tête masqué : bandeau puis photo */
@@ -1667,7 +1668,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .editor.sfs .barextra { grid-area: extra; display: flex; align-items: center; gap: var(--s1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .editor.sfs .barextra > * { flex: none; }
   .editor.sfs .stagebar > .fsgrp { grid-area: fs; flex-wrap: nowrap; }
-  /* Photos et Terrain en icônes : la rangée garde la place de Multi et du stylet, même à 320 px */
+  /* Photos en icône : la rangée garde la place de Multi et du stylet, même à 320 px */
   .editor.sfs .barextra .ib .lb, .editor.sfs .toolextra .ib .lb, .editor.sfs .barmain .ib .lb { display: none; }
   /* fiche courte : la première rangée entière (Multi, stylet et photo reviennent quand on la ferme) */
   .editor.sfs.sfs-card .stagebar { grid-template-areas: "card card" "fs fs"; }
@@ -2257,7 +2258,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 
 /* ----- mode terrain (sector-field.js) : la photo sur tout l'écran, une carte par étape en bas ----- */
 .fieldbtn { display: none; }
-@media (max-width: 900px) and (pointer: coarse) { .fieldbtn { display: inline-flex; } }
+@media (max-width: 900px) and (pointer: coarse) { .editor.sfs:not(.field) .fieldbtn { display: inline-flex; position: absolute; z-index: 6; top: var(--s2); right: calc(var(--s2) * 2 + 40px); min-height: 40px; box-shadow: 0 1px 4px rgb(0 0 0 / .3); } }
 .editor.field .toolbar, .editor.field .zonebar, .editor.field .stagebar, .editor.field .fsbtn, .editor.field .empty, .editor.field .sharedgrp, .editor.field .fieldbtn { display: none; }
 .editor.field .stagecol { padding: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
 .editor.field .stagecol > .stagewrap { grid-row: 2; }
@@ -2266,6 +2267,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .fieldhead:not([hidden]) { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2) var(--s1) var(--s3); padding-top: max(var(--s1), env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--border); }
 .fieldhead .fieldname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fieldstatus { flex: none; max-width: 40%; }
+@media (max-width: 480px) { .fieldstatus .status.ok .sl, .fieldstatus .status.ok .ss { display: none; } } /* enregistré : la coche suffit */
 .fieldhead .btn, .fieldcard .btn { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; }
 .fieldcard:not([hidden]) { display: flex; flex-direction: column; gap: var(--s2); max-height: 62dvh; overflow-y: auto; padding: var(--s3); padding-bottom: max(var(--s3), env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; }
 .fieldtitle { margin: 0; font-size: 1.1rem; font-weight: 700; }

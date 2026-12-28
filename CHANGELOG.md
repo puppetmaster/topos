@@ -14,7 +14,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   téléchargement, puis la date de la version affichée. Un topo pas à jour garde un bandeau avec les deux dates et un bouton
   « Mettre à jour », qui n'envoie rien.
 
+### Modifié
+- Éditeur sur téléphone : un seul bouton, le plein écran, sur la photo. Il ouvre le mode terrain ; « Tous les outils » passe
+  à la barre complète sans quitter le plein écran, « Terrain » en revient, et le bouton rouvre celui qui a servi en dernier.
+
 ### Corrigé
+- Éditeur en plein écran : l'icône de sortie, presque invisible, se voit.
 - Éditeur : l'arrivée de modifications faites ailleurs s'affiche aussitôt, et non jusqu'à une minute plus tard.
 
 ## [0.28.1] - 2026-12-28

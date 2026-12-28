@@ -9,6 +9,21 @@
 
 const FIELD_MIN = 32;  // trait plus court (pixels d'écran) : toucher raté ou début d'un zoom à deux doigts
 const FIELD_HASH = '#terrain'; // adresse d'un secteur créé depuis un téléphone : il s'ouvre dans ce mode
+// Téléphone, tablette en hauteur : un seul bouton « plein écran », sur la photo. Il ouvre le mode terrain, d'où « Tous les
+// outils » passe au plein écran complet (« Terrain » en revient) ; il rouvre ensuite celui des deux qui a servi en dernier.
+const fieldFit = () => matchMedia('(max-width: 900px) and (pointer: coarse)').matches;
+const FIELD_PREF = 'croquis-plein-ecran';
+function fieldPref(v) {
+  try { if (v === undefined) return localStorage.getItem(FIELD_PREF); localStorage.setItem(FIELD_PREF, v); } catch (e) { /* stockage indisponible */ }
+  return null;
+}
+function fieldTools() { fieldPref('outils'); setFullscreen(true); }
+function fieldGuide() { // la voie choisie le reste
+  const r = selRoute();
+  fieldPref('terrain'); setField(true);
+  if (r) fieldPick(r);
+}
+
 let fieldQueued = false, fieldKey = '';
 
 const fieldCamIco = () => svgIco([sv('path', { d: 'M2 5.5h2.6L6 3.5h4l1.4 2H14v7.5H2z' }), sv('circle', { cx: 8, cy: 9, r: 2.4 })]);
@@ -171,14 +186,15 @@ function initField() {
   el.fieldUndo = h('button', { class: 'btn icon', type: 'button', id: 'f-field-undo', title: tr('Annuler'), 'aria-label': tr('Annuler'), onclick: () => undo() },
     svgIco([sv('path', { d: 'M6 3L2.5 6.5 6 10M2.5 6.5H10a3.5 3.5 0 0 1 0 7H7' })]));
   el.fieldHead = h('div', { class: 'fieldhead', id: 'f-fieldhead', hidden: true }, el.fieldTitle, el.fieldStatus, el.fieldUndo,
-    h('button', { class: 'btn', type: 'button', id: 'f-field-quit', title: tr('Revenir à l\'éditeur complet'), onclick: () => setField(false) }, tr('Quitter')));
+    h('button', { class: 'btn', type: 'button', id: 'f-field-tools', title: tr('Garder le plein écran, avec tous les outils : relais, annotations, retouches'), onclick: fieldTools }, tr('Tous les outils')),
+    h('button', { class: 'btn icon', type: 'button', id: 'f-field-quit', title: tr('Quitter le plein écran'), 'aria-label': tr('Quitter le plein écran'), onclick: () => setField(false) }, fsIco(true)));
   el.fieldCard = h('section', { class: 'fieldcard', id: 'f-fieldcard', 'aria-label': tr('Mode terrain'), hidden: true });
   // capture : l'appareil photo s'ouvre directement (le sélecteur de fichiers, là où il n'y en a pas)
   el.fieldCam = h('input', { type: 'file', id: 'f-field-file', accept: 'image/jpeg,image/png', capture: 'environment', hidden: true,
     onchange: ev => { const f = ev.target.files[0]; ev.target.value = ''; uploadPhotoFile(f); } });
   const col = el.stage.closest('.stagecol');
   col.prepend(el.fieldHead); col.append(el.fieldCard, el.fieldCam);
-  el.fieldBtn = h('button', { class: 'btn sm ib primary fieldbtn', type: 'button', id: 'f-field', title: tr('Mode terrain : photo, tracé au doigt, nom et cotation, en plein écran'), onclick: () => setField(true) }, fieldCamIco(), h('span', { class: 'lb' }, tr('Terrain')));
-  el.photosBtn.after(el.fieldBtn);
+  el.fieldBtn = h('button', { class: 'btn fieldbtn', type: 'button', id: 'f-field', title: tr('Mode terrain : photo, tracé au doigt, nom et cotation, pas à pas'), onclick: fieldGuide }, tr('Terrain'));
+  el.fsBtn.before(el.fieldBtn); // sur la photo, à côté de la sortie du plein écran
   if (location.hash === FIELD_HASH) { history.replaceState(history.state, '', location.pathname + location.search); setField(true); }
 }

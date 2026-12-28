@@ -140,7 +140,7 @@ terrain** sert à tracer sur place ; le reste de l'éditeur, à consulter et à 
 
 ### Tracer sur le terrain
 
-Au pied de la falaise, ouvrez le secteur sur votre téléphone et touchez **Terrain**, sous la photo (un secteur créé
+Au pied de la falaise, ouvrez le secteur sur votre téléphone et touchez le bouton **plein écran**, dans le coin de la photo (un secteur créé
 depuis un téléphone s'ouvre directement ainsi). La photo occupe l'écran, et une carte en bas ne montre que l'étape en
 cours :
 
@@ -153,7 +153,9 @@ cours :
 4. **Voie suivante**.
 
 Les voies déjà tracées, et celles qui restent « à tracer », sont en bas : touchez-en une pour la rouvrir. La flèche en haut
-annule la dernière action. « Quitter » revient à l'éditeur complet. Tout s'enregistre au fur et à mesure dans le topo : à la
+annule la dernière action. **Tous les outils** garde le plein écran et ouvre la barre complète (relais, annotations,
+retouches), avec la voie choisie ; **Terrain**, sur la photo, en revient. Le bouton plein écran rouvre ensuite celui des
+deux qui a servi en dernier. Le bouton du coin quitte le plein écran. Tout s'enregistre au fur et à mesure dans le topo : à la
 maison, vous retrouvez les voies pour les nommer, les corriger et ajouter les relais.
 
 ## Les pages : topos, sites, informations
@@ -467,7 +469,7 @@ et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (mai
 - **Au stylet** : dès le premier contact, la paume est ignorée et le doigt ne sert plus qu'à déplacer et zoomer (le
   bouton à main de la barre rend l'édition au doigt). Dans l'outil Tracer, glisser le stylet trace la voie d'un trait :
   au lever, il est simplifié en points ordinaires. La gomme du stylet retire un point.
-- **Plein écran** (`E`) : la photo seule. La barre du bas reprend celle du mode normal (Photos, zoom), avec en plus
+- **Plein écran** (`E`) : la photo seule. Sur téléphone, il s'ouvre en mode terrain (voir plus haut), puis **Tous les outils**. La barre du bas reprend celle du mode normal (Photos, zoom), avec en plus
   ‹ voie › (sur téléphone, il y est toujours : la liste est sous la photo), Annuler, Rétablir et **Infos** : la fiche courte de la voie (nom, cotation, longueur, statut) prend la place de Photos et du zoom dans la barre ; son bouton **Tout** pose la fiche complète et les onglets du secteur par-dessus la photo (en volet sous la photo sur téléphone, réglable à la poignée). La photo ne change jamais de taille : elle glisse juste ce qu'il faut pour que la voie reste visible.
   Le zoom est gardé d'un mode à l'autre ; une photo vue en entier est réajustée en douceur.
 - **Pavé de cotation** : sur écran tactile, des pastilles composent la cotation (chiffre, lettre, signe) et rappellent
