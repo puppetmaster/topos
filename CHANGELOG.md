@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.30.1] - 2026-12-28
+
 ### Corrigé
 - Éditeur, photo zoomée : le relais n'est un petit point que pendant le tracé ; la voie tracée, il reprend sa forme.
 - Éditeur : quand le compte est déconnecté ou que sa connexion n'est plus valable, la mise à jour du topo le dit et propose
@@ -1379,7 +1381,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.30.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/puppetmaster/topos/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/puppetmaster/topos/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/puppetmaster/topos/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/puppetmaster/topos/compare/v0.28.0...v0.28.1
