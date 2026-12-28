@@ -466,7 +466,7 @@ et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (mai
   bouton à main de la barre rend l'édition au doigt). Dans l'outil Tracer, glisser le stylet trace la voie d'un trait :
   au lever, il est simplifié en points ordinaires. La gomme du stylet retire un point.
 - **Plein écran** (`E`) : la photo seule. La barre du bas reprend celle du mode normal (Photos, zoom), avec en plus
-  ‹ voie › (sur téléphone, il y est toujours : la liste est sous la photo), Annuler, Rétablir et **Infos**, qui ouvre la fiche à côté de la photo (en dessous sur téléphone) sans cacher la voie.
+  ‹ voie › (sur téléphone, il y est toujours : la liste est sous la photo), Annuler, Rétablir et **Infos** : la fiche courte de la voie (nom, cotation, longueur, statut) prend la place de Photos et du zoom dans la barre ; son bouton **Tout** pose la fiche complète et les onglets du secteur par-dessus la photo (en volet sous la photo sur téléphone, réglable à la poignée). La photo ne change jamais de taille : elle glisse juste ce qu'il faut pour que la voie reste visible.
   Le zoom est gardé d'un mode à l'autre ; une photo vue en entier est réajustée en douceur.
 - **Pavé de cotation** : sur écran tactile, des pastilles composent la cotation (chiffre, lettre, signe) et rappellent
   celles déjà utilisées dans le secteur.
@@ -573,7 +573,7 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 | `G` | cotation de la voie : position automatique |
 | numéro puis `Entrée` ; `↑` `↓` | aller à une voie ; voie précédente, suivante |
 | `/` | filtrer la liste des voies |
-| `Échap` | refermer, un cran à la fois : panneau d'outil ou Infos, tracé en cours, outil, nœuds, voie, plein écran |
+| `Échap` | refermer, un cran à la fois : panneau d'outil ou Tout, fiche Infos, tracé en cours, outil, nœuds, voie, plein écran |
 | `Retour arrière` (outil Tracer) | retirer le dernier point posé |
 | molette ; glisser le fond | zoomer ; déplacer la vue (aussi `Espace`+glisser) |
 | `F`, `+`, `-` | ajuster, zoomer, dézoomer |

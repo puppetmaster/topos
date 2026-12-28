@@ -489,7 +489,7 @@ function initDom() {
   // Annuler / Rétablir du plein écran : les mêmes icônes que dans l'en-tête (masqué en plein écran)
   el.fsUndo = undoBtn(() => undo()); el.fsUndo.classList.add('sm', 'fsonly'); el.fsUndo.type = 'button';
   el.fsRedo = redoBtn(() => redo()); el.fsRedo.classList.add('sm', 'fsonly'); el.fsRedo.type = 'button';
-  el.fsInfo = h('button', { class: 'btn sm ib fsonly', type: 'button', id: 'f-fsinfo', 'aria-pressed': 'false', title: tr('Informations de la voie (nom, cotation, description…) et réglages du secteur, par-dessus la photo'), onclick: () => toggleFsSide() },
+  el.fsInfo = h('button', { class: 'btn sm ib fsonly', type: 'button', id: 'f-fsinfo', 'aria-pressed': 'false', title: tr('Fiche de la voie dans la barre du bas : nom, cotation, longueur, statut'), onclick: () => toggleFsCard() },
     svgIco([sv('path', { d: 'M10.5 2.5l3 3-7.5 7.5H3v-3z' }), sv('path', { d: 'M9 4l3 3' })]), h('span', { class: 'lb' }, tr('Infos')));
   // choix de la voie (‹ voie ›) dans les deux modes ; Infos, Annuler et Rétablir en plein écran seulement (.fsonly) :
   // en mode normal, la colonne des voies et l'en-tête les portent déjà
@@ -510,6 +510,22 @@ function initDom() {
     onclick: () => showPhotos(el.photosPanel.hidden) },
     svgIco([sv('rect', { x: 2, y: 3, width: 12, height: 10, rx: 1.5 }), sv('path', { d: 'M2.5 11.5l3.5-3.5 2.5 2.5 2-2 3 3' }), sv('circle', { cx: 10.5, cy: 6, r: 1 })]),
     h('span', { class: 'lb' }, tr('Photos')), el.secCount.photos);
+  // plein écran, Infos : fiche courte de la voie choisie, à la place de Photos et du zoom (setFsCard) ; Tout ouvre le
+  // panneau complet par-dessus la photo (setFsSide)
+  const fsIn = (k, attrs) => h('input', { ...attrs, id: 'f-fsc-' + k, autocomplete: 'off', enterkeyhint: 'done',
+    oninput: ev => fsCardEdit(k, ev.target.value), onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } } });
+  const fsLb = (t, inp) => h('label', { class: 'fsclb' }, h('span', { class: 'k' }, t), inp);
+  el.fsCardIn = {
+    name: fsIn('name', { type: 'text', 'aria-label': tr('Nom'), placeholder: tr('Nom de la voie') }),
+    grade: fsIn('grade', { type: 'text', 'aria-label': tr('Cotation'), placeholder: tr('Cotation'), autocapitalize: 'none' }),
+    length: fsIn('length', { type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': tr('Longueur (m)'), placeholder: tr('m') }),
+    status: h('select', { id: 'f-fsc-status', 'aria-label': tr('Statut'), onchange: ev => { fsCardEdit('status', ev.target.value); ev.target.blur(); } },
+      [['', tr('normale')], ['project', tr('projet')], ['closed', tr('fermée')]].map(([v, t]) => h('option', { value: v }, t))),
+  };
+  el.fsAll = h('button', { class: 'btn sm', type: 'button', id: 'f-fsall', 'aria-pressed': 'false', title: tr('Tout : la fiche complète et les réglages du secteur, par-dessus la photo'), onclick: () => toggleFsSide() }, tr('Tout'));
+  el.fsCard = h('div', { class: 'fscard', id: 'f-fscard', role: 'group', 'aria-label': tr('Fiche de la voie choisie') },
+    fsLb(tr('Nom'), el.fsCardIn.name), fsLb(tr('Cotation'), el.fsCardIn.grade), fsLb(tr('Longueur'), el.fsCardIn.length),
+    fsLb(tr('Statut'), el.fsCardIn.status), el.fsAll);
   // trois groupes, sans effet hors du plein écran (display: contents) : ce qui est toujours là (Photos, zoom), la voie et
   // l'historique, puis ce qui va et vient (Multi, stylet, photo, saisie, avertissements). En plein écran, les barres
   // gardent ainsi une hauteur fixe : ce qui apparaît défile dans sa rangée au lieu d'en ajouter une (edit.css, .sfs)
@@ -517,7 +533,7 @@ function initDom() {
     el.barMain = h('div', { class: 'barmain' }, el.photosBtn,
       el.zoomGrp = h('div', { class: 'zoomgrp', role: 'group', 'aria-label': tr('Zoom de la photo') }, el.zoomRange, el.zoom,
         h('button', { class: 'btn sm', id: 'f-fit', title: tr('Tout voir (F)'), onclick: fit }, tr('Ajuster')))),
-    el.fsGrp,
+    el.fsGrp, el.fsCard,
     h('div', { class: 'barextra' }, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote));
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
@@ -717,8 +733,12 @@ function initDom() {
       g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
     } }, h('span', { 'aria-hidden': 'true' }));
   el.sideGrip = h('div', { class: 'sidegrip' }, el.sheetGrip, el.sideToggle, el.sheetHead);
+  // plein écran, panneau posé sur la photo : poignée (téléphone, tablette en hauteur) et fermeture
+  el.fsHead = h('div', { class: 'fsvhead' },
+    h('span', { class: 'fsgrip', role: 'separator', 'aria-orientation': 'horizontal', title: tr('Glisser pour agrandir ou réduire le panneau'), onpointerdown: fsGripDown }),
+    h('button', { class: 'btn sm ib', type: 'button', id: 'f-fsside-close', title: tr('Fermer le panneau (Échap)'), 'aria-label': tr('Fermer le panneau'), onclick: () => setFsSide(false) }, '✕'));
   el.side = h('aside', { class: 'side', id: 'f-side', 'aria-label': tr('Voies et réglages du secteur') },
-    el.sideGrip,
+    el.fsHead, el.sideGrip,
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': tr('Sections du secteur') }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 

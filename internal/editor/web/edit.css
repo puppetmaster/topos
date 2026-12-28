@@ -1603,16 +1603,41 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .editor.sfs .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 /* stylet et doigt : cibles des barres assez grandes pour être touchées sans viser */
 @media (pointer: coarse) { .editor.sfs .stagebar .btn, .editor.sfs .toolbar .btn { min-height: 2.5rem; } .editor.sfs .fsgrp select { min-height: 2.5rem; } }
-/* plein écran + Infos : le panneau des voies à côté de la photo (à droite ; en bas sur téléphone et tablette en
-   hauteur). La photo rétrécit au lieu d'être recouverte : la vue se recadre (sector-view.js, reframe) et la voie
-   choisie reste visible ; la barre du bas (Infos, Annuler) reste au-dessus du panneau, avec la photo. */
+/* plein écran, Tout : le panneau des voies posé PAR-DESSUS la photo, qui ne change ni de taille ni de zoom (la vue
+   glisse pour garder la voie choisie découverte : sector-view.js, fsKeepSel). Grand écran : il flotte à droite, sous
+   le bouton du plein écran ; téléphone et tablette en hauteur : un volet sous la photo, réglé à la poignée (--fsv-h).
+   Ses bords suivent les barres (--fsv-top, --fsv-bot : leur hauteur, fixe en plein écran). */
 .editor.sfs .main { position: relative; }
-.editor.sfs.sfs-side .main { grid-template-columns: minmax(0, 1fr) min(420px, 45vw); }
-.editor.sfs.sfs-side #f-side { display: flex; grid-column: 2; grid-row: 1; border-left: 1px solid var(--border); }
+.fsvhead { display: none; }
+.editor.sfs.sfs-side #f-side { display: flex; position: absolute; z-index: 8; right: var(--s2); top: calc(var(--fsv-top, 3rem) + 56px); bottom: calc(var(--fsv-bot, 3rem) + var(--s2));
+  width: min(420px, 45vw); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
+.editor.sfs.sfs-side .fsvhead { display: flex; align-items: center; flex: none; gap: var(--s2); padding: var(--s1) var(--s2) 0; }
+.editor.sfs.sfs-side .fsvhead .fsgrip { flex: 1; align-self: stretch; }
+/* la feuille du mode normal, repliée sur téléphone, masque son contenu : pas dans le panneau du plein écran */
+.editor.sfs #f-side.collapsed .tablist { display: flex; }
+.editor.sfs #f-side.collapsed .tabpanel:not([hidden]) { display: block; }
 @media (max-width: 900px) {
-  .editor.sfs.sfs-side .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 55%; }
-  .editor.sfs.sfs-side #f-side { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid var(--border); }
+  .editor.sfs.sfs-side #f-side { left: 0; right: 0; top: auto; bottom: var(--fsv-bot, 5rem); width: auto; height: var(--fsv-h, 40%);
+    border-width: 1px 0 0; border-radius: 14px 14px 0 0; box-shadow: 0 -4px 16px rgb(0 0 0 / .45); }
+  .editor.sfs.sfs-side .fsvhead { padding: 0 var(--s2); }
+  .editor.sfs.sfs-side .fsvhead .fsgrip { display: grid; place-items: center; min-height: 30px; cursor: row-resize; touch-action: none; }
+  .editor.sfs.sfs-side .fsvhead .fsgrip::before { content: ""; width: 3.2rem; height: 5px; border-radius: 3px; background: var(--input-border); }
+  .editor.sfs.sfs-side .fsvhead .fsgrip:hover::before { background: var(--accent); }
 }
+/* plein écran, Infos : la fiche courte de la voie choisie prend la place de Photos et du zoom, à hauteur égale */
+.fscard { display: none; }
+.editor.sfs.sfs-card .fscard { display: flex; align-items: center; gap: var(--s2); flex: none; }
+.editor.sfs.sfs-card .barmain { display: none; }
+.fscard .fsclb { display: inline-flex; align-items: center; gap: var(--s1); font-size: .85rem; color: var(--muted); }
+.fscard input, .fscard select { min-height: var(--ctl-h-sm); padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: var(--fg); font: inherit; font-size: 15px; }
+.fscard #f-fsc-name { width: 11rem; } .fscard #f-fsc-grade { width: 4.5rem; border-left-width: 5px; } .fscard #f-fsc-length { width: 4rem; }
+.fscard input.bad { border-color: var(--danger, #c0392b); }
+.fscard.none .fsclb { opacity: .5; }
+.editor.sfs .fscard #f-fsall[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+@media (pointer: coarse) { .editor.sfs .fscard input, .editor.sfs .fscard select { min-height: 2.5rem; } }
+/* tablette : sans les libellés ni le nom (il se change dans le panneau Tout ou la liste des voies) */
+@media (max-width: 1100px) { .fscard .fsclb .k { display: none; } }
+@media (max-width: 900px) { .fscard .fsclb:first-child { display: none; } }
 /* téléphone : la liste des voies rétrécit pour que Rétablir reste à l'écran ; plus étroit encore, la rangée se plie */
 @media (max-width: 600px) { .editor.sfs .fsgrp { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; } .editor.sfs .fsgrp select { flex: 1 1 5rem; min-width: 0; width: 5rem; } }
 .editor.sfs .fsgrp .ib[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
@@ -1636,6 +1661,13 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .editor.sfs .stagebar > .fsgrp { grid-area: fs; flex-wrap: nowrap; }
   /* Photos et Terrain en icônes : la rangée garde la place de Multi et du stylet, même à 320 px */
   .editor.sfs .barextra .ib .lb, .editor.sfs .toolextra .ib .lb, .editor.sfs .barmain .ib .lb { display: none; }
+  /* fiche courte : la première rangée entière (Multi, stylet et photo reviennent quand on la ferme) */
+  .editor.sfs.sfs-card .stagebar { grid-template-areas: "card card" "fs fs"; }
+  .editor.sfs.sfs-card .barextra { display: none; }
+  .editor.sfs.sfs-card .fscard { grid-area: card; min-width: 0; gap: var(--s1); }
+  .editor.sfs .fscard .fsclb { flex: 0 1 auto; min-width: 0; }
+  .editor.sfs .fscard #f-fsc-grade { width: 4.2rem; } .editor.sfs .fscard #f-fsc-length { width: 3.6rem; }
+  .editor.sfs .fscard .fsclb:nth-child(4) { flex: 1 1 0; } .editor.sfs .fscard select { width: 100%; min-width: 0; }
 }
 
 /* pavé de cotation (sector-list.js, gradePad) : écran tactile seulement ; au clavier, la saisie directe va plus vite */
