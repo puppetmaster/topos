@@ -11,6 +11,7 @@
    - o.label(el) : nom lu par les lecteurs d'écran ;
    - o.onMove(from, to) : applique le déplacement (peut être asynchrone). Un refus (exception) remet l'ordre précédent
      et affiche l'erreur ; en cas de succès, o.undo !== false propose « Annuler » (l'inverse du déplacement) ;
+   - o.press : au doigt, un appui long sur l'élément le prend, sans passer par sa poignée ;
    - o.enabled() : faux = poignées inertes (liste filtrée…).
    Clavier : flèches haut / bas (ou gauche / droite) sur la poignée ; Alt + flèche sur un élément sans poignée ;
    Début / Fin vont aux extrémités. Souris, doigt et stylet : événements « pointer ». */
@@ -48,7 +49,7 @@ function sortable(container, o) {
   container.addEventListener('pointerdown', ev => {
     if (busy || !on() || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
     const hd = handleSel ? ev.target.closest(handleSel) : ev.target.closest(o.itemSel);
-    if (!hd) return;
+    if (!hd) { if (o.press && ev.pointerType === 'touch') pressStart(ev); return; }
     const el = hd.closest(o.itemSel);
     if (!el || el.parentNode !== container) return;
     const list = items();
@@ -58,6 +59,38 @@ function sortable(container, o) {
     // sinon un lâcher au-dessus d'une barre voisine (hors de la liste) n'arriverait jamais ici
     window.addEventListener('pointermove', onPointerMove); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   });
+  // o.press : au doigt, un appui long sur l'élément le prend (la poignée est masquée sur téléphone). Le doigt qui bouge
+  // avant fait défiler la page, comme partout.
+  let press = null;
+  function pressStart(ev) {
+    const el = ev.target.closest(o.itemSel);
+    pressEnd();
+    if (!el || el.parentNode !== container || ev.target.closest('button, .menu')) return;
+    const { pointerId: pid, clientX: x0, clientY: y0 } = ev;
+    const mv = e => { if (e.pointerId === pid && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) pressEnd(); };
+    const t = setTimeout(() => {
+      pressEnd();
+      const list = items();
+      drag = { el, hd: el, pid, x0, y0, from: list.indexOf(el), snapshot: list.slice(), moved: true, handleOnly: true, raf: 0 };
+      el.classList.add('dragging'); container.classList.add('sorting');
+      if (navigator.vibrate) navigator.vibrate(15);
+      window.addEventListener('pointermove', onPointerMove); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    }, 450);
+    press = { t, mv };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', pressEnd); window.addEventListener('pointercancel', pressEnd);
+  }
+  function pressEnd() {
+    if (!press) return;
+    clearTimeout(press.t);
+    window.removeEventListener('pointermove', press.mv); window.removeEventListener('pointerup', pressEnd); window.removeEventListener('pointercancel', pressEnd);
+    press = null;
+  }
+  if (o.press) {
+    // élément pris : ni défilement, ni menu du lien, ni glisser du navigateur
+    container.addEventListener('touchmove', ev => { if (drag && ev.cancelable) ev.preventDefault(); }, { passive: false });
+    container.addEventListener('contextmenu', ev => { if (drag || press) ev.preventDefault(); });
+    container.addEventListener('dragstart', ev => { if (drag || press) ev.preventDefault(); });
+  }
   const scroller = () => { let p = container.parentElement; while (p && p !== document.body) { if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p; p = p.parentElement; } return null; };
   function autoscroll(y) {
     const sc = scroller(); if (!sc) return;
@@ -85,7 +118,9 @@ function sortable(container, o) {
     }
     if (!best) return;
     const r = best.getBoundingClientRect();
-    const before = axis === 'x' ? ev.clientX < r.left + r.width / 2 : ev.clientY < r.top + r.height / 2;
+    // une seule colonne (téléphone) : c'est la hauteur qui compte
+    const column = list.every(x => Math.abs(x.getBoundingClientRect().left - r.left) < 2);
+    const before = axis === 'x' && !column ? ev.clientX < r.left + r.width / 2 : ev.clientY < r.top + r.height / 2;
     const ref = before ? best : best.nextElementSibling;
     if (ref !== drag.el && drag.el.nextElementSibling !== ref) container.insertBefore(drag.el, ref);
   }

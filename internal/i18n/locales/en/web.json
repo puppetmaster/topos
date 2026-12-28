@@ -2847,5 +2847,6 @@
   "Mise à jour du topo…": "Updating the topo…",
   "Une version plus récente existe : téléchargement…": "A newer version exists: downloading…",
   "Mise à jour impossible : reconnectez votre compte.": "Can't update: reconnect your account.",
-  " La connexion de croquis à votre compte n'est plus valable.": " croquis's connection to your account is no longer valid."
+  " La connexion de croquis à votre compte n'est plus valable.": " croquis's connection to your account is no longer valid.",
+  "un point posé près d'un nœud voisin s'y accroche": "a point placed near a neighbouring node snaps to it"
 }

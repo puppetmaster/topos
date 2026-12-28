@@ -97,17 +97,38 @@ const SHEETS = ['ferme', 'apercu', 'complet'];
 const SHEET_LABEL = { ferme: tr('fermé'), apercu: tr('aperçu'), complet: tr('complet') };
 const phone = () => window.innerWidth <= 600;
 let sheetStop = 'ferme';
-let sheetShut = 0;
+let sheetShut = 0, peekPx = 0;
 const sheetPx = () => {
-  const mh = el.main.getBoundingClientRect().height || window.innerHeight, peek = el.sideGrip.offsetHeight || 96;
-  return { ferme: peek, apercu: Math.max(peek + 80, Math.round(mh * 0.5)), complet: Math.max(peek + 120, Math.round(mh * 0.9)) };
+  const mb = el.main.getBoundingClientRect(), mh = mb.height || window.innerHeight;
+  // hauteur de la feuille fermée : ouverte, son en-tête change (nom de la voie, ou rien) ; celle d'avant reste la bonne
+  if (sheetStop === 'ferme' && el.sideGrip.offsetHeight) peekPx = el.sideGrip.offsetHeight;
+  const peek = peekPx || 78;
+  // aperçu : la moitié de l'écran ; sans voie choisie, tout ce que la photo entière laisse libre (la liste des voies)
+  let half = mh * 0.5;
+  if (S.sel == null && photo() && S.W > 0) {
+    const st = el.stage.getBoundingClientRect();
+    half = Math.min(mh * 0.7, Math.max(half, mb.bottom - st.top - st.width * S.H / S.W - 6));
+  }
+  return { ferme: peek, apercu: Math.max(peek + 80, Math.round(half)), complet: Math.max(peek + 120, Math.round(mh * 0.9)) };
 };
+// ce que la feuille ouverte couvre de la photo (au cran complet, qui la couvre presque toute : comme à l'aperçu) ; mesuré
+// quand la feuille change (applySheet), pas à chaque rendu
+let sheetOver = 0;
+const sheetCover = () => (phone() && !S.fs && !S.field && sheetStop !== 'ferme' ? sheetOver : 0);
+// messages : en haut de la photo sur téléphone, jamais sur les champs de la feuille (edit.css) ; feuille complète : tout en haut
+function placeToasts() {
+  if (!phone()) return;
+  const full = sheetStop === 'complet' && !S.fs;
+  document.documentElement.style.setProperty('--toast-top', (full ? 6 : Math.round(el.stage.getBoundingClientRect().top + 8)) + 'px');
+}
 // px : hauteur pendant qu'on tire la poignée ; sans : celle du cran
 function applySheet(px) {
+  el.side.dataset.sheet = sheetStop; // avant de mesurer (sheetPx)
   const st = sheetPx(), hh = px == null ? st[sheetStop] : Math.round(Math.min(Math.max(px, st.ferme), st.complet));
   el.main.style.setProperty('--sheet-h', hh + 'px');
   el.main.style.setProperty('--peek-h', st.ferme + 'px');
-  el.side.dataset.sheet = sheetStop;
+  sheetOver = Math.max(0, st.apercu - st.ferme - el.bar.offsetHeight);
+  placeToasts();
   // téléphone : la poignée choisit un cran (curseur à 3 valeurs) ; tablette : elle sépare la photo et le panneau
   el.sheetGrip.setAttribute('role', phone() ? 'slider' : 'separator');
   el.sheetGrip.setAttribute('aria-orientation', phone() ? 'vertical' : 'horizontal');
@@ -126,17 +147,10 @@ function setSheet(stop) {
   if (!SHEETS.includes(stop)) stop = 'ferme';
   const was = sheetStop;
   sheetStop = stop; applySheet();
-  // la feuille couvre le bas de la photo : la voie choisie remonte dans la partie visible ; refermée, une photo qui était
-  // vue en entier le redevient
-  if (!phone() || stop === was || !S.view || !(S.W > 0)) return;
-  const r = el.stage.getBoundingClientRect();
-  if (!(r.width > 0 && r.height > 0)) return;
-  if (stop === 'ferme') { if (sheetFit) animateView(fitView(r.width, r.height), true); sheetFit = false; return; }
-  if (was === 'ferme') sheetFit = nearFit(S.view, r.width, r.height);
-  const to = keepSelVisible(S.view, r.width, Math.max(80, r.height - (sheetPx()[stop] - sheetPx().ferme)));
-  if (Math.abs(to.tx - S.view.tx) > 0.5 || Math.abs(to.ty - S.view.ty) > 0.5) animateView(to, false);
+  // la feuille couvre le bas de la photo : vue en entier ou en hauteur, elle se cale dans la partie visible ; sinon la voie
+  // choisie y remonte (reframe)
+  if (phone() && stop !== was && S.view && S.W > 0) { reframe(); syncMini(); }
 }
-let sheetFit = false; // la photo était vue en entier quand la feuille s'est ouverte
 // Téléphone : mettre le curseur dans un champ de la feuille (Nom d'une voie neuve…). Fermée, la feuille le cache : on
 // l'ouvre au cran aperçu ; puis on le garde à l'écran, le clavier virtuel pouvant le recouvrir (voir keepFieldVisible).
 let lastPointer = 'mouse'; // type du dernier appui (mouse, touch, pen)
@@ -174,9 +188,23 @@ function syncSheetHead() {
   } else {
     el.sheetTitle.replaceChildren(h('b', { class: 'shname' }, tr('Voies et réglages')), h('span', { class: 'shgrade' }, S.routes.length ? trn(S.routes.length, '{0} voie', '{0} voies', S.routes.length) : tr('aucune voie')));
   }
+  el.sheetHead.classList.toggle('sel', !!r);
   el.sheetPrev.disabled = el.sheetNext.disabled = !S.routes.length;
 }
-
+// Téléphone, feuille ouverte sur une voie : son numéro, son nom (modifiables) et son menu ⋯ sont dans l'en-tête de la
+// feuille, une seule fois ; ailleurs (ordinateur, tablette, plein écran), en tête de la fiche. Les mêmes éléments changent
+// de place : après chaque rendu de la fiche, à l'entrée et à la sortie du plein écran, au passage téléphone / tablette.
+function placeTitle() {
+  if (!el.sheetSlot) return;
+  const up = phone() && !S.fs, fresh = el.form.querySelector('.titlerow'), row = fresh || el.sheetSlot.firstElementChild;
+  if (up) { if (fresh || !el.form.children.length) el.sheetSlot.replaceChildren(...(fresh ? [fresh] : [])); }
+  else {
+    if (!fresh && row && el.form.children.length) el.form.prepend(row);
+    el.sheetSlot.replaceChildren();
+  }
+  const menu = el.routeMenu.parentElement, home = up ? el.sheetHead : el.detailHead;
+  if (menu.parentElement !== home) { if (up) el.sheetNext.before(menu); else home.append(menu); }
+}
 
 // Photos : un fichier glissé n'importe où sur l'écran est ajouté au secteur
 const hasFiles = ev => ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
@@ -461,7 +489,7 @@ function initDom() {
   el.simplifyBtn = traceBtn('f-simplify', tr('Simplifier…'), [sv('path', { d: 'M2 11c2-6 4-6 6 0s4 6 6 0' }), sv('circle', { cx: 2, cy: 11, r: 1, fill: 'currentColor' }), sv('circle', { cx: 14, cy: 11, r: 1, fill: 'currentColor' })]);
   el.commonBtn = traceBtn('f-common', tr('Départ commun…'), [sv('path', { d: 'M5 14V9l5-6M5 9l-3-6' }), sv('circle', { cx: 5, cy: 9, r: 1.3, fill: 'currentColor' })]);
   el.startBtn = traceBtn('f-addstart', tr('+ Autre départ'), [sv('path', { d: 'M9 14V7l3-5M9 7L4 12' }), sv('path', { d: 'M2 3h4M4 1v4' })]);
-  el.traceMore = kebab(tr('Autres actions sur le tracé'), () => traceItems(selRoute()).filter(it => !TRACE_ICONS.includes(it.label)).flatMap(it => it.danger ? ['-', it] : [it]),
+  el.traceMore = kebab(tr('Autres actions sur le tracé'), () => [...phoneTraceItems(), ...traceItems(selRoute()).filter(it => phone() || !TRACE_ICONS.includes(it.label))].flatMap(it => it.danger ? ['-', it] : [it]),
     { id: 'f-tracemore', cls: 'btn sm icon kebab', title: tr('Autres actions sur le tracé : positions automatiques, autres départs, effacer le tracé') });
   el.traceGrp = h('div', { class: 'tracegrp', id: 'f-tracegrp', role: 'group', 'aria-label': tr('Outils du tracé de la voie choisie'), hidden: true },
     el.relayMenu, el.simplifyBtn, el.commonBtn, el.startBtn, el.traceMore);
@@ -532,7 +560,7 @@ function initDom() {
   el.bar = h('div', { class: 'stagebar' },
     el.barMain = h('div', { class: 'barmain' }, el.photosBtn,
       el.zoomGrp = h('div', { class: 'zoomgrp', role: 'group', 'aria-label': tr('Zoom de la photo') }, el.zoomRange, el.zoom,
-        h('button', { class: 'btn sm', id: 'f-fit', title: tr('Tout voir (F)'), onclick: fit }, tr('Ajuster')))),
+        h('button', { class: 'btn sm', id: 'f-fit', title: tr('Tout voir (F)'), onclick: () => fit() }, tr('Ajuster')))),
     el.fsGrp, el.fsCard,
     h('div', { class: 'barextra' }, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote));
 
@@ -640,7 +668,7 @@ function initDom() {
   el.detailView = h('div', { id: 'detailview', hidden: true },
     // une ligne : retour à la liste, voie précédente / suivante, ⋯ (ajouter après, monter, descendre, supprimer) ; le
     // numéro et le nom, en tête du formulaire, servent de titre (renderForm)
-    h('div', { class: 'detailhead' },
+    el.detailHead = h('div', { class: 'detailhead' },
       h('button', { class: 'btn sm', id: 'f-back', title: tr('Revenir à la liste des voies (Échap)'), onclick: () => deselect() }, tr('‹ Voies')),
       h('span', { class: 'sp' }),
       h('button', { class: 'btn sm icon', id: 'f-prev', type: 'button', title: tr('Voie précédente (↑)'), 'aria-label': tr('Voie précédente'), onclick: () => stepRoute(-1) }, '‹'),
@@ -692,7 +720,10 @@ function initDom() {
   for (const [id, label, kids, flush] of TABS) {
     el.tabBadge[id] = h('span', { class: 'badge', hidden: true });
     el.tabBtn[id] = h('button', { class: 'tab', role: 'tab', id: 'tab-' + id, 'aria-controls': 'tp-' + id, 'aria-selected': 'false', tabindex: -1,
-      onclick: () => showTab(id), onkeydown: ev => tabKey(ev, id) }, label, el.tabBadge[id]);
+      onclick: () => {
+        // téléphone : la fiche ouverte n'a pas de « ‹ Voies » ; toucher l'onglet Voies ramène à la liste
+        if (id === 'routes' && S.tab === 'routes' && phone() && !S.fs && S.sel != null && !S.quick) deselect(); else showTab(id);
+      }, onkeydown: ev => tabKey(ev, id) }, label, el.tabBadge[id]);
     el.tabPanel[id] = h('div', { class: 'tabpanel' + (flush ? ' flush' : ''), id: 'tp-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, hidden: true }, ...kids);
   }
   try { sideH = +sessionStorage.getItem(SIDE_KEY) || 0; } catch (e) { /* stockage indisponible */ }
@@ -703,7 +734,7 @@ function initDom() {
   el.sheetNext = h('button', { class: 'btn sm icon', type: 'button', id: 'f-sheet-next', title: tr('Voie suivante'), 'aria-label': tr('Voie suivante'), onclick: () => stepRoute(1) }, '›');
   el.sheetTitle = h('button', { class: 'sheettitle', type: 'button', id: 'f-sheet-title', 'aria-controls': 'f-side', 'aria-expanded': 'false', title: tr('Ouvrir ou fermer le panneau'),
     onclick: () => setSheet(sheetStop === 'ferme' ? 'apercu' : 'ferme') });
-  el.sheetHead = h('div', { class: 'sheethead' }, el.sheetPrev, el.sheetTitle, el.sheetNext);
+  el.sheetHead = h('div', { class: 'sheethead' }, el.sheetPrev, el.sheetTitle, el.sheetSlot = h('div', { class: 'sheetslot' }), el.sheetNext);
   el.sheetGrip = h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0,
     'aria-label': tr('Hauteur du panneau : glisser, toucher, ou flèches haut et bas'),
     onkeydown: ev => {
@@ -744,13 +775,14 @@ function initDom() {
 
   // zones du secteur (onglets, syncZoneBar) : au-dessus des outils, elles changent la photo et la liste
   el.zoneBar = h('div', { class: 'zonebar', id: 'f-zones', hidden: true });
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.zoneBar, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.annotBox, el.fsBtn, el.photosPanel), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.zoneBar, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, buildMini(), el.annotBox, el.fsBtn, el.photosPanel), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * 0.42) || 300, true);
   applySheet(); syncSheetHead();
   // rotation, fenêtre redimensionnée : passage entre téléphone (feuille à crans) et tablette (glissière)
   window.addEventListener('resize', () => { if (phone()) applySheet(); else setSideH(sideH, true); });
+  matchMedia('(max-width: 600px)').addEventListener('change', placeTitle);
   window.addEventListener('resize', keepFieldVisible);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', keepFieldVisible);
   el.side.addEventListener('focusin', keepFieldVisible);

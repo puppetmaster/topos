@@ -17,7 +17,7 @@ function syncMode() {
   el.chainBtn.setAttribute('aria-pressed', String(!!S.chain));
   el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : []).filter(Boolean));
   syncAnnotBox();
-  updateHint(); syncField();
+  updateHint(); syncField(); syncMini();
 }
 
 // ----- boîte à outils flottante de l'outil Annoter (contenu : C.palette, annot.js) -----
@@ -109,6 +109,8 @@ function setMode(m, keep) {
   S.drawMark = m === 'draw' ? S.undo.length : null;
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();
+  // téléphone : tracer demande toute la photo ; sans voie choisie, l'outil Sélection revient à la liste
+  if (phone() && (m === 'draw' || m === 'belay')) setSheet('ferme'); else if (m === 'select') phoneHome();
   if (m === 'annot') showTab('annots'); else if (S.tab === 'annots') showTab('routes'); // après S.mode : showTab('annots') choisit l'outil
 }
 
@@ -288,6 +290,16 @@ function traceItems(r) {
   ];
 }
 
+// téléphone : la barre tient sur l'écran sans défiler ; ce qui n'y a pas sa place est en tête du menu ⋯
+function phoneTraceItems() {
+  if (!phone()) return [];
+  return [
+    ...(!el.ctxActs.hidden && !el.extendBtn.hidden ? [{ label: el.extendBtn.textContent, onclick: () => startExtend(el.extendBtn.dataset.end) }] : []),
+    ...(!el.sharedGrp.hidden ? [{ label: tr('Déplacer ensemble'), note: el.sharedTxt.textContent, checked: el.togetherBtn.getAttribute('aria-pressed') === 'true', onclick: () => toggleTogether() }] : []),
+    { label: tr('Aimant'), note: tr('un point posé près d\'un nœud voisin s\'y accroche'), checked: !!S.magnetOn, onclick: () => toggleMagnet() },
+  ];
+}
+
 // actions du tracé en icônes dans la barre (les autres : son menu ⋯) ; une action indisponible dit pourquoi
 const TRACE_ICONS = [tr('Simplifier…'), tr('Départ commun…'), tr('+ Autre départ')];
 function runTraceItem(label) {
@@ -435,7 +447,8 @@ function clearStarts() {
 }
 
 // ----- actions sur les voies -----
-function selectRoute(id) {
+function selectRoute(id, keep) { // keep : la feuille du téléphone reste comme elle est
+  const prev = S.sel;
   closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null; S.startDraw = null;
   if (S.tab !== 'routes') showTab('routes');
   S.sel = id; S.selPt = null; S.hoverPt = null; S.pitchSel = null; S.extendEnd = null;
@@ -444,9 +457,10 @@ function selectRoute(id) {
   const tp = r && !r.line && tracedPhotos(r);
   if (tp && tp.length) { S.photoId = tp[0]; loadPhoto(); }
   renderList(); renderForm(); renderSvg(); syncMode(); syncGuide();
+  phoneSel(prev, keep);
 }
 
-function deselect() { closeTool(); dropLonePoint(); S.magnet = null; S.startDraw = null; S.insHover = null; S.extendEnd = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); syncMode(); syncGuide(); }
+function deselect() { closeTool(); dropLonePoint(); S.magnet = null; S.startDraw = null; S.insHover = null; S.extendEnd = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); syncMode(); syncGuide(); phoneSel(null); }
 
 
 function nextNum() {

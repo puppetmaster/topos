@@ -138,6 +138,18 @@ Sous 900 px de large, la photo passe en haut et le panneau en bas ; une glissiè
 manque, les boutons de l'en-tête ne gardent que leur icône, et le compte passe dans le menu ⋯. La page ne déborde jamais. Sur un téléphone, le **mode
 terrain** sert à tracer sur place ; le reste de l'éditeur, à consulter et à faire de petites corrections.
 
+### Sur téléphone
+
+Un secteur s'ouvre sur sa photo entière, avec la liste des voies dessous. Touchez une voie, dans la liste ou sur la photo : la
+liste se ferme et la photo prend toute la hauteur de l'écran, centrée sur la voie. Une **vignette** montre alors quelle partie
+de la photo est à l'écran ; touchez-la pour vous déplacer. **Ajuster** montre toute la photo.
+
+Touchez le nom de la voie, en bas, pour ouvrir sa fiche : son numéro, son nom et son menu ⋯ sont en haut, `‹` et `›` passent
+d'une voie à l'autre, et l'onglet **Voies** ramène à la liste. Les outils du tracé qui ne tiennent pas dans la barre (Aimant,
+Simplifier, Départ commun, Autre départ, Prolonger) sont dans son menu ⋯.
+
+Sur la page d'un topo ou d'un site, un appui long sur une carte permet de la déplacer.
+
 ### Tracer sur le terrain
 
 Au pied de la falaise, ouvrez le secteur sur votre téléphone et touchez le bouton **plein écran**, dans le coin de la photo (un secteur créé
