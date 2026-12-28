@@ -9,8 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/puppetmaster/topos/internal/grade"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/theme"
 )
 
 // Page est le contexte commun à tous les gabarits.
@@ -457,9 +459,22 @@ func grade2(g, color string) *Grade2View {
 	return &Grade2View{head, tail, color}
 }
 
+// HalvesView : cotation à cheval sur deux niveaux : « 8c+/ » (Lo) et « 9a » (Hi), avec la couleur du second niveau, où
+// finit le dégradé, et celle du texte de Hi ; nil pour une cotation d'une seule couleur.
+type HalvesView struct{ Lo, Hi, Color, TextColor string }
+
+func halves(th *theme.Theme, g grade.Grade) *HalvesView {
+	if g.BandTo == "" {
+		return nil
+	}
+	lo, hi := render.SplitGrade(g.Raw)
+	return &HalvesView{lo, hi, th.BandColor(g.BandTo), th.BandText(g.BandTo)}
+}
+
 // PitchRowView : une ligne du tableau des longueurs d'une grande voie.
 type PitchRowView struct {
 	N, Grade, Color, TextColor, Name string
+	Halves                           *HalvesView
 	Length, Bolts                    int
 	Desc                             template.HTML
 }
@@ -472,6 +487,7 @@ type RouteView struct {
 	// UID : identifiant caché de la voie (model.Topo.RouteIDs), clé du carnet personnel
 	UID                                          string
 	ID, Num, Name, Grade, Band, Color, TextColor string
+	Halves                                       *HalvesView
 	Desc                                         template.HTML
 	Openers, Meta, Status                        string
 	Sector                                       *SectorView

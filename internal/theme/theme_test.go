@@ -87,6 +87,35 @@ func TestDefaultThemeBands(t *testing.T) {
 	}
 }
 
+// Un niveau a la même couleur dans tous les styles embarqués : seul le ton change (même teinte à 25° près), et le texte
+// reste lisible (WCAG AA).
+func TestVariantBandsStandard(t *testing.T) {
+	hue := func(h string) float64 {
+		r, g, b := parseHex(h)
+		return math.Mod(math.Atan2(math.Sqrt(3)*(g-b), 2*r-g-b)*180/math.Pi+360, 360)
+	}
+	def, err := Load(".", "default", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range Variants() {
+		th, err := Load(t.TempDir(), v.Name, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range []string{"2", "3", "4", "5", "6", "7", "8", "9"} {
+			c := th.BandColor(b)
+			if d := math.Abs(hue(c) - hue(def.BandColor(b))); min(d, 360-d) > 25 {
+				t.Errorf("%s, bande %s : %s n'est pas la couleur standard %s (%.0f° d'écart)", v.Name, b, c, def.BandColor(b), min(d, 360-d))
+			}
+			if r := contrastRatio(c, th.BandText(b)); r < 4.5 {
+				t.Errorf("%s, bande %s : contraste %.2f:1 (4,5:1 au moins)", v.Name, b, r)
+			}
+		}
+		_ = th.Close()
+	}
+}
+
 // contrastRatio : rapport de contraste WCAG de deux couleurs « #rrggbb ».
 func contrastRatio(a, b string) float64 {
 	lum := func(h string) float64 {

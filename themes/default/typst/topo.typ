@@ -148,9 +148,20 @@
   if e == none { rgb(ln.color) } else { gradient.linear(rgb(ln.badge_hard), rgb(e), angle: 90deg, relative: "self") }
 }
 
+// cotation à cheval sur deux niveaux (« 8c+/9a », color_to) : dégradé d'une couleur à l'autre, de from à to ; sinon la
+// couleur du niveau. angle : 0deg vers la droite, 270deg vers le haut
+#let level-paint(r, from: 30%, to: 70%, angle: 0deg) = {
+  let c2 = r.at("color_to", default: none)
+  if c2 == none { rgb(r.color) } else {
+    gradient.linear((rgb(r.color), 0%), (rgb(r.color), from), (rgb(c2), to), (rgb(c2), 100%), angle: angle, relative: "self", space: rgb)
+  }
+}
+// la cotation écrite : t(couleur, texte) ; chaque moitié d'une cotation à cheval est lisible sur sa couleur
+#let level-ink(r, t) = grade-ink(t, r.grade, rgb(r.text), if r.at("text_to", default: none) == none { none } else { rgb(r.text_to) })
+
 #let grade-badge(r, size: 7.8pt) = box(
-  fill: rgb(r.color), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
-  text(fill: rgb(r.text), weight: "bold", size: size * k, r.grade),
+  fill: level-paint(r), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
+  level-ink(r, (c, body) => text(fill: c, weight: "bold", size: size * k, body)),
 )
 
 // ---- accès : coordonnées et code QR ---------------------------------------
@@ -218,7 +229,7 @@
   ps.enumerate().map(((i, p)) => box({
     if i > 0 { text(size: 7pt * k * s, fill: c-muted)[→]; h(1.2mm * k) }
     text(size: 7pt * k * s, weight: "bold", fill: c-muted, p.n)
-    if p.grade != "" { h(0.8mm * k); grade-badge((color: p.color, text: p.text, grade: p.grade), size: 7pt * s) }
+    if p.grade != "" { h(0.8mm * k); grade-badge(p, size: 7pt * s) }
   })).join(h(1.2mm * k))
 }
 // Tableau des longueurs d'une grande voie : seules celles qui disent autre chose
@@ -284,7 +295,7 @@
   route-warn(r, s)
   pitch-table(r, s)
   v(1.1mm * s)
-  line(length: 100%, stroke: 0.9pt + rgb(r.color))
+  block(width: 100%, height: 0pt, place(dy: -0.45pt, rect(width: 100%, height: 0.9pt, fill: level-paint(r)))) // sans hauteur, comme une ligne
 })
 
 // Marque peinte (style Balisage) : un rectangle aux bords irréguliers, comme la peinture des marques de
@@ -321,9 +332,10 @@
   let mw = 8.6mm * k * s
   let mh = 6.2mm * k * s
   let g = rgb(r.color)
+  let to = r.at("color_to", default: none)
   let grade = if has-pitches(r) { pitch-grades(r, s) } else {
-    box(stroke: (bottom: 1.6pt * s + g), inset: (bottom: 0.7mm * s, x: 0.3mm),
-      text(font: f-title, weight: "bold", size: 9.6pt * k * s, fill: g.darken(28%), r.grade))
+    box(stroke: (bottom: 1.6pt * s + level-paint(r)), inset: (bottom: 0.7mm * s, x: 0.3mm),
+      grade-ink((c, body) => text(font: f-title, weight: "bold", size: 9.6pt * k * s, fill: c.darken(28%), body), r.grade, g, if to == none { none } else { rgb(to) }))
   }
   let body = {
     grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + bottom, right + bottom),
@@ -334,7 +346,7 @@
     let bh = measure(block(width: sz.width - mw - 4mm * k, body)).height
     grid(columns: (mw, 1fr), column-gutter: 4mm * k, align: (center + top, left + top),
       box(width: mw, height: mh, {
-        blaze(mark-num(r, 9.6pt * k * s), mw, mh, g, seed: seed-of(r.num))
+        blaze(mark-num(r, 9.6pt * k * s), mw, mh, level-paint(r, from: 50%, to: 100%), seed: seed-of(r.num))
         // pointillé jusqu'à la marque suivante (placé : sans effet sur la mise en page)
         if not last {
           place(top + center, dy: mh + 1.2mm * s,
@@ -352,7 +364,7 @@
   set block(spacing: 0pt)
   let sw = 6.4mm * k * s
   grid(columns: (sw, 1fr), column-gutter: 3mm * k, align: (left + top, left + top),
-    box(width: sw, height: sw, fill: rgb(r.color), stroke: 0.5pt + black.transparentize(72%), align(center + horizon, mark-num(r, 8.8pt * k * s))),
+    box(width: sw, height: sw, fill: level-paint(r, from: 50%, to: 100%), stroke: 0.5pt + black.transparentize(72%), align(center + horizon, mark-num(r, 8.8pt * k * s))),
     {
       grid(columns: (auto, 1fr, auto), column-gutter: 1.5mm, align: (left + bottom, left + bottom, right + bottom),
         text(font: f-title, weight: "bold", size: 10.4pt * k * s, route-title(r, s, num: false)),
@@ -368,8 +380,8 @@
   let d = 12.5mm * k * s
   let gs = (if r.grade.clusters().len() > 3 { 8.6pt } else { 11pt }) * k * s
   grid(columns: (d, 1fr), column-gutter: 4mm * k, align: (center + horizon, left + horizon),
-    circle(radius: d / 2, fill: rgb(r.color), inset: 0pt,
-      align(center + horizon, text(font: f-title, weight: "bold", size: gs, fill: rgb(r.text), top-edge: "cap-height", bottom-edge: "baseline", r.grade))),
+    circle(radius: d / 2, fill: level-paint(r), inset: 0pt,
+      align(center + horizon, level-ink(r, (c, body) => text(font: f-title, weight: "bold", size: gs, fill: c, top-edge: "cap-height", bottom-edge: "baseline", body)))),
     {
       text(size: 11pt * k * s)[#text(fill: c-muted, r.num)#h(2mm)#text(font: f-title, weight: "bold", route-title(r, s, num: false))]
       if has-pitches(r) { v(0.7mm * s); pitch-grades(r, s) }
@@ -395,7 +407,7 @@
         let bh = calc.max(hh * 0.78 * b.level, tip + 3.6mm * k * s)
         let x = calc.min(calc.max(b.x * w, bw / 2), w - bw / 2)
         place(top + left, dx: x - bw / 2, dy: hh - bh,
-          polygon(fill: rgb(b.color), stroke: 0.4pt + black.transparentize(80%), (0pt, tip), (bw / 2, 0pt), (bw, tip), (bw, bh), (0pt, bh)))
+          polygon(fill: level-paint(b, from: 30%, to: 100%, angle: 270deg), stroke: 0.4pt + black.transparentize(80%), (0pt, tip), (bw / 2, 0pt), (bw, tip), (bw, bh), (0pt, bh)))
         place(top + left, dx: x - 9mm, dy: hh - bh - 3.4mm * k * s - if up { 3mm * k * s } else { 0pt },
           box(width: 18mm, align(center, text(font: f-title, weight: "bold", size: 6.6pt * k * s, b.grade))))
         place(top + left, dx: x - bw / 2, dy: hh - 3.2mm * k * s,
@@ -598,14 +610,17 @@
 #let photo-badge(ln, lw, bw, bsc, num, num-of) = {
   let plain = ln.at("border", default: false) or ln.at("closed", default: false)
   let ink = rgb(ln.at("text", default: "#000000"))
+  // marque pleine : à cheval sur deux niveaux, elle finit dans la seconde couleur au-dessus du numéro
+  let two = ln.at("badge_easy", default: none) == ln.color
+  let full = level-paint((color: ln.color, color_to: if two { ln.badge_hard }), from: 50%, to: 100%, angle: 270deg)
   if plain or badge-shape == "square" {
     box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + badge-paint(ln), align(center + horizon, num))
   } else if badge-shape == "blaze" {
-    blaze(num-of(ink), lw, bw * 0.9, rgb(ln.color), seed: seed-of(ln.num), stroke: 1pt * k * bsc + white)
+    blaze(num-of(ink), lw, bw * 0.9, full, seed: seed-of(ln.num), stroke: 1pt * k * bsc + white)
   } else if badge-shape == "ring" {
     box(width: lw, height: bw, fill: white, radius: bw / 2, stroke: 1.9pt * k * bsc + badge-paint(ln), align(center + horizon, num))
   } else {
-    box(width: lw, height: bw, fill: rgb(ln.color), radius: bw / 2, stroke: 1.1pt * k * bsc + white, align(center + horizon, num-of(ink)))
+    box(width: lw, height: bw, fill: full, radius: bw / 2, stroke: 1.1pt * k * bsc + white, align(center + horizon, num-of(ink)))
   }
 }
 #let draw-photo(ph, w, h, title: none, meta: true, corners: true, alt: none) = {
@@ -2442,7 +2457,7 @@
   })
 }
 #let choice-page(i) = context counter(page).at(label("choice-" + str(i))).first()
-#let choice-num(c, sz) = box(fill: rgb(c.route.color), radius: 50%, inset: sz * 0.32, baseline: 18%,
+#let choice-num(c, sz) = box(fill: level-paint(c.route, from: 50%, to: 100%), radius: 50%, inset: sz * 0.32, baseline: 18%,
   text(font: f-title, weight: "bold", size: sz, fill: rgb(c.route.text), c.route.num))
 // tableau des longueurs d'une grande voie : n°, cotation, hauteur, nom et commentaire (comme les voies du secteur)
 #let choice-pitches(c, s) = {
@@ -2454,7 +2469,7 @@
       align: (left + horizon, center + horizon, right + horizon, left + horizon),
       ..ps.map(p => (
         text(weight: "bold", p.n),
-        if p.grade != "" { grade-badge((color: p.color, text: p.text, grade: p.grade), size: s * 0.95) } else [],
+        if p.grade != "" { grade-badge(p, size: s * 0.95) } else [],
         if p.at("length", default: 0) > 0 [#p.length#sym.space.nobreak m] else [],
         {
           if p.at("name", default: "") != "" { strong(p.name); if p.at("desc", default: "") != "" [ — ] }
@@ -2612,7 +2627,7 @@
 #if show-index { pagebreak(weak: true) }
 #let index-entry(e) = block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
   [#if e.at("warn", default: false) { inline-no-entry(3mm * k); h(0.8mm) }#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + sec-key(e))).first()) }]],
-  grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
+  grade-badge(e, size: 7pt)))
 // Index en pages portrait si « index » est dans pdf.portrait (document paysage).
 #if show-index {
   let toc-body = {

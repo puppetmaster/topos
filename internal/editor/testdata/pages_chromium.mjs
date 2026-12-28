@@ -790,6 +790,8 @@ try {
   ok('6c/7a : tracé et liseré en dégradé, voie simple unie', fade.line.length === 2 && fade.line[0] !== fade.line[1] && String(fade.badge) === String(fade.line) && /^#/.test(fade.plain), JSON.stringify(fade));
   ok('6c/7a : chaque moitié écrite dans sa couleur', String(fade.text) === '6c/' + fade.line[0] + ',7a' + fade.line[1], String(fade.text));
   ok('longueur 6c/7a : seul son morceau est en dégradé, la voie est 6c/7a dans la liste', String(fade.pieces) === 'false,true,false' && (fade.list.match(/6c\/7a/g) || []).length === 2, JSON.stringify(fade));
+  const pills = JSON.parse(await P.ev(`JSON.stringify(['2', '3'].map(n => getComputedStyle(document.querySelector('#routes li[data-id="' + __topoEditor.S.routes.find(r => r.num === n).id + '"] .pill')).backgroundImage))`));
+  ok('6c/7a dans la liste : pastille en dégradé, voie simple unie', pills[0] === 'none' && /^linear-gradient/.test(pills[1]), JSON.stringify(pills));
   fs.writeFileSync(pilier, pilierAvant);
   await P.goto(BASE + '/edit/site/demo/pilier-vigie');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();

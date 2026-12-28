@@ -344,11 +344,14 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 | Sobre | `sobre` | une seule police, gris foncé au lieu des couleurs, coins carrés ; pensé pour l'impression |
 | Compact | `compact` | textes et marges resserrés, titres en bandeau : plus de voies par page |
 | Balisage | `balisage` | pierre claire et rouge des marques de sentier, titres Overpass précédés de la marque blanc et rouge des GR ; chaque voie a sa marque peinte, sur la photo comme dans la liste |
-| Relief | `relief` | papier de carte et courbes de niveau en fond, couleurs des cartes en relief (du vert au brun), titres Barlow et texte Source Serif ; voies en légende de carte et profil de la paroi sous la photo |
+| Relief | `relief` | papier de carte et courbes de niveau en fond, couleurs adoucies, titres Barlow et texte Source Serif ; voies en légende de carte et profil de la paroi sous la photo |
 | Affiche | `affiche` | bleu nuit, crème et soleil d'une affiche de voyage des années 30, titres Jost ; titre en grand bandeau, photo en deux tons, cotations dans de grands disques de couleur |
 
 Chaque style vaut pour le PDF et pour la page web (polices, couleurs ; Balisage, Relief et Affiche changent aussi le
 fond et le texte du site, en clair comme en sombre, la forme des numéros sur la photo et la liste des voies).
+
+Un niveau garde la même couleur dans tous les styles : 5 vert, 6 bleu, 7 orange, 8 bordeaux, 9 violet ; seul le ton change
+(vif, peinture, adouci, passé). Pour d'autres couleurs, voir l'onglet Apparence.
 
 ### Liste des voies
 

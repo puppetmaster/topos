@@ -1,10 +1,9 @@
 # Variante « Balisage » : posée sur le thème par défaut, l'allure des marques peintes des sentiers et
-# des circuits de blocs : numéros en marques de peinture, liste des voies en parcours balisé, couleurs
-# des niveaux à la manière des circuits (jaune, orange, bleu, rouge, noir), police Overpass, dessinée
-# d'après les panneaux routiers.
+# des circuits de blocs : numéros en marques de peinture, liste des voies en parcours balisé, police
+# Overpass, dessinée d'après les panneaux routiers.
 name: balisage
 label: Balisage
-description: Numéros peints comme des marques de sentier, liste des voies en parcours balisé, couleurs des circuits de blocs.
+description: Numéros peints comme des marques de sentier, liste des voies en parcours balisé.
 fonts:
   title: Overpass Balise
   body: Overpass
@@ -16,15 +15,16 @@ colors:
   muted: "#5d6a60"
   accent: "#d7362b"
   badge: "#1f2a24"
+  # couleurs standard des niveaux (themes/default), dans les tons du style
   bands:
-    "2": { bg: "#e4e5df", text: "#000000" }   # blanc (circuit enfants)
-    "3": { bg: "#f3d21f", text: "#000000" }   # jaune
-    "4": { bg: "#f08a24", text: "#000000" }   # orange
-    "5": { bg: "#2f6fb7", text: "#ffffff" }   # bleu
-    "6": { bg: "#d7362b", text: "#ffffff" }   # rouge
-    "7": { bg: "#1c1c1c", text: "#ffffff" }   # noir
-    "8": { bg: "#7a3e9d", text: "#ffffff" }   # violet
-    "9": { bg: "#3d1450", text: "#ffffff" }   # aubergine
+    "2": { bg: "#b9e067", text: "#000000" }   # vert pomme
+    "3": { bg: "#d9a8f0", text: "#000000" }   # lilas
+    "4": { bg: "#f3d21f", text: "#000000" }   # jaune
+    "5": { bg: "#1d8038", text: "#ffffff" }   # vert
+    "6": { bg: "#2f6fb7", text: "#ffffff" }   # bleu
+    "7": { bg: "#f08a24", text: "#000000" }   # orange
+    "8": { bg: "#a32420", text: "#ffffff" }   # bordeaux
+    "9": { bg: "#7a3e9d", text: "#ffffff" }   # violet
     "?": { bg: "#b9bcb4", text: "#000000" }   # inconnue
 lines:
   halo: "#ffffff"

@@ -15,16 +15,17 @@ colors:
   muted: "#5c6b7d"
   accent: "#1b2f4a"
   badge: "#f2c14e"
+  # couleurs standard des niveaux (themes/default), dans les tons du style
   bands:
-    "2": { bg: "#9ec5d9", text: "#000000" }   # ciel
-    "3": { bg: "#f2c14e", text: "#000000" }   # soleil
-    "4": { bg: "#e9a03b", text: "#000000" }   # ocre
-    "5": { bg: "#2f8a63", text: "#ffffff" }   # sapin
-    "6": { bg: "#d24a22", text: "#ffffff" }   # brique
-    "7": { bg: "#1b2f4a", text: "#ffffff" }   # nuit
-    "8": { bg: "#8a3b8f", text: "#ffffff" }   # prune
-    "9": { bg: "#3d1a40", text: "#ffffff" }
-    "?": { bg: "#c9c6bb", text: "#000000" }
+    "2": { bg: "#c5d98a", text: "#000000" }   # vert pomme
+    "3": { bg: "#cfb4e0", text: "#000000" }   # lilas
+    "4": { bg: "#f2c14e", text: "#000000" }   # jaune
+    "5": { bg: "#3a7a40", text: "#ffffff" }   # vert
+    "6": { bg: "#2c5f9e", text: "#ffffff" }   # bleu
+    "7": { bg: "#e07b39", text: "#000000" }   # orange
+    "8": { bg: "#8c2f2b", text: "#ffffff" }   # bordeaux
+    "9": { bg: "#6b3a86", text: "#ffffff" }   # violet
+    "?": { bg: "#c9c6bb", text: "#000000" }   # inconnue
 lines:
   halo: "#f3efe4"
 routes:

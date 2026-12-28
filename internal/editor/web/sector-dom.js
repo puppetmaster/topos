@@ -168,7 +168,7 @@ function syncSheetHead() {
   const r = selRoute();
   if (r) {
     const pill = h('span', { class: 'pill' + (r.ext ? ' border' : '') }, r.num || '?');
-    pill.style.background = r.ext ? '#fff' : (r.color || unknownBand().color); pill.style.color = r.ext ? r.color : (r.text || '#fff');
+    pill.style.background = r.ext ? '#fff' : routeBg(r); pill.style.color = r.ext ? r.color : (r.text || '#fff');
     if (r.ext) pill.style.borderColor = r.color;
     el.sheetTitle.replaceChildren(pill, h('b', { class: 'shname' }, r.name || tr('(sans nom)')), r.grade ? h('span', { class: 'shgrade' }, r.grade) : '');
   } else {

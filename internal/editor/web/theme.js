@@ -600,8 +600,8 @@ PAGES['topo-theme'] = async function themePage(key) {
     default: [tr('Classique'), tr('Titres manuscrits, couleurs vives, photos aux coins arrondis.')],
     sobre: [tr('Sobre'), tr('Une seule police, gris foncé au lieu des couleurs, photos à coins carrés ; pensé pour l\'impression.')],
     compact: [tr('Compact'), tr('Textes et marges resserrés, titres en bandeau ; plus de voies par page. Pour un topo de poche, choisissez aussi le format A5 (onglet Informations du topo).')],
-    balisage: [tr('Balisage'), tr('Numéros peints comme des marques de sentier, liste des voies en parcours balisé, couleurs des circuits de blocs.')],
-    relief: [tr('Relief'), tr('Courbes de niveau, teintes d\'altitude pour les niveaux, profil de la paroi et liste en légende de carte.')],
+    balisage: [tr('Balisage'), tr('Numéros peints comme des marques de sentier, liste des voies en parcours balisé.')],
+    relief: [tr('Relief'), tr('Courbes de niveau, couleurs adoucies, profil de la paroi et liste en légende de carte.')],
     affiche: [tr('Affiche'), tr('Photos en deux tons, grand bandeau de titre et son soleil, cotations dans de grands disques.')],
   };
   function styleCard() {
