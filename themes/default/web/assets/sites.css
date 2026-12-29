@@ -44,5 +44,32 @@
 .gc-bar { width: 100%; height: calc(var(--h) * .8%); min-height: 3px; border-radius: 4px 4px 0 0; }
 .gc-n { font-size: .78rem; color: var(--muted); line-height: 1.4; }
 .gc-band { font-weight: 700; font-size: .85rem; line-height: 1.6; }
+/* cotations et boussole dans l'en-tête quand la place le permet ; les fiches du dessous s'effacent alors */
+.hero-facts { display: none; }
+@media screen and (min-width: 60rem) and (min-height: 34rem) {
+  .site-hero .hero-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 2rem; align-items: end; }
+  /* posés sur l'image, sans cadre, comme le titre : texte blanc ombré, liseré clair autour des barres */
+  .hero-facts { display: flex; align-items: flex-end; gap: 2.4rem; }
+  .hero-fact { width: 16rem; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / .85), 0 0 10px rgb(0 0 0 / .5); }
+  .hero-fact .gc-n { color: #fff; font-weight: 600; }
+  .hero-fact .grade-cols { height: 9.5rem; justify-content: flex-end; }
+  .hero-fact .grade-cols li { max-width: 2.6rem; }
+  .hero-fact .gc-bar { box-shadow: 0 0 0 1.5px rgb(255 255 255 / .85), 0 2px 10px rgb(0 0 0 / .45); }
+  .hf-orient .compass { width: 7rem; height: 7rem; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .7)); }
+  .hf-orient .compass .cw { fill: #fff; opacity: .42; stroke: rgb(0 0 0 / .7); }
+  .hf-orient .compass .cw.on { fill: var(--ocre); opacity: 1; stroke: #fff; }
+  .hf-orient .compass .cw-ring { stroke: #fff; stroke-opacity: 1; stroke-width: 2.5; }
+  .hf-orient .compass .cw-hub, .hf-orient .compass .cw-l { fill: #fff; }
+  .hf-orient .compass .cw-l { font-size: 15px; }
+  .hf-orient .orients { font-size: 1.15rem; }
+  .hero-fact .orients .n { background: rgb(255 255 255 / .18); color: #fff; }
+  .hero-fact .orient-known { display: none; } /* le nombre de secteurs est déjà à côté du titre */
+  .hf-orient { display: none; }
+  .facts .fact-grades, .facts-grades { display: none; }
+}
+@media screen and (min-width: 75rem) and (min-height: 34rem) {
+  .hf-orient { display: block; width: auto; min-width: 11rem; }
+  .facts .fact-orient, .facts-stats { display: none; }
+}
 .site-hero + .wrap > .description { margin-bottom: 1rem; }
 @media print { .breadcrumb { display: none !important; } .site-hero { height: auto; color: inherit; } .site-hero .hero-bg { display: none; } }

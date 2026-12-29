@@ -15,6 +15,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   GPX proposé sur la page de la falaise.
 
 ### Modifié
+- Site : sur tablette en paysage et sur ordinateur, la répartition des cotations d'une falaise passe dans l'en-tête, à
+  droite ; l'orientation des secteurs l'y rejoint quand l'écran est assez large. Rien ne change sur téléphone.
 - Éditeur : la carte qui sert à choisir un point GPS est refaite pour le doigt et le stylet. Elle prend tout l'écran sur
   téléphone et tablette, le repère reste au centre et la carte glisse dessous, deux doigts zooment.
 
