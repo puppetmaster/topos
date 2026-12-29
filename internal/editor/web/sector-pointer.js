@@ -8,7 +8,8 @@
 // déplacer la vue) ; deux doigts = pincer pour zoomer ET déplacer la vue. Le geste à deux doigts n'écrit jamais rien.
 let lastTouch = false;
 
-const COARSE = () => lastTouch || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const coarseMQ = matchMedia('(pointer: coarse)');
+const COARSE = () => lastTouch || coarseMQ.matches;
 
 const tpts = new Map();
 
@@ -91,6 +92,12 @@ function startPtDrag(d, ev) {
   return { r, l, idxs, orig, partners, skip: new Set(partners.map(p => p.id + ':' + p.j)), p0: toNorm(d.ev) };
 }
 
+// Pendant un glisser, l'état de la page (enregistrement, aperçu) relit tout le secteur : cinq fois par seconde suffisent,
+// et une dernière fois au relâchement (endPointer).
+let statusT = 0;
+function dragStatus() { if (!statusT) statusT = setTimeout(() => { statusT = 0; updateStatus(); }, 200); }
+function endDragStatus() { if (statusT) { clearTimeout(statusT); statusT = 0; updateStatus(); } }
+
 function dragPoints(g, ev) {
   if (!g || !g.l || g.r !== selRoute() || g.r.line !== g.l) return;
   const [x, y] = toNorm(ev);
@@ -111,7 +118,7 @@ function dragPoints(g, ev) {
   const at = kk => [r4(g.orig[kk][0] + dx), r4(g.orig[kk][1] + dy)];
   g.idxs.forEach((i, kk) => { g.l.points[i] = at(kk); });
   for (const p of g.partners) if (p.line && p.line.points[p.j]) p.line.points[p.j] = at(p.kk);
-  scheduleSvg(); updateStatus();
+  scheduleSvg(); dragStatus();
 }
 
 // rectangle de sélection (Ctrl + glisser sur le fond) : tracé dans la zone de la photo, sélectionne au relâchement
@@ -155,6 +162,7 @@ function fractionOnLine(r, p) {
 function syncNameAt(r) { const i = $('#f-nameat'); if (i && r.line.name_at) i.value = r.line.name_at; }
 
 const endPointer = ev => {
+  endDragStatus();
   if (S.mode === 'annot' && AN && AN.up()) { down = null; return; }
   el.stage.classList.remove('panning');
   const d = down; down = null;
@@ -410,7 +418,7 @@ function initPointer() {
       const r = curRef(); if (!r) return;
       const [x, y] = toNorm(ev);
       r.transform = [r4(down.t0[0] + x - down.p0[0]), r4(down.t0[1] + y - down.p0[1]), down.t0[2], down.t0[3]];
-      applyRef(); renderRefPanel(); updateStatus();
+      applyRef(); renderRefPanel(); dragStatus();
     } else if (down.type === 'handle') {
       dragHandle(down.h, ev);
     } else if (down.type === 'pt') {
@@ -420,7 +428,7 @@ function initPointer() {
       if (!st || !st.points[down.sj]) return;
       const [x, y] = toNorm(ev);
       st.points[down.sj] = [r4(clamp01(x)), r4(clamp01(y))];
-      scheduleSvg(); updateStatus();
+      scheduleSvg(); dragStatus();
     } else if (down.type === 'free') {
       freeMove(down, ev);
     } else if (down.type === 'rect') {
@@ -429,25 +437,25 @@ function initPointer() {
       const r = route(down.id); if (!r || !r.line) return;
       const [x, y] = toNorm(ev);
       r.line.label = [r4(clamp01(x)), r4(clamp01(y))];
-      scheduleSvg(); updateStatus();
+      scheduleSvg(); dragStatus();
     } else if (down.type === 'recall') { // étiquette de rappel : glisse le long du tracé
       const r = route(down.id); if (!r || !r.line || !r.line.labels) return;
       const f = fractionOnLine(r, toNorm(ev));
-      if (f != null) { r.line.labels[down.idx] = Math.round(Math.max(0.02, Math.min(0.98, f)) * 100) / 100; scheduleSvg(); updateStatus(); if (el.recallPaint && S.sel === r.id && $('#f-recalls')) el.recallPaint(); }
+      if (f != null) { r.line.labels[down.idx] = Math.round(Math.max(0.02, Math.min(0.98, f)) * 100) / 100; scheduleSvg(); dragStatus(); if (el.recallPaint && S.sel === r.id && $('#f-recalls')) el.recallPaint(); }
     } else if (down.type === 'ntag') {
       const r = route(down.id); if (!r || !r.line) return;
       const f = fractionOnLine(r, toNorm(ev));
-      if (f != null) { r.line.name_at = r4(Math.max(0.05, Math.min(0.95, f))); scheduleSvg(); updateStatus(); syncNameAt(r); }
+      if (f != null) { r.line.name_at = r4(Math.max(0.05, Math.min(0.95, f))); scheduleSvg(); dragStatus(); syncNameAt(r); }
     } else if (down.type === 'gtag') {
       const r = route(down.id); if (!r || !r.line) return;
       const [x, y] = toNorm(ev);
       r.line.grade_pos = [r4(clamp01(x)), r4(clamp01(y))];
-      scheduleSvg(); updateStatus();
+      scheduleSvg(); dragStatus();
     } else if (down.type === 'pltag') {
       const r = route(down.id); if (!r || !r.line) return;
       const [x, y] = toNorm(ev);
       r.line.pitch_pos = { ...(r.line.pitch_pos || {}), [down.pitch]: [r4(clamp01(x)), r4(clamp01(y))] };
-      scheduleSvg(); updateStatus();
+      scheduleSvg(); dragStatus();
     }
   });
   el.stage.addEventListener('pointerup', endPointer);

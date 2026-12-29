@@ -29,7 +29,7 @@ func TestTypes(t *testing.T) {
 }
 
 func TestSprite(t *testing.T) {
-	svg := SpriteSVG()
+	svg := "<svg>" + Symbols() + "</svg>"
 	if err := xml.Unmarshal([]byte(svg), new(struct{})); err != nil {
 		t.Fatalf("SVG mal formé : %v", err)
 	}

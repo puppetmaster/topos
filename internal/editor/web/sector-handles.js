@@ -41,7 +41,7 @@ function dragHandle(d, ev) {
     S.local = { id: d.r.id, key: lineKey(l), segs: d.segs, d: segsD(d.segs) };
     S.dragHandle = true;
   }
-  scheduleSvg(); updateStatus();
+  scheduleSvg(); dragStatus();
 }
 
 

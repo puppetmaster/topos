@@ -237,7 +237,7 @@ try {
   await P.ev(`(()=>{const s=document.querySelector('.annotbar select'); s.value='arbre'; s.dispatchEvent(new Event('change'));})()`);
   await at(0.6, 0.1);
   ok('relais posé : arbre', await P.ev(`JSON.stringify(${AL}.at(-1))`) === JSON.stringify({ kind: 'belay', belay: 'arbre', at: [0.6, 0.1], size: 1 }), await P.ev(`JSON.stringify(${AL}.at(-1))`));
-  ok('relais dessiné par le symbole des relais', await P.ev(`!!document.querySelector('#ov use[href="/_edit/belays.svg#bel-arbre"]')`));
+  ok('relais dessiné par le symbole des relais', await P.ev(`!!document.querySelector('#ov use[href="#bel-arbre"]')`));
   const pathIdx = await P.ev(`${AL}.findIndex(a=>a.kind==='path')`);
   await P.ev(`AN.select(${pathIdx})`); await sleep(150);
   await P.click('#f-annots .answatch[title="vert"]'); await sleep(150);

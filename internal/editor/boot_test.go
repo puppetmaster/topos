@@ -32,7 +32,7 @@ func TestEditPageBoot(t *testing.T) {
 	if !strings.Contains(out, `<div id="app"><div class="boot"`) || !strings.Contains(out, "Chargement…") {
 		t.Error("edit.html sans écran de chargement dans #app")
 	}
-	if !strings.Contains(out, `href="/_edit/boot.css"`) {
+	if !strings.Contains(out, `href="/_edit/boot.css?v=`) {
 		t.Error("edit.html sans boot.css")
 	}
 }

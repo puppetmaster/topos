@@ -76,6 +76,8 @@ function scheduleZoomSvg() {
   el.stage.classList.add('zooming');
   zoomSvgT = setTimeout(redraw, 150);
 }
+// le zoom est fini (animation de la vue) : plus de couche ni de rendu en attente, l'appelant redessine
+function endZoomSvg() { clearTimeout(zoomSvgT); el.stage.classList.remove('zooming'); }
 
 // Gros plan : le symbole d'un relais, qui grossit avec la photo, cacherait le bout du tracé qu'on ajuste. Pendant qu'on
 // trace (outils Tracer et Relais, poignée tenue), dès qu'on a zoomé et qu'il dépasse BELAY_MAX pixels à l'écran, un point
@@ -121,7 +123,9 @@ const fontsKey = () => (document.fonts ? document.fonts.status : '');
 const routeMemo = new Map();
 
 function renderSvg() {
-  syncBelayBox(); syncCtxBar(); syncShared();
+  syncBelayBox(); syncCtxBar();
+  const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
+  syncShared(others);
   svgScale = S.view.s;
   if (!photo()) { el.ov.replaceChildren(); return; }
   if (S.hideLines) { // H : seuls les tracés, pastilles et cotations disparaissent ; les annotations restent
@@ -135,7 +139,6 @@ function renderSvg() {
   const sel = S.sel;
   const out = [], tags = [], top = [], leaders = [];
   const selSet = new Set(S.selPts), tool = S.tool && S.tool.preview ? S.tool : null;
-  const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
   // voies des secteurs voisins (S.borders) : dessinées comme les autres, en tirets, sans cotation ni relais
   const routes = S.routes.concat(borders()).filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
   routes.sort((a, b) => Number(a.id === sel) - Number(b.id === sel));
@@ -472,10 +475,10 @@ function otherPoints(selId) {
 }
 
 // indication « partagé avec … » et bouton « Déplacer ensemble » : visibles si un nœud sélectionné est confondu avec un nœud d'une autre voie
-function syncShared() {
+function syncShared(pts) {
   const r = selRoute(), l = r && r.line, nums = [];
   if (l && l.photo === S.photoId && S.selPts.length && photo() && !S.hideLines && !S.tool) {
-    const others = otherPoints(r.id), seen = new Set();
+    const others = pts || otherPoints(r.id), seen = new Set();
     for (const i of S.selPts) for (const o of others.get(ptKey(l.points[i] || [])) || []) if (!seen.has(o.r.id)) { seen.add(o.r.id); nums.push(o.r.num); }
   }
   el.sharedGrp.hidden = !nums.length;
