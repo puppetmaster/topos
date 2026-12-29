@@ -54,11 +54,11 @@ type Data struct {
 	CoverArt []Panorama `json:"cover_art"`
 	// CoverDesign : couverture faite d'une image (sans rien écrit dessus) et des textes composés dans
 	// l'éditeur ; absente : couverture générée (CoverArt, titre sur un cartouche).
-	CoverDesign *CoverData   `json:"cover_design,omitempty"`
-	Panorama    *Panorama    `json:"panorama"`
-	Intro       string       `json:"intro"`
-	Authors     []Credit     `json:"authors"`
-	Openers     []string     `json:"openers"`
+	CoverDesign *CoverData `json:"cover_design,omitempty"`
+	Panorama    *Panorama  `json:"panorama"`
+	Intro       string     `json:"intro"`
+	Authors     []Credit   `json:"authors"`
+	Openers     []string   `json:"openers"`
 	// OpenerStats : les mêmes, avec leurs chiffres (fiches de la page de présentation).
 	OpenerStats []OpenerStat `json:"opener_stats"`
 	Sectors     []Sector     `json:"sectors"`
