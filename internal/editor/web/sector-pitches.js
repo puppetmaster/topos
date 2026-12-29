@@ -310,6 +310,9 @@ function syncCalc() {
   if (cc.unknown.length) { // rangs pas encore connus : on les demande, puis on recalcule
     Promise.all(cc.unknown.map(pi => fetchGrade(pi.grade).catch(() => null))).then(() => { if (selRoute() === r && !calcOf(r).unknown.some(pi => grades.get(pi.grade) === undefined)) syncCalc(); });
   }
+  // cotation laissée vide : la case montre en gris celle qui sera affichée (la plus dure des longueurs)
+  const own = $('#f-grade');
+  if (own) own.placeholder = list.length >= 2 && cc.grade ? cc.grade : '';
   const parts = [];
   if (list.length >= 2 && cc.grade && cc.grade !== r.grade) parts.push(h('span', { class: 'calcitem' }, tr('{0} (max des longueurs)', cc.grade),
     h('button', { class: 'btn sm', id: 'f-use-grade', type: 'button', onclick: () => useCalc(r, 'grade') }, tr('Utiliser'))));
@@ -490,7 +493,7 @@ function bigwall(r) {
     return h('div', { class: 'bwcard' + (i < off ? ' common' : '') + (S.pitchSel === pi.pid ? ' sel' : ''), 'data-pid': pi.pid, 'data-n': i + 1, 'data-pitch': i, tabindex: -1,
       onfocusin: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); }, onclick: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); } },
       h('div', { class: 'bwline' },
-        P > 1 ? sortHandle(tr('la longueur ') + (i + 1)) : null,
+        P > 1 ? sortHandle(tr('la longueur ') + (i + 1)) : h('span'), // une seule longueur : la colonne reste, vide
         h('span', { class: 'pitchn' }, 'L' + (i + 1)),
         h('span', { class: 'pitchg' }, badge, gin),
         num('f-pitch-len', tr('Mètres'), 'm', 'length', 5000),

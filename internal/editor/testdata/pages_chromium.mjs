@@ -184,6 +184,8 @@ try {
   if (await P.ev(`!document.querySelector('#f-bigwall').open`)) await P.click('#f-bigwall > summary');
   await sleep(200);
   await P.click('#f-pitch-add'); await P.settle();
+  const gw = await P.ev(`(() => { const i = document.querySelector('.f-pitch-grade'), w = Math.round(i.getBoundingClientRect().width), v = i.value; i.value = '6c+/7a'; const r = [w, i.scrollWidth, i.clientWidth]; i.value = v; return r; })()`);
+  ok('grande voie : la case de cotation d\'une longueur garde la place de « 6c+/7a »', gw[0] > 0 && gw[1] <= gw[2], gw.join());
   const cards = () => P.ev(`document.querySelectorAll('.bwcard').length`);
   const c1 = await cards();
   ok('longueur ajoutée', c1 >= 1, String(c1));
