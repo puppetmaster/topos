@@ -547,7 +547,7 @@ var pdfLabels = map[string]string{
 	"index":     i18n.K("Index des voies"),
 	"license":   i18n.K("Document sous licence"),
 	"made_with": i18n.K("Réalisé avec"),
-	"openers":   i18n.K("Les voies ont été ouvertes par :"),
+	"openers":   i18n.K("Les voies ont été ouvertes par"),
 	"page":      i18n.K("p."),
 	"parts":     i18n.K("Sous-secteurs"),
 	"photo":     i18n.K("Photo"),
