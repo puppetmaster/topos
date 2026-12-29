@@ -174,8 +174,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 	for _, a := range t.CreditedAuthors() {
 		d.Authors = append(d.Authors, Credit{Role: a.Role, Names: append([]string{}, a.Names...)})
 	}
+	d.Openers = append(d.Openers, t.OpenerCredits()...)
 	for _, o := range t.OpenerStats() {
-		d.Openers = append(d.Openers, o.Name)
 		st := OpenerStat{Name: o.Name, Routes: o.Routes, Sectors: o.Sectors, Range: o.Easiest, Histogram: []HistBar{}}
 		if o.Hardest != o.Easiest {
 			st.Range += " – " + o.Hardest

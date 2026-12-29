@@ -36,6 +36,7 @@ func TestOpenerStats(t *testing.T) {
 	topo := &Topo{System: sys, Sites: []*Site{{Sectors: []*Sector{
 		{Routes: []*Route{rt("7a+", "Jean Dupont"), rt("5b", "J. Dupont", "Jean Dupont (2022)"), rt("?", "Jean Dupont", "Anne Roux")}},
 		{Routes: []*Route{rt("4c", "Jean Dupond")}},
+		{Routes: []*Route{{Status: "project", Openers: []string{"Anne Roux", "Paul Seul"}, Parsed: rt("9a").Parsed}}}, // projets : non comptés
 	}}}}
 	got := topo.OpenerStats()
 	if len(got) != 2 || got[0].Name != "Jean Dupont" || got[1].Name != "Anne Roux" {

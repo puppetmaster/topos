@@ -2,6 +2,7 @@ package model
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -226,8 +227,8 @@ type OpenerStat struct {
 	Easiest, Hardest string
 }
 
-// OpenerStats : les ouvreurs de OpenerCredits, dans le même ordre, avec leurs chiffres. Une voie ouverte à plusieurs
-// compte pour chacun.
+// OpenerStats : les ouvreurs de OpenerCredits avec leurs chiffres, par nombre de voies décroissant. Une voie ouverte à
+// plusieurs compte pour chacun ; un projet n'est pas encore ouvert : il ne compte pas, et qui n'a que des projets n'y est pas.
 func (t *Topo) OpenerStats() []OpenerStat {
 	counts := map[string]int{}
 	for _, s := range t.AllSectors() {
@@ -250,6 +251,9 @@ func (t *Topo) OpenerStats() []OpenerStat {
 	for _, s := range t.AllSectors() {
 		inSector := map[int]bool{}
 		for _, r := range s.Routes {
+			if r.IsProject() {
+				continue
+			}
 			inRoute := map[int]bool{}
 			for _, o := range r.Openers {
 				i, ok := who[o]
@@ -285,5 +289,7 @@ func (t *Topo) OpenerStats() []OpenerStat {
 			st.Easiest, st.Hardest = lo.Parsed.Raw, hi.Parsed.Raw
 		}
 	}
+	stats = slices.DeleteFunc(stats, func(o OpenerStat) bool { return o.Routes == 0 })
+	slices.SortStableFunc(stats, func(a, b OpenerStat) int { return b.Routes - a.Routes })
 	return stats
 }

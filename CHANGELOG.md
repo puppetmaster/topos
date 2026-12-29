@@ -16,7 +16,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   de page. La page de la liste ne garde qu'un petit sens interdit à côté du nom du secteur.
 - PDF : les titres du thème par défaut perdent leurs traits. Ils se remettent dans Apparence (titres « Filets »).
 - PDF : chaque ouvreur a sa petite fiche sur la page de présentation, avec son nombre de voies et de secteurs, ses cotations
-  extrêmes et la répartition par niveau.
+  extrêmes et la répartition par niveau. Les projets ne comptent pas.
 
 ### Corrigé
 - PDF : un topo nommé « Les topos de… » ne s'intitule plus « Topo de Les topos de… ».

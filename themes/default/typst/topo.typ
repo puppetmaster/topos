@@ -1394,7 +1394,7 @@
     align(center, block(width: 88%, text(size: 9pt * k, style: "italic", md(data.intro))))
     v(4mm * k)
   }
-  let openers = if data.openers.len() > 0 {
+  let openers = if data.opener_stats.len() > 0 {
     // une petite fiche par ouvreur : nom dans l'écriture des titres, voies, secteurs, cotations extrêmes et répartition par
     // niveau. Les fiches gardent la place du reste de la page (panorama, crédits) : au-delà, les ouvreurs suivants, qui ont le
     // moins de voies, sont nommés dessous.

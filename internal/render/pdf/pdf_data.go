@@ -59,7 +59,7 @@ type Data struct {
 	Intro       string     `json:"intro"`
 	Authors     []Credit   `json:"authors"`
 	Openers     []string   `json:"openers"`
-	// OpenerStats : les mêmes, avec leurs chiffres (fiches de la page de présentation).
+	// OpenerStats : leurs chiffres, projets non comptés (fiches de la page de présentation).
 	OpenerStats []OpenerStat `json:"opener_stats"`
 	Sectors     []Sector     `json:"sectors"`
 	Index       []IndexEntry `json:"index"`
