@@ -3,6 +3,7 @@ package editor
 import (
 	"github.com/puppetmaster/topos/internal/i18n"
 
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/grade"
@@ -286,7 +288,8 @@ func (s *scope) handleThemeFont(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(b)
+	w.Header().Set("ETag", `"`+contentTag(b)+`"`) // déjà reçue (plusieurs centaines de Ko) : 304
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 }
 
 type belayChoice struct {

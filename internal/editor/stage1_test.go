@@ -580,14 +580,11 @@ func TestBelayTypesAPI(t *testing.T) {
 	}
 }
 
-func TestBelaySpriteServed(t *testing.T) {
+// Les symboles des relais sont dans la page de l'éditeur : aucune requête quand un tracé est redessiné.
+func TestBelaySymbolsInEditPage(t *testing.T) {
 	s, _ := newTestServer(t)
-	w := do(s, "GET", "/_edit/belays.svg", nil, "")
-	if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "image/svg+xml") || !strings.Contains(w.Body.String(), `id="bel-rappel"`) {
-		t.Fatalf("sprite : %d %s %.80s", w.Code, w.Header().Get("Content-Type"), w.Body)
-	}
-	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'self'") {
-		t.Error("CSP absente du sprite")
+	if b := do(s, "GET", "/edit", nil, "").Body.String(); !strings.Contains(b, `<symbol id="bel-rappel"`) {
+		t.Error("symboles des relais absents de la page")
 	}
 }
 

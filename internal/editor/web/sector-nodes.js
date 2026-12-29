@@ -4,8 +4,6 @@
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initNodes(), appelée par editorPage()
    dans l'ordre des fichiers. */
 
-const BELAY_SPRITE = '/_edit/belays.svg#bel-';
-
 // Map point -> type ('' = défaut du thème), relais final compris
 function relayTypes(l) {
   const m = new Map();
@@ -306,10 +304,11 @@ function loadTitleFont() {
   for (const face of f.faces || []) {
     try {
       const ff = new FontFace('tftitle', 'url("' + face.url + '")', { weight: String(face.weight), style: face.italic ? 'italic' : 'normal' });
-      document.fonts.add(ff);
-      ff.load().then(() => { textCache.clear(); scheduleSvg(); }, () => {});
+      document.fonts.add(ff); // chargée si la page s'en sert
     } catch (e) { /* police de repli */ }
   }
+  // la photo n'écrit et ne mesure (titleMetrics) qu'en gras : seule cette graisse est demandée d'avance (400 Ko chacune)
+  document.fonts.load('700 16px "tftitle"').then(() => { textCache.clear(); scheduleSvg(); }, () => {});
 }
 
 // mesures d'un texte en gras dans la police des titres (largeur, hauteur de capitale), en pixels pour une taille donnée

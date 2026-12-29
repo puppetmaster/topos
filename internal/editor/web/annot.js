@@ -261,7 +261,7 @@ function annotLayer(list, W, H, k, opt) {
     } else if (a.kind === 'belay' && a.at) {
       const d = Math.max(0.03 * W, 10 * k) * (a.size || 1), [x, y] = px(a.at);
       if (isSel) marks.push(sv('circle', { cx: x, cy: y, r: d * 0.66, fill: 'none', stroke: '#2b7cff', 'stroke-width': 3 * k, 'pointer-events': 'none' }));
-      marks.push(sv('use', { ...data, href: '/_edit/belays.svg#bel-' + a.belay, x: x - d / 2, y: y - d / 2, width: d, height: d }));
+      marks.push(sv('use', { ...data, href: BELAY_SPRITE + a.belay, x: x - d / 2, y: y - d / 2, width: d, height: d }));
       // zone de prise : le symbole vient d'un sprite externe, sans prise tant qu'il n'est pas chargé ni sur ses vides
       if (data['data-an'] != null) marks.push(sv('rect', { ...data, x: x - d / 2, y: y - d / 2, width: d, height: d, fill: 'transparent' }));
     } else if (a.kind === 'text' && a.at) {
@@ -829,7 +829,7 @@ function annotLabel(a) {
 function annotIcon(a, sprite) {
   const box = { class: 'anico', width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' };
   if (a.kind === 'picto') return sv('svg', box, sv('use', { href: (sprite || '/_edit/pictos.svg') + '#pic-' + a.picto }));
-  if (a.kind === 'belay') return sv('svg', box, sv('use', { href: '/_edit/belays.svg#bel-' + a.belay }));
+  if (a.kind === 'belay') return sv('svg', box, sv('use', { href: BELAY_SPRITE + a.belay }));
   if (a.kind === 'text') return sv('svg', box, sv('text', { x: 12, y: 18, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: annotColor(a) === '#ffffff' ? 'currentColor' : annotColor(a) }, 'T'));
   if (a.kind === 'zone') return sv('svg', box, sv('path', { d: 'M4 6L18 3L21 17L7 21Z', fill: a.fill === 'teinte' ? annotColor(a) : 'none', 'fill-opacity': 0.3, stroke: annotColor(a), 'stroke-width': 2, 'stroke-dasharray': '3 2' }), a.fill ? null : sv('path', { d: 'M8 17L16 7M11 18L18 10', stroke: annotColor(a), 'stroke-width': 1.5 }));
   const st = a.style || 'sentier';

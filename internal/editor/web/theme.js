@@ -407,7 +407,6 @@ PAGES['topo-theme'] = async function themePage(key) {
   }
 
   // type de relais par défaut : les relais que la voie ne précise pas (line.belays, line.top)
-  const BELAY_SPRITE = '/_edit/belays.svg#bel-';
   function belayCard() {
     const sel = h('select', { 'aria-label': tr('Type de relais par défaut'), disabled: readOnly(), onchange: () => { F.belay.default = sel.value; changed(true); } },
       meta.belays.map(b => h('option', { value: b.id, selected: b.id === F.belay.default }, tr(b.label))));

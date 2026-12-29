@@ -585,7 +585,7 @@ try {
   ok('carte : Échap ferme sans rien changer', await P.ev(`!document.querySelector('#gmap') && document.querySelector('input[aria-label="Pied de la falaise"]').value===''`));
   await P.send('Fetch.disable');
   // boîte à outils de l'éditeur du panorama : un clic choisit l'outil, le suivant pose
-  await P.ev(`window.__pano = null, annotPanoramaDialog('/_edit/belays.svg', []).then(r => { window.__pano = r; }), 0`);
+  await P.ev(`window.__pano = null, annotPanoramaDialog('/_edit/pictos.svg', []).then(r => { window.__pano = r; }), 0`);
   await P.waitFor(`!!document.querySelector('.anpal [data-tool="picto:sapin"]')`);
   await P.ev(`(() => { const im = document.querySelector('.anstage img'); im.style.height = '300px'; })()`);
   await P.click('.anpal [data-tool="picto:sapin"]'); await P.click('.anstage');

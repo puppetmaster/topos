@@ -50,6 +50,10 @@ function sv(tag, attrs, ...kids) {
   return el;
 }
 
+// Symboles des relais : inclus dans la page (editPage, boot.go). Pris dans un fichier à part, chacun redemandait ce fichier
+// au serveur à chaque nouveau dessin du tracé.
+const BELAY_SPRITE = '#bel-';
+
 // Contexte : le topo dont l'application parle (CTX.topo : identifiant d'un topo, ou « _<site> » : topo provisoire
 // d'un site qu'aucun topo n'utilise). Tout appel /api/… (sauf l'espace de travail, la bibliothèque et les images
 // d'aperçu) est automatiquement préfixé par /api/t/<topo>/… : les pages ne connaissent que les anciennes adresses.
