@@ -9,11 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.32.0] - 2026-12-29
+
 ### Ajouté
 - Site : météo du jour et conditions de grimpe, sur la page de chaque falaise et de chaque secteur. Une note sur 10 d'après
   le séchage du rocher, l'adhérence, le confort et le temps, le meilleur moment de la journée, les jours suivants, et les
   heures de soleil sur la paroi d'un secteur orienté. À activer dans les informations du topo (« Météo ») ; le navigateur du
-  visiteur interroge alors Open-Meteo. Format 11.
+  visiteur interroge alors Open-Meteo. Format 11 : un topo où la météo est activée ne s'ouvre plus avec une version plus
+  ancienne de croquis.
 
 ## [0.31.1] - 2026-12-29
 
@@ -1429,7 +1432,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.31.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/puppetmaster/topos/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/puppetmaster/topos/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/puppetmaster/topos/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/puppetmaster/topos/compare/v0.30.0...v0.30.1
