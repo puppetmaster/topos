@@ -12,8 +12,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Modifié
 - PDF : sur une page de photo seule, le nom du secteur est au-dessus de la photo. Il était écrit dessus et y couvrait des
   relais. La photo est un peu réduite quand elle remplissait la page.
-- PDF : une interdiction tient sur une ligne rouge sous le titre, avec le sens interdit, au lieu d'un grand bandeau.
-- PDF : les ouvreurs sont mis en valeur sur la page de présentation, en grand et dans l'écriture des titres.
+- PDF : une interdiction tient sur une ligne rouge sous la photo, avec le sens interdit, au lieu d'un grand bandeau en haut
+  de page. La page de la liste ne garde qu'un petit sens interdit à côté du nom du secteur.
+- PDF : les titres du thème par défaut perdent leurs traits. Ils se remettent dans Apparence (titres « Filets »).
+- PDF : chaque ouvreur a sa petite fiche sur la page de présentation, avec son nombre de voies et de secteurs, ses cotations
+  extrêmes et la répartition par niveau.
 
 ### Corrigé
 - PDF : un topo nommé « Les topos de… » ne s'intitule plus « Topo de Les topos de… ».

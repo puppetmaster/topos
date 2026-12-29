@@ -10,7 +10,7 @@ import (
 // Disposition de la liste des voies et traits du style : classic et pastilles carrées par défaut, ceux de
 // chaque variante embarquée ; valeur inconnue refusée (thème et surcharge de l'éditeur).
 func TestRouteLayout(t *testing.T) {
-	for name, want := range map[string][3]string{"default": {"classic", "square", "rule"}, "sobre": {"classic", "square", ""},
+	for name, want := range map[string][3]string{"default": {"classic", "square", "plain"}, "sobre": {"classic", "square", ""},
 		"compact": {"classic", "square", ""}, "balisage": {"trail", "blaze", "trail"}, "relief": {"legend", "ring", "map"},
 		"affiche": {"poster", "disc", "poster"}} {
 		th, err := Load(t.TempDir(), name, false)

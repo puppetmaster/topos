@@ -35,7 +35,7 @@ func TestVariants(t *testing.T) {
 		t.Errorf("sobre : %+v %+v", th.Fonts, th.PDF)
 	}
 	def, _ := Defaults()
-	if p := def.PDF; p.Scale != 1 || p.Margin != 12 || p.Corners != 4.5 || p.Titles != "rule" || p.Footer != "pages" {
+	if p := def.PDF; p.Scale != 1 || p.Margin != 12 || p.Corners != 4.5 || p.Titles != "plain" || p.Footer != "pages" {
 		t.Errorf("défauts : %+v", p)
 	}
 	if IsVariant("default") || IsVariant("") || IsVariant("../default") || !IsVariant("compact") {

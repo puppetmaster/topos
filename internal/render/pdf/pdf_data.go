@@ -59,6 +59,8 @@ type Data struct {
 	Intro       string       `json:"intro"`
 	Authors     []Credit     `json:"authors"`
 	Openers     []string     `json:"openers"`
+	// OpenerStats : les mêmes, avec leurs chiffres (fiches de la page de présentation).
+	OpenerStats []OpenerStat `json:"opener_stats"`
 	Sectors     []Sector     `json:"sectors"`
 	Index       []IndexEntry `json:"index"`
 	// Sites : présent seulement pour un topo à plusieurs sites (absent avec un
@@ -249,6 +251,15 @@ type Band struct {
 	Key   string `json:"key"`
 	Color string `json:"color"`
 	Text  string `json:"text"`
+}
+
+// OpenerStat : la fiche d'un ouvreur (voir model.OpenerStat). Range : « 4c – 8a », vide sans voie cotée.
+type OpenerStat struct {
+	Name      string    `json:"name"`
+	Routes    int       `json:"routes"`
+	Sectors   int       `json:"sectors"`
+	Range     string    `json:"range"`
+	Histogram []HistBar `json:"histogram"`
 }
 
 // Panorama image d'ensemble.

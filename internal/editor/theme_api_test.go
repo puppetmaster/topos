@@ -572,7 +572,7 @@ func ptr[T any](v T) *T { return &v }
 func TestThemePDFStyleAndBase(t *testing.T) {
 	s, dir := newTestServer(t)
 	m := getTheme(t, s)
-	if m["base"] != "" || len(m["variants"].([]any)) < 3 || m["effective"].(map[string]any)["pdf"].(map[string]any)["titles"] != "rule" {
+	if m["base"] != "" || len(m["variants"].([]any)) < 3 || m["effective"].(map[string]any)["pdf"].(map[string]any)["titles"] != "plain" {
 		t.Fatalf("état initial : base %v variantes %v", m["base"], m["variants"])
 	}
 	if w := do(s, "POST", "/api/theme", nil, themeBody(m, `{"base":"compact","pdf":{"margin":10}}`)); w.Code != 200 {

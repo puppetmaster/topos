@@ -92,7 +92,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL, Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
 		RouteLayout: rc.Theme.RouteLayout(), Look: rc.Theme.Look,
-		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
+		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, OpenerStats: []OpenerStat{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
@@ -174,7 +174,17 @@ func BuildData(rc *render.Context) (*Data, error) {
 	for _, a := range t.CreditedAuthors() {
 		d.Authors = append(d.Authors, Credit{Role: a.Role, Names: append([]string{}, a.Names...)})
 	}
-	d.Openers = append(d.Openers, t.OpenerCredits()...)
+	for _, o := range t.OpenerStats() {
+		d.Openers = append(d.Openers, o.Name)
+		st := OpenerStat{Name: o.Name, Routes: o.Routes, Sectors: o.Sectors, Range: o.Easiest, Histogram: []HistBar{}}
+		if o.Hardest != o.Easiest {
+			st.Range += " – " + o.Hardest
+		}
+		for _, h := range o.Bands {
+			st.Histogram = append(st.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), rc.Theme.BandText(h.Band), h.Count})
+		}
+		d.OpenerStats = append(d.OpenerStats, st)
+	}
 
 	siteRank := map[string]int{}
 	for si, st := range t.Sites {
