@@ -1409,20 +1409,56 @@ details.sect details.sect { border-top-style: dashed; }
 
 /* ---------- carte « Choisir sur la carte… » (geomap.js) ---------- */
 .geobtns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
-.gmap { position: relative; height: min(24rem, 60dvh); overflow: hidden; border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface2); cursor: crosshair; touch-action: none; user-select: none; }
+.gmap { position: relative; height: min(30rem, 62dvh); overflow: hidden; border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface2); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .gmap.dragging { cursor: grabbing; }
-.gmap .gm-tiles, .gmap .gm-pins { position: absolute; inset: 0; }
+.gmap.drawing { cursor: crosshair; }
+.gmap .gm-world, .gmap .gm-tiles, .gmap .gm-over { position: absolute; inset: 0; }
+.gmap .gm-over { pointer-events: none; }
+.gmap .gm-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .gmap .gm-tile { position: absolute; left: 0; top: 0; width: 256px; height: 256px; max-width: none; pointer-events: none; }
 .gmap .gm-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-.gmap .gm-pin::before { content: ''; position: absolute; left: -9px; top: -24px; width: 18px; height: 18px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .5); }
-.gmap .gm-pick::before { background: #d40000; }
-.gmap .gm-near::before { background: #5a6270; width: 12px; height: 12px; left: -6px; top: -16px; }
-.gmap .gm-cross { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; pointer-events: none; opacity: .55;
+.gmap .gm-pin::before { content: ''; position: absolute; left: -6px; top: -16px; width: 12px; height: 12px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; background: #2f4a6d; box-shadow: 0 1px 3px rgb(0 0 0 / .5); }
+.gmap .gm-lab { position: absolute; top: 4px; left: 0; transform: translateX(-50%); padding: 0 .35rem; border-radius: 4px; background: rgb(255 255 255 / .88); color: #222; font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* repère à viser : sa pointe est au centre ; il se soulève tant que la carte bouge */
+.gmap .gm-aim { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.gmap .gm-aim::after { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #111; box-shadow: 0 0 0 2px rgb(255 255 255 / .85); }
+.gmap .gm-aim::before { content: ''; position: absolute; left: -14px; top: -36px; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 3px solid #fff; background: #8a8f98; box-shadow: 0 2px 5px rgb(0 0 0 / .5); transition: translate .12s; }
+.gmap .gm-aim.gm-pick::before { background: #d40000; }
+.gmap.aiming .gm-aim::before { translate: 0 -10px; }
+.gmap .gm-cross { display: none; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; pointer-events: none; opacity: .6;
   background: linear-gradient(#000, #000) center / 2px 100% no-repeat, linear-gradient(#000, #000) center / 100% 2px no-repeat; }
-.gmap .gm-zoom { position: absolute; right: var(--s2); top: var(--s2); display: flex; flex-direction: column; gap: 2px; }
-.gmap .gm-zoom .btn { min-width: 2rem; font-weight: 700; }
+.gmap.drawing:focus-visible .gm-cross { display: block; } /* au clavier, Entrée ajoute un point ici */
+.gmap .gm-trail { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.gmap .gt-halo { stroke: #fff; stroke-width: 8; stroke-opacity: .85; }
+.gmap .gt-line { stroke: #c2185b; stroke-width: 4; }
+.gmap .gt-new { stroke-opacity: .7; }
+.gmap .gt-pt { fill: #fff; stroke: #c2185b; stroke-width: 2.5; }
+.gmap .gt-pt.on { fill: #ffd54a; stroke: #111; }
+.gmap .gt-start, .gmap .gt-end { stroke: #fff; stroke-width: 1.5; pointer-events: none; }
+.gmap .gt-start { fill: #1b7f3b; }
+.gmap .gt-end { fill: #d40000; }
+.gmap .gm-zoom { position: absolute; right: var(--s2); top: var(--s2); display: flex; flex-direction: column; gap: var(--s2); }
+.gmap .gm-zoom .btn { width: 44px; height: 44px; justify-content: center; padding: 0; font-size: 22px; font-weight: 700; background: var(--surface); box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
 .gmap .gm-attr { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: 11px; background: rgb(255 255 255 / .8); color: #333; }
 .gmap .gm-attr a { color: #1a62a4; }
+.gm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+.gm-modes { display: inline-flex; }
+.gm-modes .btn { border-radius: 0; }
+.gm-modes .btn:first-child { border-radius: var(--r) 0 0 var(--r); }
+.gm-modes .btn:last-child { border-radius: 0 var(--r) var(--r) 0; margin-left: -1px; }
+.modal.mapdlg .box { width: min(56rem, 100%); max-width: none; max-height: calc(100dvh - 2rem); }
+/* téléphone et tablette : la carte prend tout l'écran, les boutons restent en vue */
+@media (max-width: 900px), (pointer: coarse) {
+  .modal.mapdlg { padding: 0; place-items: stretch; }
+  .modal.mapdlg .box { display: flex; flex-direction: column; width: 100%; height: 100dvh; max-height: none; border-radius: 0; overflow: hidden;
+    padding: max(var(--s2), env(safe-area-inset-top)) max(var(--s2), env(safe-area-inset-right)) max(var(--s2), env(safe-area-inset-bottom)) max(var(--s2), env(safe-area-inset-left)); }
+  .modal.mapdlg h2 { font-size: 1.15rem; margin: 0 0 var(--s2); }
+  .modal.mapdlg .gmap { flex: 1; height: auto; min-height: 8rem; }
+  .modal.mapdlg .gm-tools .btn, .modal.mapdlg .dlgactions .btn { min-height: 44px; }
+  .modal.mapdlg .gm-status { min-height: 2.7em; } /* une ou deux lignes : la carte garde sa taille */
+  .modal.mapdlg .dlgactions { margin: var(--s2) 0 0; }
+  .modal.mapdlg .dlgactions .btn { flex: 1; justify-content: center; }
+}
 .gm-status { margin-top: var(--s2); }
 .gm-off { color: var(--warn); }
 

@@ -578,7 +578,7 @@ try {
   const [mx, my] = await P.center('#gmap');
   await P.clickAt(mx + 40, my - 30); await sleep(200);
   const picked = await P.ev(`document.querySelector('.gm-status').textContent`);
-  ok('carte : clic = repère rouge, au nord-est de la position du site', await P.ev(`!!document.querySelector('#gmap .gm-pick')`) && /Point choisi : 45\.00\d*, 5\.00\d*/.test(picked), picked);
+  ok('carte : un clic amène l\'endroit sous le repère, au nord-est de la position du site', await P.ev(`!!document.querySelector('#gmap .gm-pick')`) && /Point choisi : 45\.00\d*, 5\.00\d*/.test(picked), picked);
   const pt = picked.replace('Point choisi : ', '');
   const [plat, plon] = pt.split(', ').map(Number);
   ok('carte : point au nord-est (lat > 45, lon > 5)', plat > 45 && plon > 5, pt);
@@ -593,6 +593,49 @@ try {
   ok('carte du pied : repères gris du site et du parking', await P.ev(`document.querySelectorAll('#gmap .gm-near').length===2`));
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('carte : Échap ferme sans rien changer', await P.ev(`!document.querySelector('#gmap') && document.querySelector('input[aria-label="Pied de la falaise"]').value===''`));
+  // au doigt : glisser déplace la carte sous le repère, deux doigts zooment
+  const touch = (type, pts) => P.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const swipe = async list => { await touch('touchStart', [list[0]]); for (const q of list.slice(1)) { await touch('touchMove', [q]); await sleep(20); } await touch('touchEnd', []); await sleep(250); };
+  const where = async () => (await P.ev(`document.querySelector('.gm-status').textContent`)).replace(/^[^:]*: /, '').split(', ').map(Number);
+  await P.click('#map-foot'); await P.waitFor(`!!document.querySelector('#gmap')`); await sleep(300);
+  const [cx, cy] = await P.center('#gmap');
+  await swipe([[cx + 60, cy], [cx + 30, cy], [cx, cy], [cx - 60, cy]]);
+  const w1 = await where();
+  ok('carte au doigt : glisser vers la gauche vise plus à l\'est', w1[1] > 5.005 && Math.abs(w1[0] - 45) < 0.0002, w1.join());
+  await touch('touchStart', [[cx - 40, cy], [cx + 40, cy]]);
+  for (const d of [60, 90, 120, 160]) { await touch('touchMove', [[cx - d, cy], [cx + d, cy]]); await sleep(20); }
+  await touch('touchEnd', []); await sleep(300);
+  const w2 = await where();
+  ok('carte au doigt : écarter deux doigts zoome de deux crans, le point visé ne bouge pas', P.tiles.some(u => u.includes('/16/')) && Math.hypot(w2[0] - w1[0], w2[1] - w1[1]) < 0.0002, JSON.stringify([w1, w2]));
+  await P.press('Escape', 0, 'Escape'); await sleep(200);
+  // sentier tracé sur la carte : un trait au doigt, un point ajouté au bout, un point déplacé, un geste annulé
+  const trailSt = () => P.ev(`document.querySelector('.gm-status').textContent`);
+  await P.click('#f-trail-map'); await P.waitFor(`!!document.querySelector('#gmap .gm-trail')`); await sleep(300);
+  const ppx = await P.ev(`(() => { const b = document.querySelector('#gmap').getBoundingClientRect(), t = [...document.querySelectorAll('#gmap .gm-near')].find(e => e.title === 'Parking').getBoundingClientRect(); return [t.x, t.y, b.x, b.y, b.right, b.bottom]; })()`);
+  const [kx, ky] = ppx, sx = kx > (ppx[2] + ppx[4]) / 2 ? -1 : 1, sy = ky > (ppx[3] + ppx[5]) / 2 ? -1 : 1;
+  await swipe([[kx + 8 * sx, ky + 5 * sy], [kx + 40 * sx, ky + 20 * sy], [kx + 80 * sx, ky + 20 * sy], [kx + 120 * sx, ky + 70 * sy]]);
+  ok('sentier au doigt : un trait donne une ligne mesurée', /^\d.* points\. /.test(await trailSt()), await trailSt());
+  await touch('touchStart', [[kx + 130 * sx, ky + 100 * sy]]); await touch('touchEnd', []); await sleep(250);
+  const n2 = await P.ev(`document.querySelector('#gmap .gt-line').getAttribute('points').split(' ').length`);
+  await P.click('#gm-edit'); await sleep(200);
+  const hd = await P.ev(`(() => { const c = [...document.querySelectorAll('#gmap .gt-pt')].pop().getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; })()`);
+  const lenBefore = await trailSt();
+  await swipe([hd, [hd[0], hd[1] + 12 * sy], [hd[0], hd[1] + 40 * sy]]);
+  ok('sentier : le dernier point se déplace au doigt', await trailSt() !== lenBefore && await P.ev(`!document.querySelector('#gm-del').hidden`), await trailSt());
+  await P.click('#gm-undo'); await sleep(200);
+  ok('sentier : annuler remet le point', await trailSt() === lenBefore);
+  // au stylet : le stylet trace, puis le doigt seul déplace la carte sans tracer
+  await P.click('#gm-draw'); await sleep(150);
+  const penEv = (type, x, y) => P.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
+  await penEv('mousePressed', hd[0], hd[1]); for (const d of [15, 30, 45]) await penEv('mouseMoved', hd[0] + d * sx, hd[1]); await penEv('mouseReleased', hd[0] + 45 * sx, hd[1]); await sleep(200);
+  const lenPen = await trailSt(), lineAt = () => P.ev(`document.querySelector('#gmap .gt-line').getAttribute('points').split(',')[0]`), lx0 = await lineAt();
+  await swipe([[hd[0], hd[1]], [hd[0] + 20, hd[1]], [hd[0] + 50, hd[1]]]);
+  ok('sentier au stylet : le stylet trace, le doigt déplace la carte', lenPen !== lenBefore && await trailSt() === lenPen && Math.abs(await lineAt() - lx0 - 50) < 2, JSON.stringify([lenBefore, lenPen, lx0, await lineAt()]));
+  await P.click('#gm-undo'); await sleep(150);
+  await P.click('.dlgactions .btn.primary'); await P.waitFor(`!document.querySelector('#gmap')`);
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await P.settle();
+  const trY = (fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8').match(/trail: (.*)/) || [])[1] || '';
+  ok('sentier : enregistré, départ accroché au parking', trY.startsWith(`[[${plat.toFixed(5)}, ${plon.toFixed(5)}]`) && trY.split('], [').length === n2, trY);
   await P.send('Fetch.disable');
   // boîte à outils de l'éditeur du panorama : un clic choisit l'outil, le suivant pose
   await P.ev(`window.__pano = null, annotPanoramaDialog('/_edit/pictos.svg', []).then(r => { window.__pano = r; }), 0`);
@@ -608,7 +651,7 @@ try {
     const dt = new DataTransfer(); dt.items.add(new File(['<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' + pts + '</trkseg></trk></gpx>'], 'a.gpx'));
     const f = document.querySelector('#f-trail-file'); f.files = dt.files; f.dispatchEvent(new Event('change')); })()`);
   await P.waitFor(`!!document.querySelector('#f-trail-del')`); await P.settle();
-  ok('sentier : trace droite de 2000 points réduite à 2, longueur affichée', await P.ev(`document.querySelector('#f-trail-state').textContent`) === 'Sentier importé : 220 m, 2 points.', await P.ev(`document.querySelector('#f-trail-state').textContent`));
+  ok('sentier : trace droite de 2000 points réduite à 2, longueur affichée', await P.ev(`document.querySelector('#f-trail-state').textContent`) === 'Sentier : 220 m, 2 points.', await P.ev(`document.querySelector('#f-trail-state').textContent`));
   await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await P.settle();
   ok('sentier : écrit dans site.yaml', /trail: \[\[45\.00000, 5\.00000\], \[45\.00200, 5\.00000\]\]/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')));
   await P.goto(BASE + '/edit/site/demo/pilier-vigie');

@@ -9,6 +9,15 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur : le sentier d'approche se trace sur la carte (informations du site, « Tracer sur la carte… »), d'un trait au
+  doigt, au stylet ou à la souris, ou point par point, puis se corrige. Comme un sentier importé, il est dans le fichier
+  GPX proposé sur la page de la falaise.
+
+### Modifié
+- Éditeur : la carte qui sert à choisir un point GPS est refaite pour le doigt et le stylet. Elle prend tout l'écran sur
+  téléphone et tablette, le repère reste au centre et la carte glisse dessous, deux doigts zooment.
+
 ### Corrigé
 - Éditeur : prolonger un tracé par le pied ne fait plus glisser le nom écrit le long de la voie, ni ses étiquettes de
   rappel. La position du nom est aussi enregistrée plus finement (`name_at` à 4 décimales au lieu de 2).

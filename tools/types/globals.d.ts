@@ -10,6 +10,7 @@ declare const GeoMath: any;
 declare const MdSer: any;
 // geomap.js exporte GeoMath pour node : TypeScript y voit un module, ses fonctions de fenêtre sont déclarées ici.
 declare function pickOnMap(o: any): Promise<{ lat: number, lon: number } | null>;
+declare function drawTrailOnMap(o: any): Promise<[number, number][] | null>;
 declare function mapButton(o: any): HTMLButtonElement;
 declare const RefMath: any;
 declare const PointMath: any;

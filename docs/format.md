@@ -198,7 +198,7 @@ machine.
 | `location` | `{ lat, lon }` | | Position générale du site (lien « Voir sur la carte »). |
 | `parking` | `{ lat, lon }` | | Parking de départ de l'approche. |
 | `foot` | `{ lat, lon }` | | Point d'accès au pied de la falaise. |
-| `trail` | liste de points `[lat, lon]` | | Sentier d'approche, du parking à la falaise (format 9) : 2 à 500 points. L'éditeur l'importe d'un fichier GPX. |
+| `trail` | liste de points `[lat, lon]` | | Sentier d'approche, du parking à la falaise (format 9) : 2 à 500 points. L'éditeur le trace sur une carte ou l'importe d'un fichier GPX. |
 | `panorama` | [Panorama](#panorama) | | Vue d'ensemble du site. |
 | `thumb` | chemin | première photo des secteurs | Vignette du site (accueil, en-tête). |
 | `cover` | chemin | | Couverture du site : ouvre le site dans le PDF du topo complet (une page pleine avant sa présentation) et fait la couverture du PDF du site seul. Sans elle ni `cover_design` : pas de page de couverture, et le PDF du site seul a une couverture générée. |
