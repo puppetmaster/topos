@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.33.0] - 2026-12-29
+
 ### Ajouté
 - Éditeur : le sentier d'approche se trace sur la carte (informations du site, « Tracer sur la carte… »), d'un trait au
   doigt, au stylet ou à la souris, ou point par point, puis se corrige. Comme un sentier importé, il est dans le fichier
@@ -1447,7 +1449,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.32.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/puppetmaster/topos/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/puppetmaster/topos/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/puppetmaster/topos/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/puppetmaster/topos/compare/v0.30.1...v0.31.0
