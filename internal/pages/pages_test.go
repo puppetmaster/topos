@@ -267,7 +267,9 @@ func TestPublishErrorMessages(t *testing.T) {
 		{"error: failed to push some refs to 'x' (non-fast-forward)", "branche du dépôt a changé pendant la publication"},
 		{"ERROR: Repository not found.", "dépôt introuvable"},
 		{"fatal: could not read Username for 'https://github.com': terminal prompts disabled", "accès au dépôt refusé"},
+		{"fatal: unable to access 'https://github.com/moi/topo/': The requested URL returned error: 403", "accès au dépôt refusé"},
 		{"fatal: Could not resolve host: github.com", "réseau indisponible"},
+		{"fatal: unable to access 'https://github.com/moi/topo-403/': Could not resolve host: github.com", "réseau indisponible"},
 		{"Host key verification failed.", "clé du serveur SSH inconnue"},
 		{"! [rejected] gh-pages -> gh-pages", "échec de l'envoi"},
 	} {
