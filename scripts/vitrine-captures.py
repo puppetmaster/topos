@@ -10,7 +10,7 @@ PORT = 9333
 
 async def main(shots, out):
     prof = os.path.join(out, ".chr")
-    p = subprocess.Popen(["chromium", "--headless=new", "--no-sandbox", "--hide-scrollbars",
+    p = subprocess.Popen(["chromium", "--headless=new", "--no-sandbox", "--hide-scrollbars", "--accept-lang=fr-FR",
                           f"--remote-debugging-port={PORT}", f"--user-data-dir={prof}", "about:blank"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

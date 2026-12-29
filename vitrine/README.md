@@ -59,8 +59,8 @@ scripts/vitrine-captures.py scripts/vitrine-captures.json "$T/cap"
 for f in "$T"/cap/*.png; do cwebp -q 80 -m 6 "$f" -o "vitrine/img/$(basename "${f%.png}").webp"; done
 ```
 
-Pages du PDF : `pdftoppm -r 110 -png -f <page> -l <page> <topo>.pdf …` (secteur Mur Bowie p. 19, couverture de
-Bouilland p. 27), puis `cwebp` comme ci-dessus vers `pdf-secteur.webp` et `pdf-couverture.webp`. Après tout
+Pages du PDF : `pdftoppm -r 110 -png -f <page> -l <page> <topo>.pdf …` (secteur Mur Bowie p. 18, couverture de
+Bouilland p. 26), puis `cwebp` comme ci-dessus vers `pdf-secteur.webp` et `pdf-couverture.webp`. Après tout
 changement de taille, mettre à jour `width` et `height` des `<img>`.
 
 ## Refaire les vidéos
