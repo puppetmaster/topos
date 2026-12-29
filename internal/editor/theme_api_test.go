@@ -78,6 +78,9 @@ func TestThemeGetEffectiveDefault(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Content-Type") != "font/ttf" || w.Body.Len() < 1000 {
 		t.Errorf("police : %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
+	if w := do(s, "GET", "/api/theme/font/Kalam-Bold.ttf", map[string]string{"If-None-Match": w.Header().Get("ETag")}, ""); w.Code != 304 {
+		t.Errorf("police déjà reçue renvoyée en entier : %d", w.Code)
+	}
 	for _, bad := range []string{"/api/theme/font/nope.ttf", "/api/theme/font/..%2Ftheme.yaml", "/api/theme/font/theme.yaml"} {
 		if w := do(s, "GET", bad, nil, ""); w.Code != 404 {
 			t.Errorf("%s : %d", bad, w.Code)

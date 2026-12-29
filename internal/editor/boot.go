@@ -11,9 +11,11 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/themes"
 )
 
@@ -40,12 +42,39 @@ func bootHTML(msg string) string {
 // affichée).
 func editPage(raw []byte, lang string) []byte {
 	b := bytes.Replace(raw, []byte(`<div id="app"></div>`), []byte(`<div id="app">`+bootHTML(i18n.T(lang, "Chargement…"))+`</div>`), 1)
+	b = assetURLRe.ReplaceAllFunc(b, func(m []byte) []byte {
+		name := string(assetURLRe.FindSubmatch(m)[1])
+		tag := assetTags()[name]
+		if name == "i18n.js" {
+			tag = contentTag(i18nJS(lang))
+		}
+		if tag == "" {
+			return m
+		}
+		return append(m[:len(m)-1:len(m)-1], `?v=`+tag+`"`...)
+	})
+	// symboles des relais, posés par <use href="#bel-…"> (common.js, BELAY_SPRITE)
+	b = bytes.Replace(b, []byte(`<div id="app">`), []byte(`<svg width="0" height="0" class="relsprite" aria-hidden="true">`+belay.Symbols()+`</svg>`+"\n"+`<div id="app">`), 1)
 	return []byte(i18n.TranslateHTML(string(b), lang))
 }
 
+// assetURLRe : adresse d'un script ou d'une feuille de style dans edit.html.
+var assetURLRe = regexp.MustCompile(`"/_edit/([a-z0-9-]+\.(?:js|css))"`)
+
 // serveI18nJS : web/i18n.js précédé du catalogue de l'interface dans la langue de la requête.
 func serveI18nJS(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.ReqLang(r)
+	b := i18nJS(i18n.ReqLang(r))
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	if r.URL.Query().Get("v") == contentTag(b) { // l'empreinte dépend de la langue : une adresse par langue
+		w.Header().Set("Cache-Control", immutableCache)
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Vary", "Cookie, Accept-Language")
+	}
+	_, _ = w.Write(b)
+}
+
+func i18nJS(lang string) []byte {
 	type langName struct {
 		Code string `json:"code"`
 		Name string `json:"name"`
@@ -56,14 +85,11 @@ func serveI18nJS(w http.ResponseWriter, r *http.Request) {
 	}
 	cat, err := json.Marshal(map[string]any{"lang": lang, "langs": langs, "cat": i18n.File(lang, "web")})
 	if err != nil {
-		apiError(w, 500, "%v", err)
-		return
+		log.Print(err) // des chaînes seulement : n'arrive pas ; l'interface reste en français
+		cat = []byte("null")
 	}
 	src, _ := webFS.ReadFile("web/i18n.js")
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Vary", "Cookie, Accept-Language")
-	_, _ = fmt.Fprintf(w, "window.I18N = %s;\n%s", cat, src)
+	return fmt.Appendf(nil, "window.I18N = %s;\n%s", cat, src)
 }
 
 var loadingTmpl = template.Must(template.New("loading").Parse(`<!doctype html>

@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur sur téléphone et tablette, plus fluide : déplacer un point du tracé et choisir une voie bloquent beaucoup moins la
+  page. Une page déjà visitée ne revérifie plus chaque fichier de l'interface, et la police des cotations n'est téléchargée
+  qu'une fois, dans la seule graisse utile.
+
 ## [0.31.0] - 2026-12-28
 
 ### Ajouté

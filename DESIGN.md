@@ -349,8 +349,8 @@ portage JS à tenir à jour).
 Paquet `internal/belay` : source unique des 8 types (`relais`, `moulinette`, `rappel`, `chaine`, `non_relie`,
 `arbre`, `sommet`, `a_equiper`), de leurs libellés de légende (fr/en) et des symboles SVG (boîte 24 × 24, trait
 `#222`, fond blanc, attributs de présentation seuls : rien à autoriser côté CSP). Le site inclut en ligne les
-`<symbol>` des types utilisés (`<use href="#bel-…">`) ; l'éditeur les lit dans `/_edit/belays.svg` (généré par le
-même code) ; le gabarit Typst redessine les mêmes formes avec `circle`/`polygon`/`curve` (aucune police, sauf la
+`<symbol>` des types utilisés (`<use href="#bel-…">`) ; la page de l'éditeur les contient tous
+(`editPage`, même code) ; le gabarit Typst redessine les mêmes formes avec `circle`/`polygon`/`curve` (aucune police, sauf la
 lettre « R »).
 
 - Modèle : `model.Belay{At, Type}` (YAML : entier ou `{at, type}` ; réécrit en entier quand le type est vide, donc

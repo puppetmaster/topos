@@ -222,8 +222,8 @@ function animateView(to, fit) {
     const s = from.s * Math.pow(to.s / from.s, e);
     S.view = { s, tx: from.tx + (to.tx - from.tx) * e, ty: from.ty + (to.ty - from.ty) * e };
     applyView();
-    if (k < 1) { scheduleSvg(); a.raf = requestAnimationFrame(step); }
-    else { viewAnim = null; S.view = { ...to }; applyView(); renderSvg(); }
+    if (k < 1) { scheduleZoomSvg(); a.raf = requestAnimationFrame(step); } // appareil lent : le tracé déjà dessiné suit, sans être refait à chaque image
+    else { viewAnim = null; S.view = { ...to }; applyView(); endZoomSvg(); renderSvg(); }
   };
   a.raf = requestAnimationFrame(step);
 }
@@ -374,7 +374,7 @@ function ensurePaths() {
       if (S.local && keys.get(String(S.local.id)) === S.local.key) S.local = null;
     })
     .catch(e => smoothFailed(e, sig))
-    .finally(() => { inflight = false; renderSvg(); if (queued) { queued = false; ensurePaths(); } });
+    .finally(() => { inflight = false; scheduleSvg(); /* avec le mouvement en cours, s'il y en a un : un seul rendu par image */ if (queued) { queued = false; ensurePaths(); } });
 }
 
 // segments de Bézier effectifs d'une voie, seulement s'ils correspondent à son état actuel (sinon null)
@@ -498,7 +498,7 @@ const toggleFsCard = () => setFsCard(!S.fsCard);
 
 // volet : sous la barre d'outils et au-dessus de celle du bas (hauteurs fixes en plein écran). Téléphone et tablette en
 // hauteur : il prend d'abord la place vide sous la photo (sinon un tiers de la zone), la poignée le règle.
-const fsNarrow = () => window.innerWidth <= 900;
+const narrowMQ = matchMedia('(max-width: 900px)'), fsNarrow = () => narrowMQ.matches;
 let fsVoletH = 0; // hauteur du volet choisie à la poignée (0 : celle de départ)
 function fsVoletPlace(reset) {
   if (!S.fsSide) return;

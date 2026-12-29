@@ -26,7 +26,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
@@ -568,7 +567,6 @@ func (s *Server) Handler() http.Handler {
 	mux := routes{s, m}
 	web, _ := fs.Sub(webFS, "web")
 	mux.HandleFunc("GET /_edit/i18n.js", serveI18nJS)
-	mux.HandleFunc("GET /_edit/belays.svg", handleBelaySprite)
 	mux.HandleFunc("GET /_edit/pictos.svg", handlePictoSprite)
 	mux.HandleFunc("GET /_edit/about.json", func(w http.ResponseWriter, r *http.Request) {
 		v := s.opts.Version
@@ -580,8 +578,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	// polices de l'interface : les WOFF2 du thème embarqué (les mêmes que le site publié)
 	fonts, _ := fs.Sub(themes.FS, "default/web/assets/fonts")
-	mux.Handle("GET /_edit/fonts/", http.StripPrefix("/_edit/fonts/", editorCSP(etagged(fonts, http.FileServerFS(fonts)))))
-	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(etagged(web, http.FileServerFS(web))))))
+	mux.Handle("GET /_edit/fonts/", http.StripPrefix("/_edit/fonts/", dayCache(editorCSP(etagged(fonts, http.FileServerFS(fonts))))))
+	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", versioned(assetTags(), editorCSP(etagged(web, http.FileServerFS(web))))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
 		b = editPage(b, i18n.ReqLang(r))
@@ -779,20 +777,11 @@ func (s *Server) PreviewHandler() http.Handler {
 	return s.active(s.guard(m, s.previewHosts, s.previewPort, true))
 }
 
-// handleBelaySprite sert les symboles de relais (internal/belay), les mêmes que
-// ceux du site : l'éditeur les pose par <use href="/_edit/belays.svg#bel-…">.
-func handleBelaySprite(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Content-Security-Policy", editorCSPValue)
-	_, _ = w.Write([]byte(belay.SpriteSVG()))
-}
-
 // handlePictoSprite sert les pictogrammes des annotations (internal/picto),
 // posés par <use href="/_edit/pictos.svg#pic-…">.
 func handlePictoSprite(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", "public, max-age=3600") // redemandé sinon à chaque dessin d'une annotation
 	w.Header().Set("Content-Security-Policy", editorCSPValue)
 	_, _ = w.Write([]byte(picto.SpriteSVG()))
 }
@@ -801,28 +790,62 @@ func handlePictoSprite(w http.ResponseWriter, r *http.Request) {
 // empreinte : « no-cache » faisait renvoyer chaque script en entier à chaque page, et le navigateur le recompilait (une
 // quarantaine de scripts, plus d'1 Mo, à chaque page sur téléphone). Avec elle, il répond 304 et garde son code compilé.
 func etagged(fsys fs.FS, h http.Handler) http.Handler {
+	tags := fileTags(fsys)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if t, ok := tags[strings.TrimPrefix(r.URL.Path, "/")]; ok {
+			w.Header().Set("ETag", `"`+t+`"`) // http.FileServer le compare à If-None-Match
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+// fileTags : empreinte du contenu de chaque fichier de fsys.
+func fileTags(fsys fs.FS) map[string]string {
 	tags := map[string]string{}
 	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		if b, err := fs.ReadFile(fsys, p); err == nil {
-			sum := sha256.Sum256(b)
-			tags[p] = `"` + hex.EncodeToString(sum[:8]) + `"`
+			tags[p] = contentTag(b)
 		}
 		return nil
 	})
+	return tags
+}
+
+func contentTag(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:8])
+}
+
+// assetTags : empreintes des fichiers de web/, que edit.html met dans leurs adresses (editPage).
+var assetTags = sync.OnceValue(func() map[string]string {
+	web, _ := fs.Sub(webFS, "web")
+	return fileTags(web)
+})
+
+// immutableCache : contenu à une adresse qui porte son empreinte ; il ne changera jamais.
+const immutableCache = "public, max-age=31536000, immutable"
+
+// versioned : un fichier demandé avec sa bonne empreinte (?v=…) est gardé par le navigateur sans rien redemander ; sinon
+// il est vérifié à chaque fois. Sans cela, chaque page faisait une cinquantaine de requêtes pour s'entendre dire que rien
+// n'a changé : sensible sur téléphone, et davantage en version hébergée.
+func versioned(tags map[string]string, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if t, ok := tags[strings.TrimPrefix(r.URL.Path, "/")]; ok {
-			w.Header().Set("ETag", t) // http.FileServer le compare à If-None-Match
+		cc := "no-cache"
+		if t, ok := tags[strings.TrimPrefix(r.URL.Path, "/")]; ok && r.URL.Query().Get("v") == t {
+			cc = immutableCache
 		}
+		w.Header().Set("Cache-Control", cc)
 		h.ServeHTTP(w, r)
 	})
 }
 
-func noCache(h http.Handler) http.Handler {
+// dayCache : polices de l'interface, qui ne changent presque jamais.
+func dayCache(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
 		h.ServeHTTP(w, r)
 	})
 }

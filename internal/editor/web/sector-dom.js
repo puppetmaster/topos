@@ -95,7 +95,10 @@ const setSideH = (px, keep) => {
 // règle aux flèches haut et bas. Une page de secteur s'ouvre feuille fermée : la photo d'abord.
 const SHEETS = ['ferme', 'apercu', 'complet'];
 const SHEET_LABEL = { ferme: tr('fermé'), apercu: tr('aperçu'), complet: tr('complet') };
-const phone = () => window.innerWidth <= 600;
+// (requête de média gardée, pas window.innerWidth : sur mobile, la lire oblige le navigateur à refaire toute la mise en
+// page, à chaque image d'un geste)
+const phoneMQ = matchMedia('(max-width: 600px)');
+const phone = () => phoneMQ.matches;
 let sheetStop = 'ferme';
 let sheetShut = 0, peekPx = 0;
 const sheetPx = () => {
@@ -782,7 +785,7 @@ function initDom() {
   applySheet(); syncSheetHead();
   // rotation, fenêtre redimensionnée : passage entre téléphone (feuille à crans) et tablette (glissière)
   window.addEventListener('resize', () => { if (phone()) applySheet(); else setSideH(sideH, true); });
-  matchMedia('(max-width: 600px)').addEventListener('change', placeTitle);
+  phoneMQ.addEventListener('change', placeTitle);
   window.addEventListener('resize', keepFieldVisible);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', keepFieldVisible);
   el.side.addEventListener('focusin', keepFieldVisible);
