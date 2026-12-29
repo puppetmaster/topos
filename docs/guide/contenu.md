@@ -295,8 +295,12 @@ foot:     { lat: 47.09934, lon: 4.77705 }   # pied de la falaise
   voir sur la carte). Ce ne sont que des liens : rien n'est chargé depuis ces services.
 - **Départ d'un secteur** : le champ « Départ du secteur », dans l'onglet Infos du secteur (`foot: { lat, lon }`), ajoute cette
   ligne à la page du secteur.
-- **Sentier** : dans les informations du site, « Importer un fichier GPX… » reprend la trace d'une marche enregistrée avec
-  une application de randonnée. Elle est allégée (écarts de 3 m) et sa longueur s'affiche sur la page.
+- **Choisir un point** : « Choisir sur la carte… » garde le repère au centre. On glisse la carte dessous, ou on touche
+  l'endroit voulu ; deux doigts, la molette ou les boutons + et − zooment.
+- **Sentier** : dans les informations du site, « Tracer sur la carte… » le dessine du parking à la falaise, d'un trait au
+  doigt, au stylet ou à la souris, ou point par point. « Corriger » déplace, ajoute ou retire un point. Au stylet, les
+  doigts servent toujours à déplacer la carte. « Importer un fichier GPX… » reprend la trace d'une marche enregistrée
+  avec une application de randonnée, allégée (écarts de 3 m). La longueur du sentier s'affiche sur la page.
 - **Fichier GPX** : un bouton de la section Accès donne le parking, le pied, le départ de chaque secteur et le sentier, à
   ouvrir dans une application de randonnée. Il fait partie de la lecture hors ligne.
 - **PDF** : sur la page d'ouverture du site, un **code QR** de l'itinéraire vers le parking, avec les coordonnées.

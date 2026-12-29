@@ -1219,7 +1219,7 @@ function dialog(o) {
     const okBtn = h('button', { class: 'btn ' + (o.danger ? 'danger solid' : 'primary'), onclick: () => ok() }, o.confirm || 'OK');
     const ctl = { sync: () => sync(), close: v => done(v) };
     const bodyNodes = typeof o.body === 'function' ? o.body(ctl) : (o.body || []);
-    const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
+    const box = h('div', { class: 'modal dlg' + (o.cls ? ' ' + o.cls : ''), onclick: ev => { if (ev.target === box && !o.sticky) done(null); } }, // sticky : un clic à côté ne perd pas le travail
       h('div', { class: 'box ' + (o.wide ? 'medium' : 'small'), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
         h('h2', null, o.title), ...bodyNodes,
         ...(o.fields || []).map((f, i) => h('label', { class: 'dlgfield' }, f.label, inputs[i])),

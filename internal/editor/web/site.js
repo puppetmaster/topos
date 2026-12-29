@@ -131,7 +131,8 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
         : h('p', { class: 'note' }, tr('Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer la position.')),
       h('div', { class: 'geobtns' }, latLonMapButton(() => F, lat, lon, changed, () => el.osm.update(), implicit()), el.osm));
   }
-  // sentier d'approche : importé d'une trace GPX (application de randonnée), allégé dans la page ; le fichier n'est pas envoyé
+  // sentier d'approche : tracé sur la carte, ou importé d'une trace GPX (application de randonnée) allégée dans la page ; le
+  // fichier n'est pas envoyé
   function trailField() {
     const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, id: 'f-trail-file', onchange: async () => {
       const f = file.files[0]; file.value = '';
@@ -143,10 +144,14 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       } catch (e) { toast(tr('Sentier non importé : ') + e.message, 'err'); }
     } });
     const box = mount(() => [
-      h('p', { class: 'note', id: 'f-trail-state' }, F.trail.length ? tr('Sentier importé : {0}, {1} points.', fmtDist(GeoMath.length(F.trail)), F.trail.length)
-        : tr('Enregistrez la marche avec une application de randonnée, puis importez son fichier GPX. Les visiteurs le retrouvent dans le GPX du site.')),
+      h('p', { class: 'note', id: 'f-trail-state' }, F.trail.length ? tr('Sentier : {0}, {1} points.', fmtDist(GeoMath.length(F.trail)), F.trail.length)
+        : tr('Tracez la marche du parking à la falaise sur la carte, ou importez le fichier GPX d\'une application de randonnée. Les visiteurs la retrouvent dans le fichier GPX du site.')),
       h('div', { class: 'geobtns' },
-        h('button', { class: 'btn sm', type: 'button', id: 'f-trail-add', onclick: () => file.click() }, F.trail.length ? tr('Remplacer le sentier…') : tr('Importer un fichier GPX…')),
+        h('button', { class: 'btn sm', type: 'button', id: 'f-trail-map', onclick: async () => {
+          const pts = await drawTrailOnMap({ trail: F.trail, near: knownPoints(F, ''), max: TRAIL_MAX });
+          if (pts) { F.trail = pts; changed(true); box.update(); }
+        } }, F.trail.length ? tr('Modifier sur la carte…') : tr('Tracer sur la carte…')),
+        h('button', { class: 'btn sm', type: 'button', id: 'f-trail-add', onclick: () => file.click() }, F.trail.length ? tr('Remplacer par un GPX…') : tr('Importer un fichier GPX…')),
         F.trail.length ? h('button', { class: 'btn sm', type: 'button', id: 'f-trail-rev', title: tr('Du parking vers la falaise'), onclick: () => { F.trail = F.trail.slice().reverse(); changed(true); box.update(); } }, tr('Inverser le sens')) : null,
         F.trail.length ? h('button', { class: 'btn sm', type: 'button', id: 'f-trail-del', onclick: () => { F.trail = []; changed(true); box.update(); } }, tr('Retirer')) : null)]);
     return h('div', { class: 'trailfield' }, h('div', { class: 'fld' }, h('span', { class: 'lbl' }, tr('Sentier d\'approche'))), box, file);

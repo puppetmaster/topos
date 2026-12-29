@@ -31,4 +31,19 @@ ts = G.tiles(80, 179.9, 2, 600, 600);
 assert.ok(ts.every(t => t.y >= 0 && t.y < 4 && t.x >= 0 && t.x < 4), 'tuiles dans le monde');
 assert.ok(new Set(ts.map(t => t.z + '/' + t.ux + '/' + t.y)).size === ts.length, 'clés uniques');
 assert.strictEqual(G.tileURL({ z: 15, x: 16819, y: 11649 }), 'https://tile.openstreetmap.org/15/16819/11649.png');
+
+// vue qui montre tous les points, marges comprises
+const box = [[47.09, 4.77], [47.10, 4.79], [47.095, 4.76]], f = G.fit(box, 360, 600, 40, 17), fc = G.project(f.lat, f.lon, f.z);
+for (const [la, lo] of box) { const q = G.project(la, lo, f.z); assert.ok(Math.abs(q.x - fc.x) <= 140 + 1e-6 && Math.abs(q.y - fc.y) <= 260 + 1e-6, 'point hors de la vue'); }
+assert.strictEqual(G.fit([[47, 4]], 360, 600, 40, 16).z, 16);
+near(G.metersPerPixel(0, 0), 156543.03, 0.01, 'mètres par pixel');
+
+// un trait prolonge le sentier par le bout le plus proche
+const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), tr0 = [[0, 0], [0, 10]];
+assert.deepStrictEqual(G.join([], [[1, 1], [2, 2]], D, 1), [[1, 1], [2, 2]]);
+assert.deepStrictEqual(G.join(tr0, [[0, 10.5], [0, 20]], D, 1), [[0, 0], [0, 10], [0, 20]], 'repart du bout');
+assert.deepStrictEqual(G.join(tr0, [[0, 14], [0, 20]], D, 1), [[0, 0], [0, 10], [0, 14], [0, 20]], 'trop loin pour accrocher');
+assert.deepStrictEqual(G.join(tr0, [[0, -0.5], [0, -9]], D, 1), [[0, -9], [0, 0], [0, 10]], 'par le départ, retourné');
+assert.deepStrictEqual(G.join(tr0, [[0, 11]], D, 5), [[0, 0], [0, 10], [0, 11]], 'un point seul s\'ajoute toujours');
+assert.deepStrictEqual(tr0, [[0, 0], [0, 10]], 'liste d\'origine intacte');
 console.log('geomap : ok');
