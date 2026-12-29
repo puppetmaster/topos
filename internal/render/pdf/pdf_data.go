@@ -54,11 +54,13 @@ type Data struct {
 	CoverArt []Panorama `json:"cover_art"`
 	// CoverDesign : couverture faite d'une image (sans rien écrit dessus) et des textes composés dans
 	// l'éditeur ; absente : couverture générée (CoverArt, titre sur un cartouche).
-	CoverDesign *CoverData   `json:"cover_design,omitempty"`
-	Panorama    *Panorama    `json:"panorama"`
-	Intro       string       `json:"intro"`
-	Authors     []Credit     `json:"authors"`
-	Openers     []string     `json:"openers"`
+	CoverDesign *CoverData `json:"cover_design,omitempty"`
+	Panorama    *Panorama  `json:"panorama"`
+	Intro       string     `json:"intro"`
+	Authors     []Credit   `json:"authors"`
+	Openers     []string   `json:"openers"`
+	// OpenerStats : leurs chiffres, projets non comptés (fiches de la page de présentation).
+	OpenerStats []OpenerStat `json:"opener_stats"`
 	Sectors     []Sector     `json:"sectors"`
 	Index       []IndexEntry `json:"index"`
 	// Sites : présent seulement pour un topo à plusieurs sites (absent avec un
@@ -249,6 +251,15 @@ type Band struct {
 	Key   string `json:"key"`
 	Color string `json:"color"`
 	Text  string `json:"text"`
+}
+
+// OpenerStat : la fiche d'un ouvreur (voir model.OpenerStat). Range : « 4c – 8a », vide sans voie cotée.
+type OpenerStat struct {
+	Name      string    `json:"name"`
+	Routes    int       `json:"routes"`
+	Sectors   int       `json:"sectors"`
+	Range     string    `json:"range"`
+	Histogram []HistBar `json:"histogram"`
 }
 
 // Panorama image d'ensemble.

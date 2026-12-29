@@ -12,7 +12,7 @@
 #let st-scale = style.at("scale", default: 1.0)
 #let st-corners = style.at("corners", default: 4.5) * 1mm
 #let st-ill-corners = style.at("illustration_corners", default: 0) * 1mm
-#let st-titles = style.at("titles", default: "rule")
+#let st-titles = style.at("titles", default: "plain")
 #let st-footer = style.at("footer", default: "pages")
 #let k0 = if a5 { 0.78 } else { 1.0 }
 #let k = k0 * st-scale                          // échelle des tailles de texte et des espacements
@@ -201,23 +201,27 @@
   place(center + horizon, rect(width: d * 0.62, height: d * 0.2, fill: white, radius: d * 0.04))
 })
 #let warn-word = L.at("warning", default: "Attention")
-// Bandeau rouge plein, texte blanc gras (11 pt en A4, 9,9 pt en A5) : le
-// mot et le symbole portent le sens, pas la couleur seule. `items` : lignes de data.json.
-#let warn-size = 11pt * (if a5 { 0.9 } else { 1.0 })
-#let warn-banner(items, w) = if items.len() == 0 { none } else {
-  block(width: w, fill: c-warn, radius: 1.6mm, inset: (x: 3mm, y: 2.2mm), breakable: false, above: 0pt, below: 0pt,
-    grid(columns: (auto, 1fr), column-gutter: 3.2mm, align: left + horizon,
-      no-entry(9.5mm, ring: true),
-      text(fill: white, weight: "bold", size: warn-size, {
-        set par(leading: 0.42em, spacing: 0pt)
-        stack(spacing: 1.1mm,
-          text(size: warn-size * 0.9, tracking: 0.06em, upper(warn-word)),
-          ..items.map(it => [#if it.at("prefix", default: "") != "" [#it.prefix#L.colon ]#md(it.text)]))
-      })))
+// Une ligne sobre, sous la photo du secteur ou, sans photo sur la page, sous le titre : le sens interdit dessiné et le texte en rouge gras (le symbole porte le sens,
+// pas la couleur seule), dans un fin cadre rouge à la mesure du texte. `items` : lignes de data.json.
+// Côté des titres : à gauche pour les styles qui les y alignent, sinon centrés.
+#let title-side = if st-titles in ("trail", "map", "poster") { left } else { center }
+#let warn-size = 9.5pt * (if a5 { 0.9 } else { 1.0 })
+// full : à toute la largeur w (sous une photo, à la sienne), sinon à la mesure du texte.
+#let warn-banner(items, w, full: false) = if items.len() == 0 { none } else {
+  let one(it) = text(fill: c-warn, weight: "bold", size: warn-size, {
+    set par(leading: 0.42em, spacing: 0pt)
+    [#if it.at("prefix", default: "") != "" [#it.prefix#L.colon ]#md(it.text)]
+  })
+  block(width: w, breakable: false, above: 0pt, below: 0pt, align(if full { center } else { title-side },
+    block(width: if full { 100% } else { auto }, stroke: 0.8pt + c-warn, radius: 1.4mm, inset: (x: 2.4mm, y: 1.3mm),
+      grid(columns: (auto, auto), column-gutter: 1.8mm, align: left + horizon,
+        no-entry(4.4mm), stack(spacing: 1.1mm, ..items.map(one))))))
 }
 #let warn-gap = 2.5mm
 // Hauteur (bandeau + espace dessous) à réserver ; 0 sans avertissement. À lire dans un contexte.
 #let warn-h(items, w) = if items.len() == 0 { 0pt } else { measure(warn-banner(items, w)).height + warn-gap }
+// sous une photo de largeur w
+#let warn-under(items, w) = if items.len() > 0 { v(warn-gap); warn-banner(items, w, full: true) }
 #let warn-top(items, w) = if items.len() > 0 { warn-banner(items, w); v(warn-gap) }
 // Petit sens interdit dans une ligne de texte.
 #let inline-no-entry(d) = box(baseline: 12%, no-entry(d))
@@ -675,7 +679,7 @@
     box(width: lw, height: bw, fill: full, radius: bw / 2, stroke: 1.1pt * k * bsc + white, align(center + horizon, num-of(ink)))
   }
 }
-#let draw-photo(ph, w, h, title: none, meta: true, corners: true, alt: none) = {
+#let draw-photo(ph, w, h, meta: true, corners: true, alt: none) = {
   let pt(x, y) = (x * w, y * h)
   let path(ln, stroke) = place(top + left, curve(
     stroke: stroke,
@@ -916,10 +920,6 @@
       let lab = box(fill: black.transparentize(32%), radius: fs * 0.8, inset: (x: fs * 0.6, y: fs * 0.25),
         text(font: f-title, weight: "bold", size: fs, fill: white, z.name))
       place(top + left, dx: x * w, dy: y * h + 2mm * k, box(width: zw * w, align(center, lab)))
-    }
-    if title != none {
-      place(top + center, dy: 3mm * k,
-        text(font: f-title, weight: "bold", size: 26pt * k, fill: black, stroke: 0.9pt + white, title))
     }
   })
 }
@@ -1385,23 +1385,66 @@
 #if show-front { context {
   let intro-body = {
   let head = {
-    warn-top(data.at("warnings", default: ()), iw)
     // pas de préfixe quand le titre commence ou finit déjà par « Topo » ou « Topos » (« Topos du pays Beaunois »,
     // « Burgundy topo »)
-    title-rule(if data.title.contains(regex("(?i)^\\s*topos?\\b|\\btopos?\\s*$")) { data.title } else { L.topo_of + " " + data.title }, size: 18pt)
+    title-rule(if data.title.contains(regex("(?i)^\\s*(les?\\s+|the\\s+)?topos?\\b|\\btopos?\\s*$")) { data.title } else { L.topo_of + " " + data.title }, size: 18pt)
     if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
     v(4mm * k)
+    warn-top(data.at("warnings", default: ()), iw)
     align(center, block(width: 88%, text(size: 9pt * k, style: "italic", md(data.intro))))
     v(4mm * k)
   }
-  let openers = if data.openers.len() > 0 {
-    let n = calc.ceil(data.openers.len() / 2)
-    v(3mm * k)
-    align(center, text(size: 9pt * k)[#L.openers])
-    v(1.5mm * k)
-    align(center, block(grid(columns: (auto, auto), column-gutter: 22mm, align: left,
-      stack(spacing: 1.6mm, ..data.openers.slice(0, n).map(o => [• #h(1mm) #o])),
-      stack(spacing: 1.6mm, ..data.openers.slice(n).map(o => [• #h(1mm) #o])))))
+  let openers = if data.opener_stats.len() > 0 {
+    // une petite fiche par ouvreur : nom dans l'écriture des titres, voies, secteurs, cotations extrêmes et répartition par
+    // niveau. Les fiches gardent la place du reste de la page (panorama, crédits) : au-delà, les ouvreurs suivants, qui ont le
+    // moins de voies, sont nommés dessous.
+    let stats = data.opener_stats
+    let cols = calc.max(1, calc.min(3, calc.floor(iw / (52mm * k))))
+    let gap = 2.4mm * k
+    let cellw = (iw - gap * (cols - 1)) / cols
+    let pad = 2.4mm * k
+    let bars-w = 21mm * k
+    // niveaux du premier au dernier que les ouvreurs du topo ont ouverts : les fiches se comparent
+    let lv = range(stats.first().histogram.len()).filter(i => stats.first().histogram.at(i).band != "?")
+    let on = lv.filter(i => stats.any(o => o.histogram.at(i).count > 0))
+    let lv = if on.len() == 0 { () } else { lv.filter(i => i >= on.first() and i <= on.last()) }
+    let bars(o) = {
+      let top = calc.max(1, ..lv.map(i => o.histogram.at(i).count))
+      let bw = bars-w / calc.max(1, lv.len())
+      grid(columns: lv.map(_ => bw), align: center + bottom, row-gutter: 0.5mm * k,
+        ..lv.map(i => {
+          let b = o.histogram.at(i)
+          box(width: bw * 0.8, height: 6.6mm * k, align(bottom, if b.count == 0 { rect(width: 100%, height: 0.25mm * k, fill: c-muted.transparentize(60%)) } else {
+            rect(width: 100%, height: calc.max(0.6mm * k, 6.6mm * k * b.count / top), fill: rgb(b.color), radius: (top: 0.4mm * k)) }))
+        }),
+        ..lv.map(i => text(size: 5pt * k, fill: c-muted, o.histogram.at(i).band)))
+    }
+    let card(o) = block(width: cellw, inset: pad, radius: calc.min(st-corners, 2mm), fill: c-muted.transparentize(91%), breakable: false, above: 0pt, below: 0pt, {
+      // nom long : réduit pour tenir sur sa ligne
+      let nm(sz) = text(font: f-title, weight: "bold", size: sz, top-edge: "ascender", bottom-edge: "baseline", o.name)
+      let full = 11.5pt * k
+      nm(calc.max(7pt * k, calc.min(full, full * ((cellw - 2 * pad) / measure(nm(full)).width))))
+      v(1.6mm * k, weak: true)
+      grid(columns: (1fr, bars-w), column-gutter: 1mm, align: (left + horizon, right + bottom), {
+        set text(size: 7.4pt * k)
+        stack(spacing: 1.3mm * k, strong(n-routes(o.routes)),
+          text(fill: c-muted, counted(o.sectors, L.at("sector_one", default: "secteur"), L.at("sectors_word", default: "secteurs"))),
+          ..if o.range != "" { (text(fill: c-muted, o.range),) })
+      }, bars(o))
+    })
+    let rh = measure(card(stats.first())).height + gap
+    let rows = calc.max(1, calc.floor(ih * (if data.panorama != none { 0.42 } else { 0.5 }) / rh))
+    let shown = stats.slice(0, calc.min(stats.len(), rows * cols))
+    let rest = stats.slice(shown.len())
+    v(5mm * k)
+    align(center, text(size: 9.5pt * k, fill: c-muted, style: "italic", L.openers))
+    v(1mm * k)
+    // dernière rangée incomplète : centrée
+    align(center, stack(spacing: gap, ..shown.chunks(cols).map(r => grid(columns: r.map(_ => cellw), column-gutter: gap, align: left, ..r.map(card)))))
+    if rest.len() > 0 {
+      v(2mm * k)
+      align(center, block(width: 92%, text(font: f-title, size: 9pt * k, rest.map(o => box(o.name)).join([, ]))))
+    }
   }
   head
   if data.panorama != none {
@@ -1647,7 +1690,9 @@
   let sec-name = if cont { base-name + " " + L.at("continued", default: "(suite)") } else { base-name }
   let cont-name = base-name + " " + L.at("continued", default: "(suite)")
   // titre : le repère est dans la cellule du texte (la grille garde sa mise en page) ; x est la marge
-  let sec-title(t) = {
+  // sign : petit sens interdit après le nom, sur une page de liste dont la photo, déjà vue, porte le texte de l'interdiction
+  let sec-title(t, sign: false) = {
+    let t = if sign { [#t#h(2.4mm * k)#box(baseline: 8%, no-entry(4mm * k))] } else { t }
     let h = measure(block(width: cw, title-rule(t, size: 17pt))).height
     title-rule(t, size: 17pt, mark: el-mark(sec, "title", sec.slug, cw, h, x: mg))
   }
@@ -1666,9 +1711,20 @@
   // au plus juste, débordait sur une page de plus
   let head-h = calc.max(14mm * k, measure(block(width: cw, { title-rule(sec-name, size: 17pt); v(3mm) })).height)
   let cap-h = 9mm
-  // bandeau d'interdiction : en haut de chaque page de photo et de la page de liste
+  // titre d'une page de photo seule : le nom, sans filet ni bandeau, la photo reste la vedette ; à gauche pour les styles
+  // qui alignent leurs titres à gauche. Le signet reste celui de la page de la liste.
+  let photo-title(t) = {
+    set heading(bookmarked: false, outlined: false)
+    block(width: cw, below: 4mm * k, align(title-side, title-text(t, 20pt)))
+  }
+  let photo-title-h = measure(photo-title(base-name)).height + 4mm * k
+  // interdiction : sous la photo, à sa largeur ; sous le titre d'une page sans photo. Hauteur réservée pour une photo de
+  // la moitié de la page (plus large, le texte tient sur moins de lignes).
   let wi = sec.at("warnings", default: ())
-  let wb-h = warn-h(wi, cw)
+  let wb-h = warn-h(wi, cw / 2)
+  let told = wi.len() > 0 and (cont or sec.photos.len() > 0) // texte déjà donné sous une photo du secteur
+  let list-warn = if told { none } else { warn-top(wi, cw) } // en tête d'une page de liste, sous son titre
+  let list-wb-h = if told { 0pt } else { warn-h(wi, cw) }
   // Photo principale. « together » (photo_layout) : toutes les photos en une rangée, à la même hauteur, chacune
   // avec sa légende ; la rangée est mise en page comme une seule photo (rapport largeur / hauteur de l'ensemble).
   let group = sec.at("together", default: false) and sec.photos.len() >= 2
@@ -1677,8 +1733,8 @@
     (id: "", w: sec.photos.map(p => p.w / p.h).sum() * 1000, h: 1000, no_title: true, caption: "", credit: "", side: sec.photos.first().at("side", default: ""), group: sec.photos)
   } else { sec.photos.first() }
   // la photo p (ou la rangée) à la largeur w, avec sa légende
-  let photo-block(p, w, title: none) = if p.at("group", default: none) == none {
-    tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: title, alt: photo-alt(sec, p)))
+  let photo-block(p, w) = { if p.at("group", default: none) == none {
+    tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, alt: photo-alt(sec, p)))
     photo-caption(p)
   } else {
     let hh = (w - gap * (p.group.len() - 1)) / p.group.map(q => q.w / q.h).sum()
@@ -1686,14 +1742,15 @@
       tag-box(sec, "photo", q.id, draw-photo(q, hh * q.w / q.h, hh, alt: photo-alt(sec, q)))
       photo-caption(q)
     })))
-  }
-  // page de photo seule : bandeau en haut, photo réduite pour lui laisser la place, centrée dans le reste
+  }; warn-under(wi, w) }
+  // page de photo seule, centrée : photo réduite pour laisser la place à son titre et à l'interdiction
+  // title : nom du secteur, dans le style des titres, au-dessus de la photo (jamais dessus : il couvrait relais et tracés)
   let photo-page(p, title: none) = {
-    let ratio = p.w / p.h
-    let w = calc.min(cw, (ch - cap-h - wb-h) * ratio)
+    let w = calc.min(cw, (ch - cap-h - wb-h - if title == none { 0pt } else { photo-title-h }) * p.w / p.h)
     block(width: cw, height: ch, {
-      warn-top(wi, cw)
-      block(width: cw, height: ch - wb-h, above: 0pt, align(center + horizon, photo-block(p, w, title: title)))
+      set align(center + horizon)
+      if title != none { photo-title(title) }
+      photo-block(p, w)
     })
   }
   // côté voulu de la photo à côté de la liste (pdf_side) : left | right ; vide : au choix de la mise en page
@@ -1979,11 +2036,11 @@
   }
   // suite de la liste sur des pages à deux colonnes (titre « (suite) »)
   let more-pages(items, hs, gap) = if items.len() > 0 {
-    let room = ch - head-h - wb-h - 4mm
+    let room = ch - head-h - list-wb-h - 4mm
     let cuts = pack-pages(hs, 1, 11, room)
     let cols = if cuts == none { (items,) } else { range(cuts.len() - 1).map(c => items.slice(cuts.at(c), cuts.at(c + 1))) }
     for pair in cols.chunks(2) {
-      pagebreak(); warn-top(wi, cw); sec-title(cont-name); v(3mm)
+      pagebreak(); sec-title(cont-name, sign: told); v(3mm); list-warn
       tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair.map(c => stack(spacing: gap, ..c))))
     }
   }
@@ -1997,11 +2054,11 @@
   if over != none and over.kind == "above" {
     // photo dessus, liste dessous sur deux colonnes, puis la suite
     let top-blk = { align(center, photo-block(mainp, over.pw)); v(3mm); desc }
-    let room-below = ch - head-h - wb-h - measure(block(width: cw, top-blk)).height - 4mm
+    let room-below = ch - head-h - measure(block(width: cw, top-blk)).height - 4mm
     let hs = l1.items.map(it => measure(block(width: colw, it)).height + l1.gap)
     let c1 = fill(hs, room-below)
     let c2 = c1 + fill(hs.slice(c1), room-below)
-    warn-top(wi, cw); sec-title(sec-name); v(3mm); top-blk
+    sec-title(sec-name); v(3mm); top-blk
     tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top,
       stack(spacing: l1.gap, ..l1.items.slice(0, c1)), stack(spacing: l1.gap, ..l1.items.slice(c1, c2))))
     more-pages(l1.items.slice(c2), hs.slice(c2), l1.gap)
@@ -2012,7 +2069,7 @@
     let ph-cell = photo-block(mainp, over.pw)
     let list-cell = tag-block(sec, "list", sec.slug, stack(spacing: ll.gap, ..ll.items.slice(0, k)), w: over.lw)
     let left-w = cw - over.lw - gut
-    warn-top(wi, cw); sec-title(sec-name); v(3mm); desc
+    sec-title(sec-name); v(3mm); desc
     if want-side == "right" {
       grid(columns: (over.lw, left-w), column-gutter: gut, align: (left + top, center + top), list-cell, ph-cell)
     } else {
@@ -2037,7 +2094,6 @@
     }
     if below != none { used.push(below.i) }
     centered({
-      warn-top(wi, cw)
       sec-title(sec-name)
       v(3mm)
       desc
@@ -2056,14 +2112,14 @@
     // photo et liste sur la même page
     let w = cw * fit-scale
     let top-blk = { align(center, photo-block(mainp, w)); v(3mm); desc }
-    let room-below = ch - head-h - wb-h - measure(block(width: cw, top-blk)).height - 4mm
+    let room-below = ch - head-h - measure(block(width: cw, top-blk)).height - 4mm
     let la = list-area(room-below)
     if la.body != none { used = la.used }
     let lst = if la.body != none { la.body } else if l1.h <= ch { tag-block(sec, "list", sec.slug, two-cols(l1)) } else { none }
     if lst != none {
-      centered({ warn-top(wi, cw); sec-title(sec-name); v(3mm); top-blk; lst })
+      centered({ sec-title(sec-name); v(3mm); top-blk; lst })
     } else {
-      warn-top(wi, cw); sec-title(sec-name); v(3mm); top-blk
+      sec-title(sec-name); v(3mm); top-blk
       columns(2, gutter: gut, stack(spacing: l1.gap, ..l1.items))
     }
   } else {
@@ -2071,15 +2127,15 @@
       photo-page(mainp, title: if mainp.no_title { none } else { base-name })
       pagebreak()
     }
-    let room = ch - head-h - desc-h - wb-h - 4mm
+    let room = ch - head-h - desc-h - list-wb-h - 4mm
     let la = list-area(room)
     if la.body != none {
       used = la.used
-      centered({ warn-top(wi, cw); sec-title(sec-name); v(3mm); desc; la.body })
+      centered({ sec-title(sec-name, sign: told); v(3mm); list-warn; desc; la.body })
     } else {
-      warn-top(wi, cw)
-      sec-title(sec-name)
+      sec-title(sec-name, sign: told)
       v(3mm)
+      list-warn
       desc
       // trop longue même resserrée : colonnes équilibrées sur le nombre de pages minimal
       let l = list-layout(sec, 1.0, colw)
@@ -2088,7 +2144,7 @@
       if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
         let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
         for (p, pair) in cols.chunks(2).enumerate() {
-          if p > 0 { pagebreak(); warn-top(wi, cw); sec-title(cont-name); v(3mm) }
+          if p > 0 { pagebreak(); sec-title(cont-name, sign: told); v(3mm); list-warn }
           tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair))
         }
       }
@@ -2141,10 +2197,10 @@
   [#metadata(none)#label("sec-" + sec-key(sec))]
   let wi = sec.at("warnings", default: ())
   let head = {
-    warn-top(wi, cw)
     let h = measure(block(width: cw, title-rule(sec.name, size: 17pt))).height
     title-rule(sec.name, size: 17pt, mark: el-mark(sec, "title", sec.slug, cw, h, x: mg))
     v(3mm)
+    if photos.len() == 0 { warn-top(wi, cw) }
     if sec.description != "" { block(width: cw, text(size: 8.5pt * k, md(sec.description))) }
     if sec.approach != "" { block(width: cw, text(size: 8pt * k, fill: c-muted)[#strong(L.approach + L.colon) #md(sec.approach)]) }
   }
@@ -2156,12 +2212,12 @@
       let n = nums(pt)
       if n.len() == 0 { pt.name } else if n.len() == 1 { [#pt.name (#n.first())] } else { [#pt.name (#n.first()–#n.last())] }
     }).join([ · ])]))
-  let room = ch - measure(block(width: cw, head)).height - measure(table).height - 6mm
+  let room = ch - measure(block(width: cw, head)).height - measure(table).height - 6mm - if photos.len() > 0 { warn-h(wi, cw / 2) } else { 0pt }
   let each-h = room / calc.max(1, photos.len()) - 9mm
   head
-  for p in photos {
+  for (i, p) in photos.enumerate() {
     let w = calc.min(cw, (each-h) * p.w / p.h)
-    align(center, { tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: none, alt: photo-alt(sec, p))); photo-caption(p) })
+    align(center, { tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, alt: photo-alt(sec, p))); photo-caption(p); if i == photos.len() - 1 { warn-under(wi, w) } })
     v(2mm)
   }
   table
@@ -2247,9 +2303,9 @@
   let body = context {
     [#metadata(none)#label("site-" + st.slug)]
     let head = {
-      warn-top(st.at("warnings", default: ()), ow)
       title-rule(st.name, size: 22pt)
       v(3mm * k)
+      warn-top(st.at("warnings", default: ()), ow)
       if st.approach != "" or st.position != "" {
         align(center, text(size: 8.5pt * k, fill: c-muted)[
           #if st.approach != "" [#strong(L.access + L.colon) #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position#L.colon #st.position]])

@@ -2,6 +2,7 @@ package model
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -83,16 +84,34 @@ func oneEdit(a, b string) bool {
 // Le nom affiché est l'écriture la plus fréquente du groupe. Un surnom ambigu
 // (« Phi », « Max ») reste tel quel.
 func ConsolidateNames(counts map[string]int) []string {
+	groups := consolidate(counts)
+	res := make([]string, len(groups))
+	for i, g := range groups {
+		res[i] = g.name
+	}
+	return res
+}
+
+// nameGroup : une personne (nom affiché) et toutes les écritures de son nom dans les données.
+type nameGroup struct {
+	name     string
+	variants []string
+}
+
+// consolidate : voir ConsolidateNames.
+func consolidate(counts map[string]int) []nameGroup {
 	type group struct {
 		key      string
 		total    int
 		spelling map[string]int
+		variants []string
 	}
 	var groups []*group
 	byKey := map[string]*group{}
 	add := func(g *group, name string, n int) {
 		g.total += n
 		g.spelling[openerDisplay(name)] += n
+		g.variants = append(g.variants, name)
 	}
 	// noms dans un ordre stable : les plus fréquents d'abord (ils donnent la clé du groupe)
 	names := make([]string, 0, len(counts))
@@ -170,6 +189,7 @@ func ConsolidateNames(counts map[string]int) []string {
 		}
 		if n == 1 { // l'écriture courte n'est pas reprise : le nom complet s'affiche
 			match.total += g.total
+			match.variants = append(match.variants, g.variants...)
 			merged[g] = true
 		}
 	}
@@ -190,9 +210,86 @@ func ConsolidateNames(counts map[string]int) []string {
 			out[j], out[j-1] = out[j-1], out[j]
 		}
 	}
-	res := make([]string, len(out))
+	res := make([]nameGroup, len(out))
 	for i, g := range out {
-		res[i] = display(g)
+		res[i] = nameGroup{name: display(g), variants: g.variants}
 	}
 	return res
+}
+
+// OpenerStat : ce qu'une personne a ouvert dans le topo.
+type OpenerStat struct {
+	Name            string
+	Routes, Sectors int
+	// Bands : voies par niveau, dans l'ordre de Histogram.
+	Bands []BandCount
+	// Easiest, Hardest : cotations extrêmes, telles qu'écrites ; vides sans voie cotée.
+	Easiest, Hardest string
+}
+
+// OpenerStats : les ouvreurs de OpenerCredits avec leurs chiffres, par nombre de voies décroissant. Une voie ouverte à
+// plusieurs compte pour chacun ; un projet n'est pas encore ouvert : il ne compte pas, et qui n'a que des projets n'y est pas.
+func (t *Topo) OpenerStats() []OpenerStat {
+	counts := map[string]int{}
+	for _, s := range t.AllSectors() {
+		for _, r := range s.Routes {
+			for _, o := range r.Openers {
+				counts[o]++
+			}
+		}
+	}
+	groups := consolidate(counts)
+	who := map[string]int{}
+	routes := make([][]*Route, len(groups))
+	stats := make([]OpenerStat, len(groups))
+	for i, g := range groups {
+		stats[i].Name = g.name
+		for _, v := range g.variants {
+			who[v] = i
+		}
+	}
+	for _, s := range t.AllSectors() {
+		inSector := map[int]bool{}
+		for _, r := range s.Routes {
+			if r.IsProject() {
+				continue
+			}
+			inRoute := map[int]bool{}
+			for _, o := range r.Openers {
+				i, ok := who[o]
+				if !ok || inRoute[i] {
+					continue
+				}
+				inRoute[i] = true
+				routes[i] = append(routes[i], r)
+				if !inSector[i] {
+					inSector[i] = true
+					stats[i].Sectors++
+				}
+			}
+		}
+	}
+	for i := range stats {
+		st := &stats[i]
+		st.Routes = len(routes[i])
+		st.Bands = t.Histogram(&Sector{Routes: routes[i]})
+		var lo, hi *Route
+		for _, r := range routes[i] {
+			if r.Parsed.IsUnknown() {
+				continue
+			}
+			if lo == nil || r.Parsed.Rank < lo.Parsed.Rank {
+				lo = r
+			}
+			if hi == nil || r.Parsed.Rank > hi.Parsed.Rank {
+				hi = r
+			}
+		}
+		if lo != nil {
+			st.Easiest, st.Hardest = lo.Parsed.Raw, hi.Parsed.Raw
+		}
+	}
+	stats = slices.DeleteFunc(stats, func(o OpenerStat) bool { return o.Routes == 0 })
+	slices.SortStableFunc(stats, func(a, b OpenerStat) int { return b.Routes - a.Routes })
+	return stats
 }

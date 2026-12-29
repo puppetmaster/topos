@@ -52,7 +52,7 @@ pdf:
   margin: 12      # marges, en mm (6 à 25)
   corners: 4.5    # rayon des coins des photos, en mm (0 : coins carrés ; 8 au plus)
   illustration_corners: 0   # rayon des coins des illustrations, en mm (0 : coins carrés ; 8 au plus)
-  titles: rule    # titres : rule (filets de part et d'autre) | plain (texte seul) | band (bandeau d'accent)
+  titles: plain   # titres : rule (filets de part et d'autre) | plain (texte seul) | band (bandeau d'accent)
                   # | trail (marque blanc et rouge des GR) | map (filet de carte) | poster (bandeau et soleil)
   footer: pages   # pied de page : pages (« 6 / 37 ») | number (« 6 ») | none
   portrait: [cover, intro, site, pages, stats, index]    # document paysage : pages en portrait (cover | intro | site | pages | stats | index) ; [] : tout en paysage
