@@ -288,12 +288,22 @@ func (r *Repo) merge(ctx context.Context, ref string, ff bool, a Author, unrelat
 	return nil
 }
 
+// http403 : le code 403 rendu par l'hébergeur (« The requested URL returned error: 403 », « HTTP 403 »). Un « 403 » seul
+// ne dit rien : le message de git cite aussi l'adresse du dépôt, qui peut le contenir (topo-403).
+var http403 = regexp.MustCompile(`\b(?:error|http):? 403\b`)
+
+// AccessRefused : le message de git dit que l'hébergeur a refusé l'accès.
+func AccessRefused(msg string) bool {
+	low := strings.ToLower(msg)
+	return strings.Contains(low, "authentication failed") || strings.Contains(low, "could not read username") ||
+		strings.Contains(low, "permission denied") || http403.MatchString(low)
+}
+
 // netError : message compréhensible pour les échecs d'accès courants.
 func netError(err error) error {
 	m := err.Error()
 	switch {
-	case strings.Contains(m, "Authentication failed") || strings.Contains(m, "could not read Username") ||
-		strings.Contains(m, "Permission denied") || strings.Contains(m, "403"):
+	case AccessRefused(m):
 		return ErrAccess
 	case strings.Contains(m, "Could not resolve host") || strings.Contains(m, "unable to access"):
 		return ErrOffline

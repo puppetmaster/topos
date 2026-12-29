@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/i18n"
 
 	"context"
@@ -254,7 +255,7 @@ func cloneError(out string, f forge.Forge) error {
 	switch {
 	case strings.Contains(low, "not found") || strings.Contains(low, "does not exist"):
 		return i18n.New("dépôt introuvable (ou ce compte n'y a pas accès)")
-	case strings.Contains(low, "authentication") || strings.Contains(low, "could not read username") || strings.Contains(low, "permission denied") || strings.Contains(low, "403"):
+	case history.AccessRefused(out):
 		return i18n.Errorf("accès refusé par %s : reconnectez votre compte depuis « Publier », ou vérifiez l'accès de git sur cette machine", name)
 	case strings.Contains(low, "could not resolve host") || strings.Contains(low, "unable to access"):
 		return i18n.New("dépôt injoignable : vérifiez la connexion à Internet")
