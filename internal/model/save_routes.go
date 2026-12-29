@@ -214,10 +214,11 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 	} else {
 		mapDel(ln, "name")
 	}
-	if l.NameAt == nil || Round2(*l.NameAt) == DefaultNameAt {
+	// 4 décimales : à 2, un nom recalé après un ajout au pied glisserait de quelques pixels à la relecture
+	if l.NameAt == nil || Round4(*l.NameAt) == DefaultNameAt {
 		mapDel(ln, "name_at")
 	} else {
-		setScalar(ln, "name_at", fmtNum(*l.NameAt), "!!float", lineKeyOrder)
+		setScalar(ln, "name_at", fmtFloat(*l.NameAt), "!!float", lineKeyOrder)
 	}
 	if l.NameSize != nil {
 		if !ValidTextScale(*l.NameSize) {

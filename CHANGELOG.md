@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Éditeur : prolonger un tracé par le pied ne fait plus glisser le nom écrit le long de la voie, ni ses étiquettes de
+  rappel. La position du nom est aussi enregistrée plus finement (`name_at` à 4 décimales au lieu de 2).
+
 ## [0.32.0] - 2026-12-29
 
 ### Ajouté

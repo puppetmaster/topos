@@ -744,7 +744,7 @@ async function addPoint(ev, shift, draw) {
       if (d < best) { best = d; at = i + 1; }
     }
   }
-  if (end === 'foot') { PointMath.prependPoint(line, p, { W: S.W, H: S.H }); normalizeNodes(line); at = 0; } // pied : tout glisse d'un cran
+  if (end === 'foot') { PointMath.prependPoint(line, p, { W: S.W, H: S.H }, normalizeNodes); at = 0; } // pied : tout glisse d'un cran
   else insertPoint(line, at, p);
   if (mkey && line.points.length === 1) autoFrom(r, mkey); // premier point sur une autre voie : la variante en part
   S.selPt = at; S.lastAdd = Date.now();

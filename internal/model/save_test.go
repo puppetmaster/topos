@@ -475,7 +475,7 @@ func TestSaveNameOnLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	for _, want := range []string{"name: true", "name_at: 0.56", "name_side: right", "# première voie", "# commentaire de ligne"} {
+	for _, want := range []string{"name: true", "name_at: 0.5555", "name_side: right", "# première voie", "# commentaire de ligne"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("%q absent :\n%s", want, b)
 		}
@@ -485,7 +485,7 @@ func TestSaveNameOnLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := s.Routes[0].Line
-	if !l.NameOnLine || l.EffNameAt() != 0.56 || l.EffNameSide() != "right" {
+	if !l.NameOnLine || l.EffNameAt() != 0.5555 || l.EffNameSide() != "right" {
 		t.Fatalf("relecture : %+v", l)
 	}
 	// valeurs par défaut : clés omises

@@ -267,6 +267,16 @@ try {
   b = await waitRoute('5', base5b);
   ok('pied : ré-annuler', norm(b) === norm(base5));
 
+  // le nom écrit sur le tracé reste au même endroit (mesuré sur le chemin affiché, calculé par le serveur)
+  const nameSpot = () => P.ev(`(()=>{const r=selRoute(), p=[...document.querySelectorAll('#ov path[data-line]')].find(e=>e.dataset.line===String(r.id)), q=p.getPointAtLength(p.getTotalLength()*r.line.name_at); return [q.x,q.y,p.getTotalLength()];})()`);
+  await P.ev(`(()=>{const l=selRoute().line; l.name=true; l.name_at=0.6; scheduleSvg();})()`); await sleep(300); await P.settle();
+  const nm0 = await nameSpot();
+  await P.clickAt(f0[0] + 30, f0[1] + 12); await sleep(300); await P.settle();
+  const nm1 = await nameSpot(), slip = Math.hypot(nm1[0] - nm0[0], nm1[1] - nm0[1]);
+  ok('pied : le nom ne glisse pas', await nPts('5') === 5 && slip < nm0[2] * 0.002, slip.toFixed(2) + ' px');
+  await undo(); await P.ev(`(()=>{const l=selRoute().line; l.name=false; delete l.name_at; scheduleSvg(); updateStatus();})()`);
+  await waitRoute('5', base5b);
+
   // sommet : clic au-dessus du dernier point -> 5 points, relais intact
   const t0 = await ptPos(3);
   await P.clickAt(t0[0] + 4, t0[1] - 26); await sleep(400);
