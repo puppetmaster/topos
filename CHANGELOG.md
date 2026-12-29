@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.33.1] - 2026-12-30
+
 ### Modifié
 - PDF : sur une page de photo seule, le nom du secteur est au-dessus de la photo. Il était écrit dessus et y couvrait des
   relais. La photo est un peu réduite quand elle remplissait la page.
@@ -1463,7 +1465,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.33.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.33.1...HEAD
+[0.33.1]: https://github.com/puppetmaster/topos/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/puppetmaster/topos/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/puppetmaster/topos/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/puppetmaster/topos/compare/v0.31.0...v0.31.1
