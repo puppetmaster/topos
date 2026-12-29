@@ -40,7 +40,8 @@ import (
 // Format 9 : où signaler une erreur (`report:` de topo.yaml, voir report.go), sentier d'approche (`trail:` de site.yaml)
 // et départ d'un secteur (`foot:`), voir trail.go.
 // Format 10 : forme de la pointe d'un tracé fléché (`head:` d'une annotation et d'un style enregistré), voir AnnotHeads.
-const FormatVersion = 10
+// Format 11 : météo du jour sur le site (`weather:` de topo.yaml, voir weather.go).
+const FormatVersion = 11
 
 // FormatHead : premier format qui connaît `head:` (annotations).
 const FormatHead = 10

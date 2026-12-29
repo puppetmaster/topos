@@ -103,6 +103,23 @@ la carte **Signaler une erreur** dit où arrivent leurs messages :
 Le message est déjà rempli (voie, secteur, site, édition du topo, et l'adresse de la page si elle est connue) : il ne
 reste qu'à dire ce qui ne va pas. Rien n'est envoyé sans le visiteur. Champ vide : aucun lien.
 
+## Montrer la météo
+
+Dans les informations du topo, la carte **Météo** ajoute au site la météo du jour et les conditions de grimpe. Chaque falaise
+reçoit une note sur 10 et le meilleur moment de la journée ; le bloc se déplie pour montrer les jours suivants et ce qui la compose :
+
+- **Rocher** : la pluie des sept derniers jours et le temps de séchage, heure par heure (plus lent au nord et sans soleil) ;
+- **Adhérence** : la température du rocher, l'humidité de l'air, la condensation ;
+- **Confort** : la température ressentie, le vent, le soleil ;
+- **Temps** : le risque de pluie dans les heures qui viennent.
+
+Le critère le plus mauvais plafonne la note, et un orage annoncé la met à 0. C'est une estimation, pensée pour du calcaire
+vertical : elle ne remplace pas un coup d'œil sur place.
+
+Il faut la **position** de la falaise (informations du site). Un secteur qui a une **orientation** montre aussi ses heures de
+soleil, sans compter les arbres ni le relief. Le navigateur du visiteur interroge [Open-Meteo](https://open-meteo.com/), qui voit
+son adresse IP ; ce service est gratuit pour un usage non commercial. Sans réseau, le bloc n'apparaît pas.
+
 ## Quand quelque chose bloque
 
 croquis dit toujours quoi faire, avec un bouton pour le faire :

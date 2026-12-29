@@ -67,6 +67,8 @@ type Page struct {
 	Alternates []LangLink
 	// ReportHref : lien « Signaler une erreur » du pied de page (model.Topo.Report) ; vide sans destination.
 	ReportHref string
+	// Weather : météo du jour (model.Topo.Weather) ; nil sans.
+	Weather *WeatherView
 	// Share : aperçu de la page quand on partage son lien (balises Open Graph).
 	Share ShareView
 	// langs : les langues du site (model.Topo.PublishedLangs), nil pour une seule.

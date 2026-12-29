@@ -68,6 +68,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 8 | 0.27 | Annotations : traits `linkup` et `trait` (`style`), panneaux `passage_interdit`, `secours`, `bivouac`, `soleil` et dessins du terrain, de `sapin` à `grimpeur` (`picto`), voir [Annotation](#annotation). L'éditeur écrit `format: 8` dès qu'un secteur ou un panorama enregistré en emploie un. |
 | 9 | 0.27 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`) ; sentier d'approche (`trail:` de `site.yaml`) et départ d'un secteur (`foot:`) ; identifiant caché des voies (`id:`). L'éditeur écrit `format: 9` dès qu'il en enregistre un, donc au premier enregistrement d'un secteur qui a des voies. |
 | 10 | 0.28 | Forme de la pointe d'un tracé fléché (`head:` d'une [annotation](#annotation) et d'un style d'annotation enregistré). L'éditeur écrit `format: 10` dès qu'une pointe autre que `effilee` (la pointe par défaut) est enregistrée. |
+| 11 | 0.32 | Météo du jour et conditions de grimpe sur le site (`weather:` de `topo.yaml`). L'éditeur écrit `format: 11` quand on l'active. |
 
 ## Organisation des dossiers
 
@@ -150,6 +151,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `pdf` | `{ paper, orientation, booklet }` | `a4`, `landscape` | Papier : `a4` \| `a5` ; orientation : `landscape` \| `portrait` ; `booklet: true` (format 6) : un fascicule des [voies choisies](#voie-choisie) par site, PDF à part. |
 | `url` | adresse | adresse GitHub Pages devinée de `publish` | Adresse du site publié (`https://topo.exemple.org/`), format 6. Sert aux aperçus quand on partage un lien (image et adresse complètes) et à `sitemap.xml`. Sans elle, ni l'un ni l'autre. |
 | `report` | texte | | Où arrivent les erreurs signalées par les visiteurs du site (format 9) : adresse e-mail (`topo@exemple.org`, visible de tous sur le site), dépôt GitHub ou Codeberg (`https://github.com/compte/dépôt` : un nouveau ticket) ou autre adresse `https://…` (formulaire en ligne, ouvert tel quel). Chaque voie reçoit un lien « Signaler ». Sans cette clé, aucun lien. |
+| `weather` | booléen | `false` | Météo du jour, note des conditions sur 10 et heures de soleil sur la page de chaque site et de chaque secteur (format 11). Demande la position du site (`location`, à défaut `foot` ou `parking`) et, pour le soleil, l'`orientation` du secteur. Le navigateur du visiteur interroge [Open-Meteo](https://open-meteo.com/) (gratuit pour un usage non commercial), qui voit son adresse IP ; hors ligne, rien ne s'affiche. Pas dans le PDF. |
 | `publish` | [Publication](#publication) | | Où l'éditeur publie le site (bouton « Publier »). |
 | `annot_styles` | liste de [styles d'annotation](#styles-dannotation-enregistrés) | | Styles d'annotation enregistrés, partagés par tout le topo (50 au plus). |
 | `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |

@@ -1,0 +1,57 @@
+/* météo (meteo.js) : jointe à theme.css seulement si le topo la demande (`weather:`) ; repliée, deux ou trois lignes */
+.wx { --wx-good: #2b7d4f; --wx-fair: #a35f00; --wx-bad: #b3261e; --wx-rain: #2f78bd; --wx-warm: #c4650f; --wx-sun: #f0ad1f; --wx-cloud: #d3dae0; --wx-cloud-l: #93a1ad;
+  margin: 1rem 0; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); font-size: .95rem; line-height: 1.3; }
+.wx[hidden] { display: none; }
+.wx p { margin: 0; }
+.wx-k { color: var(--muted); font-size: .88rem; }
+.wx-big { font-weight: 700; }
+.wx-in > summary { display: flex; align-items: center; gap: .75rem; padding: .6rem .9rem; cursor: pointer; list-style: none; border-radius: var(--radius); }
+.wx-in > summary::-webkit-details-marker { display: none; }
+.wx-in > summary::after { content: ""; flex: none; width: .5rem; height: .5rem; margin: 0 .2rem; border: solid var(--link); border-width: 0 .16rem .16rem 0; transform: translateY(-.12rem) rotate(45deg); }
+.wx-in[open] > summary::after { transform: translateY(.12rem) rotate(225deg); }
+.wx-sum { flex: 1; min-width: 0; }
+/* point entre deux faits, jamais en début de ligne (rogné) */
+.wx .wx-facts { display: flex; flex-wrap: wrap; margin-left: -.9em; clip-path: inset(0 0 0 .9em); }
+.wx-facts > span { position: relative; padding-left: .9em; }
+.wx-facts > span::before { content: "·"; position: absolute; left: .3em; }
+.wx-note { flex: none; display: grid; place-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; color: #fff; font-weight: 700; font-size: 1.25rem; line-height: 1; }
+.wx-good { background: var(--wx-good); }
+.wx-fair { background: var(--wx-fair); }
+.wx-bad { background: var(--wx-bad); }
+.wx-cols { display: grid; gap: .8rem; padding: .7rem .9rem .75rem; border-top: 1px solid var(--border); }
+.wx-crit { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1.1rem; margin: 0; }
+.wx-crit dt { font-weight: 600; font-size: .9rem; }
+.wx-crit dd { margin: .15rem 0 0; }
+.wx-crit .wx-k { display: block; margin-top: .15rem; font-size: .8rem; }
+.wx-bar { display: block; height: .4rem; border-radius: 9px; background: var(--border); overflow: hidden; }
+.wx-bar i { display: block; height: 100%; border-radius: 9px; }
+.wx-curve, .wx-sun { display: block; width: 100%; max-width: 26rem; height: auto; fill: currentColor; font: 12px var(--font-body); }
+.wx-sun text { font-weight: 700; }
+.wx-sun .ws-end, .wc-h { fill: var(--muted); font-weight: 400; }
+.ws-day { fill: var(--wx-cloud); }
+.ws-lit { fill: var(--wx-sun); }
+.ws-now { stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.wc-best { fill: var(--wx-good); opacity: .18; }
+.wc-rain { fill: var(--wx-rain); opacity: .75; }
+.wc-temp { fill: none; stroke: var(--wx-warm); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.wc-dot { fill: var(--wx-warm); }
+.wc-t { font-size: 13px; font-weight: 700; }
+.wx ul.wx-days { display: flex; justify-content: space-between; max-width: 26rem; list-style: none; margin: 0; padding: 0; }
+.wx-days li { display: grid; justify-items: center; gap: .15rem; font-size: .88rem; }
+.wx-days .wx-note { width: 1.8rem; height: 1.8rem; font-size: .95rem; }
+.wx-day { font-weight: 600; }
+.wi { width: 1.9rem; height: 1.9rem; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wi-sun { fill: var(--wx-sun); }
+.wi-ray { stroke: var(--wx-sun); stroke-width: 3.6; }
+.wi-cloud { fill: var(--wx-cloud); stroke: var(--wx-cloud-l); stroke-width: 2.2; }
+.wi-rain { stroke: var(--wx-rain); stroke-width: 3.8; }
+.wi-snow { stroke: var(--wx-cloud-l); stroke-width: 5; }
+.wi-fog { stroke: var(--wx-cloud-l); stroke-width: 3.8; }
+.wi-bolt { stroke: var(--wx-sun); stroke-width: 4; }
+.wx-cap { font-size: .78rem; }
+@media (min-width: 800px) {
+  .wx { max-width: 46rem; }
+  .wx-cols { grid-template-columns: 1fr 1fr; gap: 1rem 1.8rem; align-items: center; }
+  .wx-src { grid-column: 1 / -1; }
+}
+@media print { .wx { display: none; } }

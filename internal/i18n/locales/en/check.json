@@ -556,5 +556,7 @@
   "thème : look.pattern %q inconnu (%s)": "theme: unknown look.pattern %q (%s)",
   "thème : look.duotone attend deux couleurs [foncée, claire]": "theme: look.duotone expects two colours [dark, light]",
   "thème : look.duotone : couleur %q invalide (#rrggbb)": "theme: look.duotone: invalid colour %q (#rrggbb)",
-  "pointe %q invalide (tracé fléché : %s)": "invalid arrowhead %q (arrow path: %s)"
+  "pointe %q invalide (tracé fléché : %s)": "invalid arrowhead %q (arrow path: %s)",
+  "weather demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "weather requires “format: %d” (add the line at the top of the file; the editor writes it for you)",
+  "weather : aucun site n'a de position, la météo ne s'affichera nulle part": "weather: no site has a location, the weather will not show anywhere"
 }

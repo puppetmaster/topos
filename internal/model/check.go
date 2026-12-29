@@ -259,6 +259,14 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			warnf("topo.yaml", "report demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatReport)
 		}
 	}
+	if t.Weather {
+		if max(t.Format, 1) < FormatWeather {
+			warnf("topo.yaml", "weather demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatWeather)
+		}
+		if !slices.ContainsFunc(t.Sites, func(s *Site) bool { return s.WeatherPoint() != nil }) {
+			warnf("topo.yaml", "weather : aucun site n'a de position, la météo ne s'affichera nulle part")
+		}
+	}
 	if t.PDF.Booklet && max(t.Format, 1) < FormatChoice {
 		warnf("topo.yaml", "pdf.booklet demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatChoice)
 	}

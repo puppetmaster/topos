@@ -26,7 +26,8 @@
 <link rel="stylesheet" href="{{.Root}}assets/theme.css">
 <noscript><style>.js-only,[data-chips],[data-copy]{display:none!important}</style></noscript>
 <script src="{{.Root}}assets/topo.js" defer></script>
-{{range .Alternates}}<link rel="alternate" hreflang="{{.Lang}}" href="{{.Href}}">
+{{if .Weather}}<script src="{{.Root}}assets/meteo.js" defer></script>
+{{end}}{{range .Alternates}}<link rel="alternate" hreflang="{{.Lang}}" href="{{.Href}}">
 {{end}}{{end}}
 
 {{define "header"}}<a class="skip" href="#main">{{.Labels.skip}}</a>
@@ -56,6 +57,9 @@
   {{if .Alternates}}<nav class="lang-switch" aria-label="{{.Labels.language}}">{{range .Alternates}}{{if .Current}}<span aria-current="page" lang="{{.Lang}}" title="{{.Name}}">{{.Lang}}</span>{{else}}<a href="{{.Href}}" hreflang="{{.Lang}}" lang="{{.Lang}}" title="{{.Name}}" aria-label="{{.Name}}">{{.Lang}}</a>{{end}}{{end}}</nav>{{end}}
 </header>
 {{end}}
+
+{{/* Météo du jour (assets/meteo.js, option `weather:`) : vide et masquée tant que les prévisions n'arrivent pas. */}}
+{{define "weather"}}{{with .Weather}}<section class="wx" data-weather data-mode="{{.Mode}}" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-az="{{.Az}}" data-labels="{{.Labels}}" aria-label="{{$.Labels.weather}}" hidden></section>{{end}}{{end}}
 
 {{define "footer"}}<footer class="site-footer">
   <p>{{.Topo.Title}}{{if .Date}} · {{.Date}}{{end}}{{if .Topo.License}} · {{if .LicenseURL}}<a href="{{.LicenseURL}}" rel="license">{{.Topo.License}}</a>{{else}}{{.Topo.License}}{{end}}{{end}}</p>

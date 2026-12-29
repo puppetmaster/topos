@@ -212,6 +212,8 @@ type TopoEdit struct {
 	URL *string
 	// Report : où signaler une erreur (voir Topo.Report). Nil = ne pas toucher ; vide = clé retirée.
 	Report *string
+	// Weather : météo sur le site (voir Topo.Weather). Nil = ne pas toucher ; faux = clé retirée.
+	Weather *bool
 	// Authors : liste complète des crédits.
 	Authors        []CreditEdit
 	License        string
@@ -615,6 +617,14 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 		setStr(root, "report", v, true, topoKeyOrder)
 		if v != "" {
 			raiseFormat(root, FormatReport)
+		}
+	}
+	if e.Weather != nil {
+		if *e.Weather {
+			mapSet(root, "weather", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: "true"}, topoKeyOrder)
+			raiseFormat(root, FormatWeather)
+		} else {
+			mapDel(root, "weather")
 		}
 	}
 

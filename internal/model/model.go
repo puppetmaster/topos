@@ -60,6 +60,8 @@ type Topo struct {
 	URL string `yaml:"url,omitempty"`
 	// Report : où signaler une erreur depuis le site (format 9, voir ParseReport).
 	Report string `yaml:"report,omitempty"`
+	// Weather : météo du jour et note des conditions sur le site (format 11, voir weather.go).
+	Weather bool `yaml:"weather,omitempty"`
 	// Publish : publication du site sur GitHub Pages depuis l'éditeur (voir publish.go).
 	Publish *Publish `yaml:"publish,omitempty"`
 	// AnnotStyles : styles d'annotation enregistrés, partagés par tout le topo (voir annot_styles.go).

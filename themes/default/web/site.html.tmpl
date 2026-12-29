@@ -33,6 +33,7 @@
 
   <div class="wrap">
   {{with .Banner}}{{template "warnbanner" .}}{{end}}
+  {{template "weather" $}}
   {{if or .Approach .Orientations .Histogram}}<div class="facts">
     {{if .Approach}}<section class="fact fact-approach" aria-labelledby="fact-approach">
       <h2 id="fact-approach">{{$.Labels.approach}}</h2>
