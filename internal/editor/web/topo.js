@@ -206,7 +206,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function formFrom(m) {
     return {
       title: m.title, subtitle: m.subtitle || '', date: m.date || '', lang: m.lang, langs: m.publish_langs || [], grading: m.grading,
-      license: m.license || '', url: m.url || '', report: m.report || '',
+      license: m.license || '', url: m.url || '', report: m.report || '', weather: !!m.weather,
       cover: m.cover || '', coverURL: m.cover_url || '', coverDesign: m.cover_design || {},
       banner: m.banner || '', bannerURL: m.banner_url || '',
       panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
@@ -222,7 +222,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function bodyFrom(f) {
     return {
       ...(meta.multi ? {} : { parking: geoBody(f.parking), foot: geoBody(f.foot) }), // à plusieurs sites : propres à chaque site
-      title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, langs: f.langs, grading: f.grading, license: f.license, url: f.url.trim(), report: f.report.trim(),
+      title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, langs: f.langs, grading: f.grading, license: f.license, url: f.url.trim(), report: f.report.trim(), weather: !!f.weather,
       cover: f.cover, cover_design: f.coverDesign || {}, banner: f.banner,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
@@ -387,6 +387,13 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
         note: meta.pages_url
           ? tr('Vide : {0} (GitHub Pages). Renseignez-la pour un domaine à vous.', meta.pages_url)
           : tr('Sert à l\'aperçu du site quand on partage son lien (image, titre) et au plan du site pour les moteurs de recherche.') }));
+  }
+
+  // météo du jour sur le site (themes/default/web/assets/meteo.js)
+  function weatherCard() {
+    return card(tr('Météo'),
+      h('label', { class: 'inline' }, h('input', { type: 'checkbox', id: 't-weather', checked: !!F.weather, onchange: ev => { F.weather = ev.target.checked; changed(true); } }), tr('Montrer la météo et les conditions de grimpe sur le site')),
+      h('p', { class: 'note' }, tr('Chaque falaise reçoit une note sur 10 d\'après la pluie, l\'humidité, la température et le vent, et chaque secteur ses heures de soleil. Il faut la position de la falaise et, pour le soleil, l\'orientation des secteurs. Le navigateur du visiteur interroge le service Open-Meteo, qui voit alors son adresse IP ; le service est gratuit pour un usage non commercial.')));
   }
 
   // Signaler une erreur : lien de chaque voie et du pied de page du site
@@ -570,7 +577,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
         meta.multi ? null : accessCard(),
         licenseCard(),
         siteURLCard(),
-        reportCard(),
+        reportCard(), weatherCard(),
         creditsCard()));
     el.body.replaceChildren(left, introCard());
     scheduleLicense(); schedulePreview();

@@ -2848,5 +2848,8 @@
   "Une version plus récente existe : téléchargement…": "A newer version exists: downloading…",
   "Mise à jour impossible : reconnectez votre compte.": "Can't update: reconnect your account.",
   " La connexion de croquis à votre compte n'est plus valable.": " croquis's connection to your account is no longer valid.",
-  "un point posé près d'un nœud voisin s'y accroche": "a point placed near a neighbouring node snaps to it"
+  "un point posé près d'un nœud voisin s'y accroche": "a point placed near a neighbouring node snaps to it",
+  "Météo": "Weather",
+  "Montrer la météo et les conditions de grimpe sur le site": "Show the weather and climbing conditions on the site",
+  "Chaque falaise reçoit une note sur 10 d'après la pluie, l'humidité, la température et le vent, et chaque secteur ses heures de soleil. Il faut la position de la falaise et, pour le soleil, l'orientation des secteurs. Le navigateur du visiteur interroge le service Open-Meteo, qui voit alors son adresse IP ; le service est gratuit pour un usage non commercial.": "Each crag gets a score out of 10 from the rain, humidity, temperature and wind, and each sector its hours of sun. This needs the crag's location and, for the sun, the sectors' aspect. The visitor's browser queries the Open-Meteo service, which then sees their IP address; the service is free for non-commercial use."
 }

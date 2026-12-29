@@ -36,13 +36,17 @@ const CSP = "default-src 'self'; img-src 'self'; script-src 'self'; style-src 's
 
 var headRe = regexp.MustCompile(`(?i)<head[^>]*>`)
 
-// withSecurityMeta insère la CSP et la politique de Referer au début du <head>.
-func withSecurityMeta(html []byte) []byte {
+// withSecurityMeta insère la CSP et la politique de Referer au début du <head>. weather : la page montre la météo.
+func withSecurityMeta(html []byte, weather bool) []byte {
 	loc := headRe.FindIndex(html)
 	if loc == nil {
 		return html
 	}
-	meta := `<meta http-equiv="Content-Security-Policy" content="` + CSP + `">` + "\n" +
+	csp := CSP
+	if weather { // la page interroge le service de prévisions (setWeather)
+		csp = strings.Replace(csp, "connect-src 'self'", "connect-src 'self' "+WeatherOrigin, 1)
+	}
+	meta := `<meta http-equiv="Content-Security-Policy" content="` + csp + `">` + "\n" +
 		`<meta name="referrer" content="no-referrer">`
 	out := make([]byte, 0, len(html)+len(meta)+1)
 	out = append(out, html[:loc[1]]...)
@@ -192,7 +196,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err := r.publishPDFs(root, page, pages); err != nil {
 		return err
 	}
-	if err := b.copyAssets(string(page.ThemeCSS), page.Multi); err != nil {
+	if err := b.copyAssets(string(page.ThemeCSS), page.Multi, page.Topo.Weather); err != nil {
 		return err
 	}
 	tpl, err := loadTemplates(rc.Theme)
@@ -395,6 +399,7 @@ func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page 
 		p.Alternates = alternates(p, name)
 		p.Share = shareView(p, base, page.Dir+name)
 		setReports(p)
+		setWeather(p)
 		if base != "" {
 			e := sitemapEntry{Loc: p.Share.URL}
 			for i, l := range p.langs {
@@ -414,7 +419,7 @@ func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page 
 		if page.Dir != "" {
 			html = sharedFiles(html, p.Root, page.Dir)
 		}
-		return safefs.WriteFile(root, page.Dir+name, withSecurityMeta(withMadeWith(html, p)), 0o644)
+		return safefs.WriteFile(root, page.Dir+name, withSecurityMeta(withMadeWith(html, p), p.Weather != nil), 0o644)
 	}
 	if tpl.Lookup("legende") == nil { // thème personnalisé sans la page Légende : ni page ni liens
 		page.Legend = nil
@@ -712,7 +717,7 @@ func (b *builder) thumb(src, name string, img *Image) (*Image, error) {
 
 // copyAssets publie les ressources du thème (web/assets, fonts) dont
 // l'extension est autorisée, plus theme.css (variables du thème).
-func (b *builder) copyAssets(css string, multi bool) error {
+func (b *builder) copyAssets(css string, multi, weather bool) error {
 	th := b.rc.Theme
 	// theme.css : variables du thème + feuille des topos à plusieurs sites, en un seul
 	// fichier (une requête bloquante de moins). Un gabarit de thème utilisateur qui
@@ -726,6 +731,11 @@ func (b *builder) copyAssets(css string, multi bool) error {
 			if data, err := th.ReadFile("web/assets/" + name); err == nil && strings.HasSuffix(name, ".css") {
 				css += "\n" + string(data)
 			}
+		}
+	}
+	if weather {
+		if data, err := th.ReadFile("web/assets/" + weatherCSS); err == nil {
+			css += "\n" + string(data)
 		}
 	}
 	if data, err := th.ReadFile("web/assets/" + variantCSS); err == nil {
@@ -749,8 +759,11 @@ func (b *builder) copyAssets(css string, multi bool) error {
 		return safefs.WriteFile(b.root, dst, data, 0o644)
 	}
 	for _, f := range th.Files("web/assets") {
-		if f == "web/assets/"+variantCSS {
+		if f == "web/assets/"+variantCSS || f == "web/assets/"+weatherCSS {
 			continue // fusionnée dans theme.css
+		}
+		if f == "web/assets/"+weatherAsset && !weather {
+			continue // topo sans météo : aucun script de plus
 		}
 		if multiOnlyAssets[path.Base(f)] && (!multi || !legacySites) {
 			continue // fusionnée dans theme.css (topos à plusieurs sites seulement)

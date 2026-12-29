@@ -22,6 +22,7 @@
     {{with .Access}}{{template "access" .}}{{end}}
   </header>
 
+  {{template "weather" $}}
   <div class="chips" role="group" aria-label="{{$.Labels.filter}}" data-chips>
     <span class="chips-label" aria-hidden="true">{{$.Labels.grades}}{{$.Labels.colon}}</span>
     {{range $.Bands}}<button type="button" class="chip" data-band="{{.Key}}" aria-pressed="false" style="--c:{{.Color}};--t:{{.Text}}">{{.Key}}</button>

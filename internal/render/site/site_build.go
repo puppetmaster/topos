@@ -643,6 +643,7 @@ var siteLabels = map[string]string{
 	"parts":             i18n.K("Sous-secteurs"),
 	"view_routes":       i18n.K("Toutes les voies"),
 	"warning":           i18n.K("Attention"),
+	"weather":           i18n.K("Météo"),
 	"cancel":            i18n.K("Annuler"),
 	"save":              i18n.K("Enregistrer"),
 	"log":               i18n.K("Carnet"),
