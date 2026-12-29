@@ -350,13 +350,12 @@
   // étiquette sans effet sur la hauteur de la ligne (son retrait dépasse de part et d'autre du texte)
   let grade = if has-pitches(r) { pitch-grades(r, s) } else if r.grade != "" { box(inset: (y: -0.7mm), grade-badge(r, size: 9.4pt * s)) }
   let body = {
-    // une seule ligne de texte : un nom long passe à la ligne, le pointillé remplit ce qui reste
+    // une seule ligne de texte : un nom long passe à la ligne, le pointillé remplit ce qui reste ; aucune coupure entre le
+    // dernier mot et la cotation (wj), qui reste ainsi toujours à droite, au bout de son pointillé
     text(font: f-title, weight: "bold", size: 10.6pt * k * s, route-title(r, s, num: false))
     if grade != none {
-      h(1.8mm * k * s)
-      box(width: 1fr, move(dy: -1mm * k * s, line(length: 100%, stroke: (paint: c-muted.transparentize(30%), thickness: 0.9pt * k * s, dash: "dotted", cap: "round"))))
-      h(1.8mm * k * s)
-      grade
+      let leader = box(width: 1fr, move(dy: -1mm * k * s, line(length: 100%, stroke: (paint: c-muted.transparentize(30%), thickness: 0.9pt * k * s, dash: "dotted", cap: "round"))))
+      [#sym.wj#h(1.8mm * k * s)#sym.wj#leader#sym.wj#h(1.8mm * k * s)#sym.wj#grade]
     }
     v(0.9mm * k * s)
     route-body(r, s, byline: true)

@@ -15,7 +15,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   qu'une fois, dans la seule graisse utile.
 
 ### Corrigé
-- Éditeur : un dépôt dont l'adresse contient « 403 » n'affiche plus « reconnectez votre compte » à la moindre panne de réseau.
+- Éditeur : un dépôt dont l'adresse contient « 403 » n'affiche plus « reconnectez votre compte » à la moindre panne de réseau ; de même,
+  la publication d'un site n'annonce plus un accès refusé.
+- PDF, listes de voies en style Balisage : la cotation d'une voie au nom long reste à droite, au bout de son pointillé, au lieu
+  de passer seule à la ligne.
 
 ## [0.31.0] - 2026-12-28
 

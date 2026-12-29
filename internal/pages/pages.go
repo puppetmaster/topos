@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/model"
 )
 
@@ -361,7 +362,6 @@ func fatalRemote(out string) bool {
 	l := strings.ToLower(out)
 	for _, m := range []string{
 		"could not resolve host", "unable to access", "network is unreachable",
-		"could not read username", "authentication failed", "permission denied", "403",
 		"terminal prompts disabled", "repository not found",
 		"does not appear to be a git repository",
 	} {
@@ -369,7 +369,7 @@ func fatalRemote(out string) bool {
 			return true
 		}
 	}
-	return false
+	return history.AccessRefused(out)
 }
 
 // checkSite : site généré (index.html), sans fichier caché ni lien symbolique, aucun
@@ -454,8 +454,7 @@ func pushError(out, action string) error {
 	case strings.Contains(l, "host key verification failed"):
 		return fmt.Errorf("clé du serveur SSH inconnue de cette machine : connectez-vous une première fois "+
 			"dans un terminal (`ssh -T git@github.com`) pour l'accepter, ou utilisez l'adresse https du dépôt — %s", firstLine(out, nil))
-	case strings.Contains(l, "could not read username") || strings.Contains(l, "authentication failed") ||
-		strings.Contains(l, "permission denied") || strings.Contains(l, "403") || strings.Contains(l, "terminal prompts disabled"):
+	case history.AccessRefused(out) || strings.Contains(l, "terminal prompts disabled"):
 		return fmt.Errorf("accès au dépôt refusé : git n'a pas d'identifiants pour ce dépôt sur cette machine "+
 			"(GitHub : `gh auth login` puis `gh auth setup-git`, ou une clé SSH) — %s", firstLine(out, nil))
 	case strings.Contains(l, "fetch first") || strings.Contains(l, "non-fast-forward") ||
