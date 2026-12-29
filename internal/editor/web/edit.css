@@ -410,7 +410,8 @@ label .val { float: right; font-variant-numeric: tabular-nums; color: var(--fg);
 .bwcard { border: 1px solid var(--border); border-radius: var(--r); padding: var(--s2); background: var(--surface); display: grid; gap: var(--s1); cursor: pointer; }
 .bwcard.sel { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
 .bwcard.dragging { opacity: .6; }
-.bwline { display: grid; grid-template-columns: auto auto minmax(0, 1fr) 5rem 5.6rem auto; gap: var(--s1); align-items: center; }
+/* la cotation d'abord : elle garde la place de « 6c+/7a », les mètres et les dégaines se serrent */
+.bwline { display: grid; grid-template-columns: auto auto minmax(5.9rem, 1.4fr) minmax(3.8rem, 1fr) minmax(4.6rem, 1.1fr) auto; gap: var(--s1); align-items: center; }
 .side .bwline label.bwnum { display: flex; align-items: center; gap: 3px; min-width: 0; margin: 0; color: var(--muted); }
 .bwnum input { min-width: 0; width: 100%; }
 .bwtext { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s1); }
@@ -419,8 +420,9 @@ label .val { float: right; font-variant-numeric: tabular-nums; color: var(--fg);
 .bwline .draghandle { width: 1.6rem; min-height: 1.8rem; }
 .bwcard input { margin-top: 0 !important; min-width: 0; width: 100%; }
 .pitchn { font: 700 13px var(--font-body); color: var(--fg); min-width: 1.6rem; }
-.pitchg { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
-.pitchg .gradebadge { flex: none; margin: 0; }
+.pitchg { position: relative; min-width: 0; }
+.pitchg .gradebadge { position: absolute; left: .5rem; top: 50%; translate: 0 -50%; margin: 0; pointer-events: none; }
+.side .pitchg input { padding-left: 1.6rem; padding-right: .3rem; }
 .bwrelay { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); min-height: 1.9rem; border-left: 3px dotted var(--border); margin-left: var(--s3); }
 .bwrelay select { flex: 1; min-width: 0; margin-top: 0 !important; }
 .bwrelay .bwrl { font-size: 12px; color: var(--muted); white-space: nowrap; }

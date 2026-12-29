@@ -19,6 +19,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   extrêmes et la répartition par niveau. Les projets ne comptent pas.
 
 ### Corrigé
+- Éditeur, grande voie : la cotation de chaque longueur se lit de nouveau en entier sur tablette et petit écran (la case
+  était écrasée). Une voie sans cotation à elle montre en gris celle de sa longueur la plus dure.
 - PDF : un topo nommé « Les topos de… » ne s'intitule plus « Topo de Les topos de… ».
 
 ## [0.33.0] - 2026-12-29
