@@ -14,6 +14,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   page. Une page déjà visitée ne revérifie plus chaque fichier de l'interface, et la police des cotations n'est téléchargée
   qu'une fois, dans la seule graisse utile.
 
+### Corrigé
+- Éditeur : un dépôt dont l'adresse contient « 403 » n'affiche plus « reconnectez votre compte » à la moindre panne de réseau.
+
 ## [0.31.0] - 2026-12-28
 
 ### Ajouté
