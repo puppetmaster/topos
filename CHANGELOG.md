@@ -9,14 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.31.1] - 2026-12-29
+
 ### Modifié
 - Éditeur sur téléphone et tablette, plus fluide : déplacer un point du tracé et choisir une voie bloquent beaucoup moins la
   page. Une page déjà visitée ne revérifie plus chaque fichier de l'interface, et la police des cotations n'est téléchargée
   qu'une fois, dans la seule graisse utile.
 
 ### Corrigé
-- Éditeur : un dépôt dont l'adresse contient « 403 » n'affiche plus « reconnectez votre compte » à la moindre panne de réseau ; de même,
-  la publication d'un site n'annonce plus un accès refusé.
+- Éditeur : un dépôt dont l'adresse contient « 403 » n'affiche plus « reconnectez votre compte » à la moindre panne
+  de réseau ; de même, la publication d'un site n'annonce plus un accès refusé.
 - PDF, listes de voies en style Balisage : la cotation d'une voie au nom long reste à droite, au bout de son pointillé, au lieu
   de passer seule à la ligne.
 
@@ -1421,7 +1423,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.31.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.31.1...HEAD
+[0.31.1]: https://github.com/puppetmaster/topos/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/puppetmaster/topos/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/puppetmaster/topos/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/puppetmaster/topos/compare/v0.29.0...v0.30.0
