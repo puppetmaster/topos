@@ -7,6 +7,15 @@
     </ol>
   </nav>{{end}}
 
+{{/* répartition des cotations et boussole d'un site : dans l'en-tête sur grand écran, en fiches sinon (sites.css) */}}
+{{define "grade-cols"}}<ul class="grade-cols" role="img" aria-label="{{range .}}{{.Count}}×{{.Band}} {{end}}">{{range .}}
+        <li><span class="gc-col"><span class="gc-n">{{.Count}}</span><span class="gc-bar" style="--h:{{printf "%.0f" .Rel}};background:{{.Color}}"></span></span><span class="gc-band">{{.Band}}</span></li>{{end}}
+      </ul>{{end}}
+
+{{define "site-compass"}}<div class="compass-row">{{with $.Site.Compass}}{{.SVG}}{{end}}
+      <ul class="orients">{{range .Site.Orientations}}<li><strong>{{.Name}}</strong> <span class="n" title="{{.Sectors}} {{$.Plural .Sectors "sectors_one" "sectors_lc"}}">{{.Sectors}}</span></li>{{end}}</ul></div>
+      {{with $.Site.Compass}}{{if lt .Known .Total}}<p class="note orient-known">{{printf $.Labels.orient_known .Known .Total}}</p>{{end}}{{end}}{{end}}
+
 {{define "site"}}<!doctype html>
 <html lang="{{.Lang}}">
 <head>
@@ -19,6 +28,7 @@
   <section class="hero site-hero{{if .Hero}} hero-cover{{else}} hero-plain{{end}}">
     {{with .Hero}}<img class="hero-bg" src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high">{{end}}
     <div class="hero-text">
+      <div class="hero-main">
       {{template "breadcrumb" $}}
       <h1>{{.Name}}</h1>
       <ul class="hero-stats" aria-label="{{$.Labels.key_figures}}">
@@ -28,28 +38,29 @@
       </ul>
       {{if or .MapURL .PDFHref .BookletHref}}<p class="hero-actions">{{if .PDFHref}}<a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{$.Labels.download_site_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a>{{end}}{{if .BookletHref}}<a class="button ghost" href="{{$.Root}}{{.BookletHref}}" download type="application/pdf">{{$.Labels.download_booklet}} <span class="pdf-size">({{.BookletSize}})</span></a>{{end}}{{if .MapURL}}
         <a class="button ghost" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a>{{end}}</p>{{end}}
+      </div>
+      {{if or .Orientations .Histogram}}<div class="hero-facts">
+        {{if .Orientations}}<section class="hero-fact hf-orient" aria-label="{{$.Labels.orientation}}">{{template "site-compass" $}}</section>{{end}}
+        {{with .Histogram}}<section class="hero-fact" aria-label="{{$.Labels.grades}}">{{template "grade-cols" .}}</section>{{end}}
+      </div>{{end}}
     </div>
   </section>
 
   <div class="wrap">
   {{with .Banner}}{{template "warnbanner" .}}{{end}}
   {{template "weather" $}}
-  {{if or .Approach .Orientations .Histogram}}<div class="facts">
+  {{if or .Approach .Orientations .Histogram}}<div class="facts{{if not .Approach}}{{if .Orientations}} facts-stats{{else}} facts-grades{{end}}{{end}}">
     {{if .Approach}}<section class="fact fact-approach" aria-labelledby="fact-approach">
       <h2 id="fact-approach">{{$.Labels.approach}}</h2>
       <p>{{.Approach}}</p>
     </section>{{end}}
     {{with .Orientations}}<section class="fact fact-orient" aria-labelledby="fact-orient">
       <h2 id="fact-orient">{{$.Labels.orientation}}</h2>
-      <div class="compass-row">{{with $.Site.Compass}}{{.SVG}}{{end}}
-      <ul class="orients">{{range .}}<li><strong>{{.Name}}</strong> <span class="n" title="{{.Sectors}} {{$.Plural .Sectors "sectors_one" "sectors_lc"}}">{{.Sectors}}</span></li>{{end}}</ul></div>
-      {{with $.Site.Compass}}{{if lt .Known .Total}}<p class="note orient-known">{{printf $.Labels.orient_known .Known .Total}}</p>{{end}}{{end}}
+      {{template "site-compass" $}}
     </section>{{end}}
     {{with .Histogram}}<section class="fact fact-grades" aria-labelledby="fact-grades">
       <h2 id="fact-grades">{{$.Labels.grades}}</h2>
-      <ul class="grade-cols" role="img" aria-label="{{range .}}{{.Count}}×{{.Band}} {{end}}">{{range .}}
-        <li><span class="gc-col"><span class="gc-n">{{.Count}}</span><span class="gc-bar" style="--h:{{printf "%.0f" .Rel}};background:{{.Color}}"></span></span><span class="gc-band">{{.Band}}</span></li>{{end}}
-      </ul>
+      {{template "grade-cols" .}}
     </section>{{end}}
   </div>{{end}}
   {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
