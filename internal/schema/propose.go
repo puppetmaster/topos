@@ -124,8 +124,8 @@ func blur(g *grid, s float64) *grid {
 func findSky(px [3]*grid, w, h int) *grid {
 	s := newGrid(w, h)
 	is := func(i int) bool {
-		l, yb := px[0].v[i], px[2].v[i]
-		return l > 0.88 || (yb < -0.05 && l > 0.42)
+		l, rg, yb := px[0].v[i], px[1].v[i], px[2].v[i]
+		return l > 0.88 || (yb < -0.05 && l > 0.42) || (l > 0.78 && math.Abs(rg) < 0.05 && math.Abs(yb) < 0.05) // bleu, blanc ou nuage
 	}
 	calm := func(i int) bool { // uni : la roche bleutée a du grain
 		x, y := i%w, i/w
@@ -142,6 +142,10 @@ func findSky(px [3]*grid, w, h int) *grid {
 		return newGrid(w, h)
 	}
 	spread(s, st, func(i int) bool { return is(i) && calm(i) })
+	// nuages : leur contour (dessin, bord gris) referme la zone ; ce que le ciel entoure est du ciel
+	r := max(1, max(w, h)/90)
+	s = morph(morph(s, r, math.Max), r, math.Min)
+	fillHoles(s)
 	n := 0
 	for _, v := range s.v {
 		n += int(v)
@@ -150,6 +154,24 @@ func findSky(px [3]*grid, w, h int) *grid {
 		return newGrid(w, h)
 	}
 	return s
+}
+
+// fillHoles marque les zones à 0 qui ne touchent pas le bord de l'image.
+func fillHoles(g *grid) {
+	out := newGrid(g.w, g.h)
+	var st []int
+	for i, v := range g.v {
+		if x, y := i%g.w, i/g.w; v == 0 && (x == 0 || y == 0 || x == g.w-1 || y == g.h-1) {
+			out.v[i] = 1
+			st = append(st, i)
+		}
+	}
+	spread(out, st, func(i int) bool { return g.v[i] == 0 })
+	for i := range g.v {
+		if out.v[i] == 0 {
+			g.v[i] = 1
+		}
+	}
 }
 
 // spread étend la zone marquée 1 aux voisins qui vérifient ok.
@@ -204,7 +226,8 @@ func findWoods(px [3]*grid, sky *grid, w, h int, routes [][][2]float64) *grid {
 	rocky := func(c [3]float64) float64 { // clair, gris ou bleuté : rocher ; vert, brun, sombre : végétation
 		rg, yb := c[1]/2.2, c[2]/1.4
 		sat := math.Max(0, yb) / (c[0] + 0.12)
-		return 0.75*c[0] - 0.42*sat - 1.6*math.Max(0, -rg) - 0.25*math.Max(0, rg)
+		// un vert se reconnaît à sa teinte autant qu'à son ombre : une dalle grise à l'ombre reste du rocher
+		return 0.75*math.Min(c[0], 0.55) - 0.42*sat - 3.2*math.Max(0, 0.02-rg)*math.Min(1, sat*4) - 0.25*math.Max(0, rg)
 	}
 	var size, hits [clusters]float64
 	lab := make([]int, w*h)
