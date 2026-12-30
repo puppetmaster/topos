@@ -13,6 +13,8 @@ and publishes them online in one click, with a free GitHub or Codeberg account.
 
 Seven styles dress it all in one click. One of them, **1955**, renders the crag in line art, as in old guidebooks: skyline,
 forest, ledges, dihedrals and overhangs are drawn over the photo, with a finger or a stylus.
+A topo can also keep its own style and offer the 1955 version as an extra: a second PDF, and a button on the website that
+switches from the photo to the drawing.
 
 Your topos stay your own files (text, Markdown and photos), readable without croquis, easy to back up and share.
 Several topos can share the same crags: a correction is made only once. A topo can be published in several languages,
