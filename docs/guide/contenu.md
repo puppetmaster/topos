@@ -350,7 +350,7 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 | Balisage | `balisage` | pierre claire et rouge des marques de sentier, titres Overpass précédés de la marque blanc et rouge des GR ; chaque voie a sa marque peinte, sur la photo comme dans la liste |
 | Relief | `relief` | papier de carte et courbes de niveau en fond, couleurs adoucies, titres Barlow et texte Source Serif ; voies en légende de carte et profil de la paroi sous la photo |
 | Affiche | `affiche` | bleu nuit, crème et soleil d'une affiche de voyage des années 30, titres Jost ; titre en grand bandeau, photo en deux tons, cotations en grand dans la couleur du niveau |
-| Old school | `schema` | topo des années 80 : la falaise dessinée au trait à la place de la photo, voies en tirets, tout à l'encre noire, titres dans un cadre |
+| Old school | `schema` | topo des années 80 : la falaise dessinée au trait, voies en tirets, tout à l'encre noire, titres dans un cadre |
 
 Chaque style vaut pour le PDF et pour la page web (polices, couleurs ; Balisage, Relief et Affiche changent aussi le
 fond et le texte du site, en clair comme en sombre, la forme des numéros sur la photo et la liste des voies).

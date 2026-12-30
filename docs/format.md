@@ -280,7 +280,7 @@ borders:
 | `line_style` | `{ width, dash, halo }` | celui du thème | Style des tracés de cette photo : `width` épaisseur (facteur de 0,3 à 3, multiplié par celui du thème), `dash` trait `solid` (plein) \| `dotted` (pointillés) \| `dashed` (tirets), `halo` liseré `auto` \| `none` \| `"#rrggbb"`. Chaque clé absente est héritée du thème, sauf le trait d'une vue d'ensemble (photo dont une autre est un zoom) : en tirets tant que ni la photo ni la voie ne choisissent le sien. |
 | `references` | liste de [Référence](#référence) | | Calques de l'éditeur, jamais publiés. |
 | `annotations` | liste d'[Annotation](#annotation) | | Sentiers, textes, pictogrammes et zones dessinés sur la photo. |
-| `schema` | liste d'éléments de [Schéma](#schéma) | | Dessin au trait de la falaise, montré à la place de la photo par le style `schema` (« Old school ») seulement (format 12). |
+| `schema` | liste d'éléments de [Schéma](#schéma) | | Dessin au trait de la falaise, montré par le style `schema` (« Old school ») seulement ; les autres styles montrent la photo (format 12). |
 
 ### Schéma
 

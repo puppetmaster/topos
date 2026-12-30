@@ -1,6 +1,6 @@
 'use strict';
-/* Éditeur de secteur : outil Schéma, le dessin au trait de la falaise (style « Old school » : il remplace la photo dans le
-   PDF et sur la page web ; les autres styles gardent la photo). On choisit un symbole, on suit la forme sur la photo ;
+/* Éditeur de secteur : outil Schéma, le dessin au trait de la falaise (style « Old school » seulement ; la photo n'est
+   pas modifiée, et tous les autres styles la montrent). On choisit un symbole, on suit la forme sur la photo ;
    le serveur dessine (/api/schema, même calcul que le PDF). Le schéma est une donnée de la photo (photo.schema) :
    enregistrement, annuler et rétablir comme le reste. Globales partagées par les scripts de l'éditeur, voir DESIGN.md. */
 
@@ -309,7 +309,7 @@ function syncSchema() {
     el.schTxt.textContent = tr('Même photo que le secteur « {0} » : le dessin est commun, il se modifie là-bas.', sh.name);
     el.schLink.textContent = tr('Ouvrir « {0} »', sh.name); el.schLink.href = '/edit/site/' + enc(sh.site) + '/' + enc(sh.sector) + topoQ();
     el.schLink.onclick = ev => { if (!guardLeave(el.schLink.href)) ev.preventDefault(); };
-  } else el.schTxt.textContent = tr('Dessinez la falaise comme dans un vieux topo. Le dessin remplace la photo avec le style « Old school » seulement (Apparence) ; les autres styles gardent la photo.');
+  } else el.schTxt.textContent = tr('Dessinez la falaise comme dans un vieux topo. Votre photo n\'est pas modifiée : le dessin ne se montre qu\'avec le style « Old school » (Apparence).');
   schemaDraw();
 }
 const schemaExtra = () => [el.schSeg, el.schAuto2 || (el.schAuto2 = h('button', { class: 'btn sm', type: 'button', id: 'f-sch-again', title: tr('Refaire l\'ébauche de la forêt et de la crête d\'après la photo'), onclick: schemaPropose }, tr('Ébauche'))), el.schClear];
