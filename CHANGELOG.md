@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.34.2] - 2026-12-30
+
 ### Ajouté
 - Éditeur : **thème de l'interface** au choix, Système, Clair, Sombre ou **Topo 1955** (papier jauni, encre noire et rouge,
   falaise à la plume, comme dans DryBeta). Menu ⋯, aide ou bas de l'accueil ; gardé pour l'appareil. Le PDF et le site du
@@ -1492,7 +1494,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.2...HEAD
+[0.34.2]: https://github.com/puppetmaster/topos/compare/v0.34.1...v0.34.2
 [0.34.1]: https://github.com/puppetmaster/topos/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/puppetmaster/topos/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/puppetmaster/topos/compare/v0.33.0...v0.33.1
