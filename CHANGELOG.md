@@ -12,6 +12,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Modifié
 - Éditeur, thème Topo 1955 : la falaise dessinée monte derrière les boutons de l'en-tête au lieu d'occuper le haut de la page,
   et « + Secteur » ou « + Site » se place tout à droite.
+- Éditeur, thème Topo 1955 : filets fins à la place des cadres épais, comme dans un imprimé des années 1950. Les photos
+  deviennent des planches légendées, les champs une ligne pointillée à remplir.
 
 ## [0.34.2] - 2026-12-30
 
