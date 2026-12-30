@@ -70,7 +70,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 10 | 0.28 | Forme de la pointe d'un tracé fléché (`head:` d'une [annotation](#annotation) et d'un style d'annotation enregistré). L'éditeur écrit `format: 10` dès qu'une pointe autre que `effilee` (la pointe par défaut) est enregistrée. |
 | 11 | 0.32 | Météo du jour et conditions de grimpe sur le site (`weather:` de `topo.yaml`). L'éditeur écrit `format: 11` quand on l'active. |
 | 12 | 0.34 | [Schéma](#schéma) d'une photo (`schema:`), le dessin au trait que montre le style `1955`. L'éditeur écrit `format: 12` dès qu'un secteur enregistré en a un. |
-| 13 | 0.35 | Version 1955 proposée en plus du style du topo (`version_1955:` de `topo.yaml`). L'éditeur écrit `format: 13` quand on l'active. |
+| 13 | 0.34.1 | Version 1955 proposée en plus du style du topo (`version_1955:` de `topo.yaml`). L'éditeur écrit `format: 13` quand on l'active. |
 
 ## Organisation des dossiers
 

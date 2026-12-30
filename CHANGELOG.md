@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.34.1] - 2026-12-30
+
 ### Ajouté
 - Apparence : case **« Proposer aussi la version 1955 »**. Le topo garde son style et propose en plus la falaise dessinée :
   un second PDF à télécharger et, sur le site, un bouton « Photo / Dessin 1955 » au-dessus de chaque photo dessinée. Une
@@ -1485,7 +1487,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.1...HEAD
+[0.34.1]: https://github.com/puppetmaster/topos/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/puppetmaster/topos/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/puppetmaster/topos/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/puppetmaster/topos/compare/v0.32.0...v0.33.0

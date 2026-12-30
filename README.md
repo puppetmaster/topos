@@ -13,6 +13,8 @@ et les publie en ligne d'un clic, avec un compte gratuit GitHub ou Codeberg.
 
 Sept styles habillent le tout d'un clic. L'un d'eux, **1955**, rend la falaise au trait comme dans les vieux topos : crête,
 forêt, vires, dièdres et surplombs se dessinent par-dessus la photo, au doigt ou au stylet.
+Un topo peut aussi garder son style et proposer la version 1955 en plus : un second PDF, et sur le site un bouton qui passe
+de la photo au dessin.
 
 Vos topos restent des fichiers à vous (texte, Markdown et photos), lisibles sans croquis, faciles à sauvegarder et à
 partager. Plusieurs topos peuvent partager les mêmes falaises : une correction se fait une seule fois. Un topo peut être
