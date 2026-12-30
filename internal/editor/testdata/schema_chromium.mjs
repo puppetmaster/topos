@@ -145,6 +145,7 @@ try {
   await P.ev('undo()'); await sleep(200); ok('Ctrl+Z le ramène', (await items()).length === 4);
   await P.ev("document.querySelector('[data-schbg=draw]').click()"); await sleep(200);
   ok('Dessin seul : la photo s\'efface', await P.ev("getComputedStyle(document.querySelector('#world > img')).visibility") === 'hidden');
+  ok('Dessin seul : liseré blanc, même pour une couleur claire', await P.ev("[...document.querySelectorAll('#ov .schroutes .linehalo')].length > 0 && [...document.querySelectorAll('#ov .schroutes .linehalo')].every(e => getComputedStyle(e).stroke === 'rgb(255, 255, 255)')"));
   await P.ev("setMode('select')"); await sleep(200);
   ok('outil fermé : la photo revient, le dessin s\'en va', await P.ev("getComputedStyle(document.querySelector('#world > img')).visibility === 'visible' && el.schDraw.hidden && el.schBox.hidden"));
 

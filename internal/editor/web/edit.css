@@ -2422,6 +2422,8 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
 #stage.sch-photo #ov .schroutes, #stage.sch-trace #ov .schroutes { opacity: .5; }
 /* dessin seul : les voies à l'encre, en tirets, comme dans le PDF */
 #stage.sch-draw #ov .schroutes :is(path[data-line], .pitchseg, .startline) { stroke: #111 !important; stroke-dasharray: 9 7; vector-effect: non-scaling-stroke; stroke-width: 2.2px; }
+#stage.sch-draw #ov .schroutes :is(.linehalo, .starthalo) { stroke: #fff !important; } /* liseré foncé des couleurs claires */
+#stage.sch-draw #ov .schroutes :is(.grandhalo, .warnline) { display: none; }
 #stage.sch-draw #ov .schroutes path[data-line][stroke="none"] { stroke: none !important; }
 #stage.sch-draw #ov .schroutes :is(.gtag text, .pltag text, .ntag text, .badge text) { fill: #111 !important; stroke: #fff !important; }
 #stage.sch-draw #ov .schroutes .badge rect { stroke: #111 !important; }
