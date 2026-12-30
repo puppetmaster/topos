@@ -1151,7 +1151,7 @@ description ; ouvreurs alignés à droite en italique. Les autres dispositions :
 
 Sept styles, tous des couches sur le thème par défaut (`themes/<nom>/theme.yaml`, plus `fonts/` et
 `web/assets/variant.css`), embarqués par `themes/embed.go` : `default` (Classique), `sobre`, `compact`, `balisage`,
-`relief`, `affiche`, `schema` (Old school). Ils changent couleurs, polices et marges comme tout thème, et trois groupes de clés propres :
+`relief`, `affiche`, `1955`. Ils changent couleurs, polices et marges comme tout thème, et trois groupes de clés propres :
 
 - **`routes.layout`** (`theme.RouteLayouts`, `Theme.RouteLayout()`, `classic` par défaut) : disposition de la liste des
   voies d'un secteur, la même dans le PDF (`route-entry` de `topo.typ`, d'après `data.route_layout`) et sur le site
@@ -1161,7 +1161,7 @@ Sept styles, tous des couches sur le thème par défaut (`themes/<nom>/theme.yam
   la photo) ; `poster` (filet entre les voies, cotation en grand dans la couleur du niveau, ouvreurs au bout de la ligne du nom) ; `typed` (un paragraphe tapé à la machine : numéro, nom souligné, cotation de la voie,
   description, ouvreurs entre parenthèses ; police `routes.font`, `data.list_font` et `--font-list`). Les entrées gardent l'ordre de
   `sec.routes` (les illustrations du PDF s'y repèrent) ; le profil est posé dans la première entrée. Classique, Sobre et
-  Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster`, Old school `typed` ; l'onglet Apparence la change pour tout le topo.
+  Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster`, 1955 `typed` ; l'onglet Apparence la change pour tout le topo.
 - **`look`** (`theme.Look`, validé par `Look.validate`) : `badge` (`theme.BadgeShapes` : `square` par défaut, `blaze`
   marque peinte, `ring` anneau, `disc` disque plein ; `Theme.BadgeShape()`) pour les numéros sur les photos (`photo-badge`
   de `topo.typ`, `data-badge` sur `<body>` côté site ; voisines et fermées gardent le carré) ; `pattern: contours`

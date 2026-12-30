@@ -231,7 +231,7 @@ function renderSvg() {
         sv('path', { class: 'starthalo', d: sd, fill: 'none', stroke: haloCol(scol), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       g.append(
         sv('path', { class: 'hit', 'data-route': r.id, d, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
-        sv('path', { d, fill: 'none', stroke: haloCol(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+        sv('path', { class: 'linehalo', d, fill: 'none', stroke: haloCol(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       if (own) for (const x of [...sds, d]) g.append(sv('path', { class: 'warnline', d: x, fill: 'none', stroke: WARN_COLOR, 'stroke-width': lwr + 3 * ul * ls.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
       for (const sd of sds) g.append(sv('path', { class: 'startline', 'data-start-line': r.id, d: sd, fill: 'none', stroke: scol, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie

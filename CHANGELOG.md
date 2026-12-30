@@ -9,15 +9,19 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.34.0] - 2026-12-30
+
 ### Ajouté
-- Style **Old school** (Apparence), en plus des autres : il montre la falaise dessinée au trait, comme dans un topo
-  des années 80, dans le PDF et sur le site. Voies en tirets, relais R1, R2…, numéros à la lisière des arbres, titres
-  dans un cadre noir, liste des voies tapée à la machine. Une photo pas encore dessinée se montre telle quelle. Les autres styles ne changent pas et ne
-  montrent que les photos.
+- Style **1955** (Apparence), en plus des autres : la falaise dessinée au trait, comme dans les vieux topos, dans le PDF et
+  sur le site. Voies en tirets, relais R1, R2…, numéros à la lisière des arbres, titres dans un cadre noir, liste des voies
+  tapée à la machine. Une photo pas encore dessinée se montre telle quelle. Les autres styles ne changent pas et ne montrent
+  que les photos.
 - Éditeur : outil **Schéma** (`K`) pour dessiner la falaise sur la photo, au doigt, au stylet ou à la souris : crête, forêt,
   clairière, trait, vire, dièdre, surplomb, grotte, fissure, bloc et mots. « Proposer la forêt et la crête » pose une ébauche
   d'après la photo ; repasser sur un trait le corrige. Deux secteurs qui montrent la même photo partagent son dessin. Clé
-  `schema:` d'une photo, format 12 : un topo dessiné ne s'ouvre plus avec une version plus ancienne de croquis.
+  `schema:` d'une photo, format 12 : un topo dessiné ne s'ouvre plus avec une version plus ancienne de croquis, à mettre à
+  jour sur tous vos appareils avant de dessiner.
+- Liste des voies « Machine à écrire » et titres en « Cadre noir et son ombre », au choix dans Apparence avec tous les styles.
 
 ## [0.33.1] - 2026-12-30
 
@@ -1475,7 +1479,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.33.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/puppetmaster/topos/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/puppetmaster/topos/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/puppetmaster/topos/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/puppetmaster/topos/compare/v0.31.1...v0.32.0

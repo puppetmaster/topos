@@ -11,6 +11,9 @@ in the information, and croquis produces at once:
 
 and publishes them online in one click, with a free GitHub or Codeberg account.
 
+Seven styles dress it all in one click. One of them, **1955**, renders the crag in line art, as in old guidebooks: skyline,
+forest, ledges, dihedrals and overhangs are drawn over the photo, with a finger or a stylus.
+
 Your topos stay your own files (text, Markdown and photos), readable without croquis, easy to back up and share.
 Several topos can share the same crags: a correction is made only once. A topo can be published in several languages,
 with one web page and one PDF per language.
@@ -128,6 +131,7 @@ Copyright © 2026 Philippe Caseiro and the croquis contributors.
 - **The default theme and the bundled styles** (`themes/`), copied into every PDF and web page, are under
   [MIT](themes/default/LICENSE): you publish your topos as you wish, with no obligation from the AGPL.
 - **The fonts**: Kalam under [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans under
-  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt); those of the Balisage, Relief and
-  Affiche styles under SIL OFL (licence next to each).
+  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt); those of the Balisage, Relief,
+  Affiche and 1955 styles under SIL OFL, except the 1955 typewriter, TeX Gyre Cursor, under the GUST licence (licence
+  next to each).
 - **Your topos** (texts, photos, lines) remain yours: their licence is chosen in the topo information.

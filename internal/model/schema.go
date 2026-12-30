@@ -11,8 +11,8 @@ import (
 	"github.com/puppetmaster/topos/internal/i18n"
 )
 
-// Schéma d'une photo : le dessin au trait de la falaise, à la manière des topos des années 80 (crête, végétation,
-// vires, dièdres, surplombs, grottes…). Le style « Old school » (theme.Look.Schema) le montre à la place de la photo,
+// Schéma d'une photo : le dessin au trait de la falaise, à la manière des vieux topos (crête, végétation,
+// vires, dièdres, surplombs, grottes…). Le style « 1955 » (theme.Look.Schema) le montre à la place de la photo,
 // dans le PDF et sur le site ; les voies du secteur se tracent dessus. Dessin : internal/schema.
 
 // Types d'élément d'un schéma (SchemaItem.Kind).

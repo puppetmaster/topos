@@ -48,7 +48,7 @@ type VariantLook struct {
 }
 
 // variantOrder : ordre de présentation dans l'éditeur (les styles sobres d'abord) ; les autres suivent par nom.
-var variantOrder = []string{"default", "sobre", "compact", "balisage", "relief", "affiche", "schema"}
+var variantOrder = []string{"default", "sobre", "compact", "balisage", "relief", "affiche", "1955"}
 
 func variantLook(name string) VariantLook {
 	th, err := FromYAML([]byte("base: " + name + "\n"))

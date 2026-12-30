@@ -120,7 +120,7 @@ type Routes struct {
 //     paroi sous la photo (Relief)
 //   - poster : grande pastille ronde portant la cotation (Affiche)
 //   - typed : tapée à la machine, chaque voie en un paragraphe : numéro, nom souligné, cotation, description, ouvreurs
-//     entre parenthèses (Old school)
+//     entre parenthèses (1955)
 var RouteLayouts = []string{"classic", "trail", "legend", "poster", "typed"}
 
 // Look : traits propres à un style, dans le PDF et sur le site.

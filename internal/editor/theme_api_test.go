@@ -596,6 +596,13 @@ func TestThemePDFStyleAndBase(t *testing.T) {
 	if readFile(t, filepath.Join(dir, "theme", "theme.yaml")) != before {
 		t.Error("theme.yaml modifié malgré les refus")
 	}
+	// 1955 : un nom qui se lit aussi comme un nombre
+	if w := do(s, "POST", "/api/theme", nil, themeBody(getTheme(t, s), `{"base":"1955"}`)); w.Code != 200 {
+		t.Fatalf("base 1955 : %d %s", w.Code, w.Body)
+	}
+	if m := getTheme(t, s); m["base"] != "1955" || m["effective"].(map[string]any)["pdf"].(map[string]any)["titles"] != "frame" {
+		t.Errorf("base 1955 : %v %v", m["base"], m["effective"])
+	}
 	// retour au style classique : la clé base disparaît
 	if w := do(s, "POST", "/api/theme", nil, themeBody(getTheme(t, s), `{"base":""}`)); w.Code != 200 {
 		t.Fatalf("POST : %d %s", w.Code, w.Body)

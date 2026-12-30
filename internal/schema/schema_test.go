@@ -153,6 +153,13 @@ func TestPropose(t *testing.T) {
 			g := uint8((x*7 + y*13) % 23)
 			c := color.RGBA{170 + g, 165 + g, 155 + g, 255}
 			switch {
+			case math.Hypot(float64(x-300)/2, float64(y-45)) < 22: // nuage cerné de gris : ni crête ni forêt
+				c = color.RGBA{150, 155, 160, 255}
+				if math.Hypot(float64(x-300)/2, float64(y-45)) < 19 {
+					c = color.RGBA{243, 243, 240, 255}
+				}
+			case x > 330 && x < 400 && y > 120 && y < 260: // pan de rocher gris à l'ombre
+				c = color.RGBA{118 + g, 117 + g, 116 + g, 255}
 			case y < crest(x):
 				c = color.RGBA{120, 170, 230, 255}
 			case y > 290:

@@ -11,6 +11,9 @@ souris, au doigt ou au stylet, vous remplissez les informations, et croquis prod
 
 et les publie en ligne d'un clic, avec un compte gratuit GitHub ou Codeberg.
 
+Sept styles habillent le tout d'un clic. L'un d'eux, **1955**, rend la falaise au trait comme dans les vieux topos : crête,
+forêt, vires, dièdres et surplombs se dessinent par-dessus la photo, au doigt ou au stylet.
+
 Vos topos restent des fichiers à vous (texte, Markdown et photos), lisibles sans croquis, faciles à sauvegarder et à
 partager. Plusieurs topos peuvent partager les mêmes falaises : une correction se fait une seule fois. Un topo peut être
 publié en plusieurs langues, avec une page web et un PDF par langue.
@@ -122,6 +125,6 @@ Copyright © 2026 Philippe Caseiro et les contributeurs de croquis.
 - **Le thème par défaut et les styles fournis** (`themes/`), recopiés dans chaque PDF et chaque page web, sont sous
   [MIT](themes/default/LICENSE) : vous publiez vos topos comme vous l'entendez, sans obligation liée à l'AGPL.
 - **Les polices** : Kalam sous [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans sous
-  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt) ; celles des styles Balisage, Relief et Affiche sous SIL OFL
-  (licence à côté de chacune).
+  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt) ; celles des styles Balisage, Relief, Affiche et 1955 sous SIL
+  OFL, sauf la machine à écrire de 1955, TeX Gyre Cursor, sous licence GUST (licence à côté de chacune).
 - **Vos topos** (textes, photos, tracés) restent les vôtres : leur licence se choisit dans les informations du topo.

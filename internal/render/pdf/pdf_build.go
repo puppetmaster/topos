@@ -82,7 +82,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		return "img/" + name + ".jpg", v.Width, v.Height, nil
 	}
 	prep := func(src, name string) (string, int, int, error) { return prepAs(src, name, false) }
-	// photo de secteur : en deux tons si le style le demande (theme.Look.Duotone) ; son schéma avec le style « Old school »,
+	// photo de secteur : en deux tons si le style le demande (theme.Look.Duotone) ; son schéma avec le style « 1955 »,
 	// si la falaise est dessinée (render.HasDrawing)
 	photo := func(p *model.Photo, name string) (string, int, int, error) {
 		if !render.HasDrawing(rc, p) {

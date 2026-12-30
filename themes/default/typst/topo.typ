@@ -441,7 +441,7 @@
       }))
   })
 })
-// typed (Old school) : tapée à la machine ; chaque voie en un paragraphe, comme dans les topos ronéotypés : numéro en gras,
+// typed (1955) : tapée à la machine ; chaque voie en un paragraphe, comme dans les topos ronéotypés : numéro en gras,
 // nom souligné, cotation (celle de la voie : le dessin porte celles des longueurs), description, ouvreurs entre parenthèses.
 #let f-list = (data.at("list_font", default: f-body), f-body)
 #let route-entry-typed(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1.1mm * k * s), {
