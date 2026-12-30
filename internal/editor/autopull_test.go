@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
@@ -158,7 +159,17 @@ func TestAutoPull(t *testing.T) {
 	if p := pull(); p.Error != "" || p.Auth || p.Phase != "" || p.At.IsZero() {
 		t.Fatalf("après la reconnexion : %+v", p)
 	}
-	_ = repo.SetRemote(bare)
+	// reconnecté pendant qu'une vérification partie sans le compte tourne encore (retour du navigateur) : elle échoue
+	// après la connexion, et la suivante l'attend au lieu d'être oubliée
+	s.gh.smu.Lock()
+	s.accountConnected()
+	time.Sleep(50 * time.Millisecond)
+	s.gh.setPull(pullState{At: time.Now(), Error: "accès refusé", Auth: true})
+	s.gh.smu.Unlock()
+	s.wg.Wait()
+	if p := pull(); p.Error != "" || p.Auth || p.Phase != "" || p.At.IsZero() {
+		t.Fatalf("reconnexion pendant une vérification : %+v", p)
+	}
 
 	// envoi en cours (verrou pris) : la récupération passe son tour, une vérification annoncée est retirée
 	s.gh.smu.Lock()

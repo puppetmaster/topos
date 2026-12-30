@@ -113,17 +113,26 @@ func (s *Server) autoPullLoop(ctx context.Context) {
 
 // autoPull : une récupération, si un dépôt des données est relié et qu'aucune autre
 // opération sur le dépôt distant n'est en cours.
-func (s *Server) autoPull(ctx context.Context) { s.pullNow(ctx, false) }
+func (s *Server) autoPull(ctx context.Context) { s.pullNow(ctx, false, false) }
 
-// pullNow : show, la vérification elle-même est dite aux pages.
-func (s *Server) pullNow(ctx context.Context, show bool) {
+// pullNow : show, la vérification elle-même est dite aux pages ; wait, une opération en cours sur le dépôt distant est
+// attendue (sinon la récupération passe son tour).
+func (s *Server) pullNow(ctx context.Context, show, wait bool) {
 	repo, err := s.repo()
-	if err != nil || repo.Remote() == "" || !gitAvailable() || s.dataRunning() || !s.gh.smu.TryLock() {
+	ok := err == nil && repo.Remote() != "" && gitAvailable()
+	switch {
+	case ok && wait:
+		s.gh.smu.Lock()
+	case ok:
+		ok = !s.dataRunning() && s.gh.smu.TryLock()
+	}
+	if !ok {
 		if s.gh.getPull().Phase == pullCheck { // annoncée, mais impossible ou remplacée par un envoi en cours
 			s.setPhase("", history.PullResult{})
 		}
 		return
 	}
+	defer s.gh.smu.Unlock() // après setPull : une récupération qui attendait n'est pas recouverte par ce résultat
 	prev := s.gh.getPull()
 	if show {
 		s.setPhase(pullCheck, history.PullResult{})
@@ -131,7 +140,6 @@ func (s *Server) pullNow(ctx context.Context, show bool) {
 	o := s.syncOptions(repo, nil)
 	o.Phase = s.setPhase
 	res, err := repo.Pull(ctx, o)
-	s.gh.smu.Unlock()
 	if ctx.Err() != nil {
 		return
 	}
@@ -161,7 +169,8 @@ func (s *Server) pullNow(ctx context.Context, show bool) {
 }
 
 // accountConnected : un compte vient d'être connecté. Les pages l'apprennent, et la récupération repart tout de suite :
-// sans cela, « reconnectez votre compte » restait affiché jusqu'à la suivante, deux minutes plus tard.
+// sans cela, « reconnectez votre compte » restait affiché jusqu'à la suivante, deux minutes plus tard. Elle attend celle
+// qui tournerait encore : partie sans le nouveau compte (la page en demande une au retour du navigateur), elle va échouer.
 func (s *Server) accountConnected() {
 	s.broadcast("github")
 	bg := s.bg
@@ -169,7 +178,7 @@ func (s *Server) accountConnected() {
 		bg = context.Background()
 	}
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); defer s.recoverTask("pullNow"); s.pullNow(bg, true) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("pullNow"); s.pullNow(bg, true, true) }()
 }
 
 // pullAuth : l'échec d'une récupération vient-il de la connexion au compte ? Accès refusé, ou dépôt d'une forge
@@ -217,6 +226,6 @@ func (s *Server) handleDataPull(w http.ResponseWriter, r *http.Request) {
 		bg = context.Background()
 	}
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); defer s.recoverTask("pullNow"); s.pullNow(bg, true) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("pullNow"); s.pullNow(bg, true, false) }()
 	writeJSON(w, 202, map[string]any{})
 }

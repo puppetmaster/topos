@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Éditeur : « Mise à jour impossible : reconnectez votre compte » restait affiché après la reconnexion, quand une vérification
+  partie avant elle n'était pas finie. La mise à jour attend maintenant son tour et repart avec le nouveau compte.
+
 ## [0.34.2] - 2026-12-30
 
 ### Ajouté
