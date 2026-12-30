@@ -306,6 +306,11 @@ func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
 				return i18n.Errorf("photo %q : %w", pe.ID, err)
 			}
 		}
+		if pe.Schema != nil {
+			if err := setSchema(pn, *pe.Schema); err != nil {
+				return i18n.Errorf("photo %q : %w", pe.ID, err)
+			}
+		}
 	}
 	return nil
 }

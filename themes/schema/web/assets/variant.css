@@ -1,0 +1,13 @@
+/* Variante « Old school » : papier blanc, encre noire, titres en cadre avec leur ombre, comme un topo des années 80
+   (ajoutée à theme.css, après style.css). Le dessin reste noir sur blanc en mode sombre : c'est une feuille. */
+:root {
+  --bg: #fff; --surface: #fff; --fg: #111; --muted: #4d4d4d; --border: #111; --ocre: #111; --link: #111; --ink-hero: #111; --radius: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161616; --surface: #1e1e1e; --fg: #eee; --muted: #b5b5b5; --border: #8a8a8a; --ocre: #eee; --link: #eee; }
+}
+.sector-title h1 { display: inline-block; background: var(--surface); border: 3px solid var(--fg); box-shadow: 6px 6px 0 var(--fg); padding: .2em .55em .22em; margin: 0 6px 10px 0; text-transform: uppercase; letter-spacing: .02em; }
+main h2 { text-transform: uppercase; letter-spacing: .04em; }
+.photo-wrap { border: 2px solid var(--fg); box-shadow: none; }
+.relay { width: calc(clamp(6px, 1.25cqw, 14px) * var(--badge-scale, 1)); }
+.hero { --ocre: #fff; }

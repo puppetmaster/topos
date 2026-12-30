@@ -375,6 +375,9 @@ func (st *Site) SiteTexts(where string) []TextToTranslate {
 		for i := range s.Photos {
 			c.add(f, s.Photos[i].Caption, false)
 			c.annotations(f, s.Photos[i].Annotations)
+			for _, it := range s.Photos[i].Schema {
+				c.add(f, it.Text, false)
+			}
 		}
 		for i := range s.Illustrations {
 			c.add(f, s.Illustrations[i].Caption, false)

@@ -44,10 +44,11 @@ type VariantLook struct {
 	Corners    float64     `json:"corners"`
 	Duotone    bool        `json:"duotone,omitempty"`
 	Pattern    string      `json:"pattern,omitempty"`
+	Schema     bool        `json:"schema,omitempty"`
 }
 
 // variantOrder : ordre de présentation dans l'éditeur (les styles sobres d'abord) ; les autres suivent par nom.
-var variantOrder = []string{"default", "sobre", "compact", "balisage", "relief", "affiche"}
+var variantOrder = []string{"default", "sobre", "compact", "balisage", "relief", "affiche", "schema"}
 
 func variantLook(name string) VariantLook {
 	th, err := FromYAML([]byte("base: " + name + "\n"))
@@ -57,7 +58,7 @@ func variantLook(name string) VariantLook {
 	c := th.Colors
 	l := VariantLook{Text: c.Text, Muted: c.Muted, Background: c.Background, Accent: c.Accent, Badge: c.Badge,
 		Layout: th.RouteLayout(), BadgeShape: th.BadgeShape(), Titles: th.PDF.Titles, Corners: th.PDF.Corners,
-		Duotone: len(th.Look.Duotone) == 2, Pattern: th.Look.Pattern}
+		Duotone: len(th.Look.Duotone) == 2, Pattern: th.Look.Pattern, Schema: th.Look.Schema}
 	for _, k := range []string{"3", "4", "5", "6", "7", "8"} {
 		if b, ok := c.Bands[k]; ok {
 			l.Bands = append(l.Bands, [2]string{b.BG, b.Text})

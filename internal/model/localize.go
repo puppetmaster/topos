@@ -97,6 +97,10 @@ func (s *Sector) localized(tx func(string) string) *Sector {
 		for i, p := range s.Photos {
 			p.Caption = tx(p.Caption)
 			p.Annotations = localizedAnnotations(p.Annotations, tx)
+			p.Schema = localizedSchema(p.Schema, tx)
+			if f := p.SchemaFrom; f != nil {
+				p.SchemaFrom = &SchemaRef{Site: f.Site, Sector: f.Sector, Name: f.Name, items: localizedSchema(f.items, tx), annots: f.annots}
+			}
 			c.Photos[i] = p
 		}
 	}

@@ -782,6 +782,9 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	// vue de la photo : Line est le tracé de chaque voie sur cette photo ; les LineView
 	// renvoyées désignent les voies d'origine (orig)
 	view, _ := s.RoutesOn(p.ID) // tracés de la photo, et ceux déduits de ses zooms
+	if HasDrawing(rc, p) {
+		trimFeet(view, p)
+	}
 	orig := make(map[*model.Route]*model.Route, len(view))
 	for i, v := range view {
 		orig[v] = s.Routes[i]

@@ -164,6 +164,9 @@ type photoJSON struct {
 	References []refJSON       `json:"references"`
 	// Annotations : tracés libres, textes, pictogrammes et zones de la photo.
 	Annotations []model.Annotation `json:"annotations"`
+	// Schema : le schéma de la photo ; SchemaFrom : le secteur qui porte celui d'une photo partagée (Schema est alors le sien, à montrer seulement).
+	Schema     []model.SchemaItem `json:"schema"`
+	SchemaFrom *schemaFromJSON    `json:"schema_from,omitempty"`
 }
 
 type sectorJSON struct {
@@ -441,4 +444,11 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 		}
 	}
 	return l, nil
+}
+
+// schemaFromJSON : le secteur qui porte le schéma d'une photo partagée.
+type schemaFromJSON struct {
+	Site   string `json:"site"`
+	Sector string `json:"sector"`
+	Name   string `json:"name"`
 }

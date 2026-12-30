@@ -261,7 +261,7 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 	if !model.ValidID(ph.ID) {
 		return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
 	}
-	img, err := b.photoImages(ph.Abs, imgPrefix+"-"+ph.ID)
+	img, err := b.photoImages(ph, imgPrefix+"-"+ph.ID)
 	if err != nil {
 		return err
 	}
@@ -273,13 +273,16 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 	sc := render.PhotoScales(rc.Theme, ph)
 	pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
 	pv.VBH = int(1000/ph.Aspect() + 0.5)
-	pv.Annots = annotSet(ph.Annotations, ph.Aspect(), t.Lang)
+	pv.Annots = annotSet(render.PhotoAnnots(rc, s, ph), ph.Aspect(), t.Lang)
 	photoByID[ph.ID] = pv
 	sv.Photos = append(sv.Photos, pv)
 	if sv.Thumb == nil {
-		th, err := b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img)
-		if err != nil {
-			return err
+		cp := *img
+		th := &cp // un schéma se suffit à toutes les tailles
+		if !render.HasDrawing(rc, ph) {
+			if th, err = b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img); err != nil {
+				return err
+			}
 		}
 		th.Alt = s.Name
 		sv.Thumb = th

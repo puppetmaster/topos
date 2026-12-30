@@ -4,6 +4,8 @@ package site
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"os"
@@ -584,9 +586,29 @@ func (b *builder) images(src, name string) (*Image, error) {
 	return b.imagesWith(src, name, false)
 }
 
-// photoImages : images d'une photo de secteur, en deux tons si le style le demande (theme.Look.Duotone).
-func (b *builder) photoImages(src, name string) (*Image, error) {
-	return b.imagesWith(src, name, len(b.rc.Theme.Look.Duotone) == 2)
+// photoImages : images d'une photo de secteur, en deux tons si le style le demande (theme.Look.Duotone) ; son schéma
+// (un seul SVG) avec le style « Old school », si la falaise est dessinée.
+func (b *builder) photoImages(ph *model.Photo, name string) (*Image, error) {
+	if !render.HasDrawing(b.rc, ph) {
+		return b.imagesWith(ph.Abs, name, len(b.rc.Theme.Look.Duotone) == 2)
+	}
+	svg, w, h := render.Drawing(b.rc, ph)
+	sum := sha256.Sum256([]byte(svg))
+	key := "schema-" + hex.EncodeToString(sum[:])
+	rel, ok := b.published[key] // deux secteurs sur la même photo : un seul fichier
+	if !ok {
+		rel = "images/" + name + "-schema.svg"
+		if err := safefs.WriteFile(b.root, rel, []byte(svg), 0o644); err != nil {
+			return nil, err
+		}
+		if b.published == nil {
+			b.published = map[string]string{}
+		}
+		b.published[key], b.written[rel] = rel, true
+	}
+	rel = b.imgPrefix + rel
+	b.cached = append(b.cached, rel)
+	return &Image{Src: rel, Srcset: fmt.Sprintf("%s %dw", rel, w), W: w, H: h}, nil
 }
 
 func (b *builder) imagesWith(src, name string, duo bool) (*Image, error) {

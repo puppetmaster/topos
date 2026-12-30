@@ -144,7 +144,7 @@ func TopoLegend(rc *Context) []AnnotLegendItem {
 			for i := range s.Photos {
 				p := &s.Photos[i]
 				l.AddLines(Lines(rc, s, p), s.EffOverlay(p), halo)
-				l.AddAnnots(AnnotLegend(AnnotLayout(p.Annotations, p.Aspect()), t.Lang))
+				l.AddAnnots(AnnotLegend(AnnotLayout(PhotoAnnots(rc, s, p), p.Aspect()), t.Lang))
 			}
 		}
 	}

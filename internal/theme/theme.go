@@ -127,6 +127,8 @@ type Look struct {
 	Badge   string   `yaml:"badge" json:"badge"`
 	Duotone []string `yaml:"duotone,omitempty" json:"duotone,omitempty"`
 	Pattern string   `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+	// Schema : une photo dont la falaise est dessinée (schema: dans son secteur) est remplacée par son dessin.
+	Schema bool `yaml:"schema,omitempty" json:"schema,omitempty"`
 }
 
 // BadgeShapes : square (carré arrondi, liseré de couleur), blaze (marque peinte), ring (anneau),
@@ -215,9 +217,9 @@ const (
 
 // PDFTitleStyles : rule (filets de part et d'autre), plain (texte seul), band (bandeau de la
 // couleur d'accent), trail (marque blanche et rouge des sentiers, titre à gauche), map (titre à gauche
-// sur un filet, comme une carte), poster (grand bandeau foncé, disque de l'accent). PDFFooters : pages (« 6 / 37 »), number (« 6 »), none.
+// sur un filet, comme une carte), poster (grand bandeau foncé, disque de l'accent), frame (cadre noir et son ombre, à gauche). PDFFooters : pages (« 6 / 37 »), number (« 6 »), none.
 var (
-	PDFTitleStyles = []string{"rule", "plain", "band", "trail", "map", "poster"}
+	PDFTitleStyles = []string{"rule", "plain", "band", "trail", "map", "poster", "frame"}
 	PDFFooters     = []string{"pages", "number", "none"}
 )
 

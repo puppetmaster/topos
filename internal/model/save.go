@@ -181,6 +181,8 @@ type PhotoEdit struct {
 	// Annotations : liste complète à écrire. Nil = ne pas toucher ; liste vide =
 	// retirer la clé.
 	Annotations *[]Annotation `json:"annotations,omitempty"`
+	// Schema : schéma complet à écrire. Nil = ne pas toucher ; vide = retirer la clé.
+	Schema *[]SchemaItem `json:"schema,omitempty"`
 }
 
 // RefEdit est une référence à écrire. Orig est sa position dans la liste
@@ -195,7 +197,7 @@ var (
 	borderKeyOrder = []string{"sector", "route", "line"}
 	routeKeyOrder  = []string{"id", "num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "choice", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "join", "starts", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size", "style"}
-	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "zoom", "overlay", "pdf_side", "text_scale", "line_style", "references", "annotations"}
+	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "zoom", "overlay", "pdf_side", "text_scale", "line_style", "references", "annotations", "schema"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}

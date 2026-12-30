@@ -90,7 +90,7 @@
 #import "vendor/meander/src/lib.typ" as meander
 
 // mark : repère de position (voir el-mark), posé au début du texte du titre.
-// Style (pdf.titles) : rule, filets de part et d'autre ; plain, texte seul ; band, bandeau d'accent.
+// Style (pdf.titles) : rule, filets de part et d'autre ; plain, texte seul ; band, bandeau d'accent ; frame, cadre noir et son ombre.
 // Le titre est un vrai titre (balisé H1 dans le PDF, signet) ; son aspect reste celui du thème.
 #let title-text(title, size, fill: none) = {
   show heading: it => it.body
@@ -114,6 +114,11 @@
     place(top + right, dx: 5mm * k + 6mm * k, dy: -3.6mm * k - 12mm * k, circle(radius: 15mm * k, fill: c-badge))
     align(left, { mark; title-text(title, size * 1.2, fill: white) })
   })
+} else if st-titles == "frame" {
+  // cadre noir et son ombre portée, à gauche, comme le cartouche d'un vieux topo
+  align(left, box(inset: (left: 1.3mm * k, top: 1.3mm * k), box(fill: c-text, move(dx: -1.3mm * k, dy: -1.3mm * k,
+    box(fill: rgb(data.colors.background), stroke: 1.5pt * k + c-text, inset: (x: 4mm * k, top: 2.2mm * k, bottom: 2mm * k),
+      { mark; title-text(upper(title), size * 0.95) })))))
 } else if st-titles == "band" {
   block(width: 100%, fill: c-accent, radius: calc.min(st-corners, 2mm), inset: (x: 4mm * k, y: 1.6mm * k),
     align(center, { mark; title-text(title, size, fill: white) }))
@@ -204,7 +209,7 @@
 // Une ligne sobre, sous la photo du secteur ou, sans photo sur la page, sous le titre : le sens interdit dessiné et le texte en rouge gras (le symbole porte le sens,
 // pas la couleur seule), dans un fin cadre rouge à la mesure du texte. `items` : lignes de data.json.
 // Côté des titres : à gauche pour les styles qui les y alignent, sinon centrés.
-#let title-side = if st-titles in ("trail", "map", "poster") { left } else { center }
+#let title-side = if st-titles in ("trail", "map", "poster", "frame") { left } else { center }
 #let warn-size = 9.5pt * (if a5 { 0.9 } else { 1.0 })
 // full : à toute la largeur w (sous une photo, à la sienne), sinon à la mesure du texte.
 #let warn-banner(items, w, full: false) = if items.len() == 0 { none } else {
@@ -848,7 +853,7 @@
         }
       }
       // relais : symbole du type, à l'échelle des pastilles (text_scale.badge)
-      let rd = 4.4mm * k * tsc.at("badge", default: 1.0)
+      let rd = 4.4mm * k * tsc.at("badge", default: 1.0) * (if data.at("look", default: (:)).at("schema", default: false) { 0.62 } else { 1.0 })
       for ln in ph.lines {
         for p in ln.relays {
           place(top + left, dx: p.x * w - rd / 2, dy: p.y * h - rd / 2, relay-symbol(p.at("type", default: "relais"), rd))
