@@ -9,9 +9,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.34.3] - 2026-12-30
+
+### Modifié
+- Éditeur, thème Topo 1955 : la falaise dessinée monte derrière les boutons de l'en-tête au lieu d'occuper le haut de la page,
+  et « + Secteur » ou « + Site » se place tout à droite.
+- Éditeur, thème Topo 1955 : filets fins à la place des cadres épais, comme dans un imprimé des années 1950. Les photos
+  deviennent des planches légendées, les champs une ligne pointillée à remplir.
+
 ### Corrigé
 - Éditeur : « Mise à jour impossible : reconnectez votre compte » restait affiché après la reconnexion, quand une vérification
   partie avant elle n'était pas finie. La mise à jour attend maintenant son tour et repart avec le nouveau compte.
+- Éditeur, voie choisie : « Régler sur la photo » ne déborde plus de son bouton.
 
 ## [0.34.2] - 2026-12-30
 
@@ -1498,7 +1507,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.2...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.3...HEAD
+[0.34.3]: https://github.com/puppetmaster/topos/compare/v0.34.2...v0.34.3
 [0.34.2]: https://github.com/puppetmaster/topos/compare/v0.34.1...v0.34.2
 [0.34.1]: https://github.com/puppetmaster/topos/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/puppetmaster/topos/compare/v0.33.1...v0.34.0
