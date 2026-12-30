@@ -72,7 +72,7 @@ func SVG(items []model.SchemaItem, trails [][][2]float64, aspect float64, o Opti
 	for _, it := range items {
 		c.item(it)
 	}
-	c.WriteString("</g></svg>")
+	_, _ = c.WriteString("</g></svg>")
 	return c.String()
 }
 

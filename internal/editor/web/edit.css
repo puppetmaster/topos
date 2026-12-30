@@ -2268,7 +2268,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .toolbar > .sharedgrp { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 }
 /* écran de portable : les outils d'une voie choisie passent en icônes (infobulle et nom accessible gardés) */
-@media (min-width: 601px) and (max-width: 1440px) {
+@media (min-width: 601px) and (max-width: 1900px) {
   .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb, .toolbar:has(> .tracegrp:not([hidden])) .btn.tool .lb { display: none; }
 }
 /* Aucun bouton rogné ou poussé hors de vue : la consigne ne prend que la place qui reste, puis les libellés « Aimant »,
@@ -2279,7 +2279,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .toolbar:has(> .ctxacts:not([hidden])):has(> .sharedgrp:not([hidden])) .toolhelp { display: none; }
   .toolbar > .sharedgrp .btn { flex: none; }
 }
-@container stagecol (min-width: 561px) and (max-width: 1240px) {
+@container stagecol (min-width: 561px) and (max-width: 1500px) {
   .toolbar > .ctxacts .magnetbtn .lb, .toolbar > .ctxacts #f-removept .lb, .toolbar > .tracegrp #f-relaymenu .lb, .toolbar > .sharedgrp .btn .lb { display: none; }
   /* point partagé : « Partagé avec … » est dans l'infobulle du bouton, le nom de la voie dans le panneau */
   .toolbar > .ctxacts:not([hidden]) ~ .sharedgrp .sharedtxt, .toolbar:has(> .sharedgrp:not([hidden])) > .ctxroute .ctxname { display: none; }

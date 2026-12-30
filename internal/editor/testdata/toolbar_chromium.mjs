@@ -88,7 +88,7 @@ try {
   ok('1280 : rien de la barre ne dépasse son bord droit', tb.kids.every(r => r <= tb.right + 1), JSON.stringify(tb));
   // chaque bouton de la voie choisie est en vue en entier (ni rogné ni poussé dehors), sommet choisi (le cas le plus large)
   const cut = `(()=>{const R=document.querySelector('.toolbar').getBoundingClientRect(), out=[]; for (const g of document.querySelectorAll('.toolbar > .ctxacts, .toolbar > .tracegrp, .toolbar > .sharedgrp')) { const c=g.getBoundingClientRect(); for (const e of g.querySelectorAll('button')) { if (!e.offsetWidth) continue; const q=e.getBoundingClientRect(); if (q.left < c.left - 1 || q.right > Math.min(c.right, R.right) + 1) out.push(e.id || e.title); } } return out.join();})()`;
-  for (const w of [1100, 1280, 1440, 1600]) {
+  for (const w of [1100, 1280, 1440, 1600, 1700, 1850, 1920, 2200]) {
     await P.send('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(200);
     await P.ev(`${E}.S.selPts = [selRoute().line.points.length - 1]; renderSvg()`); await sleep(200);
     const c = await P.ev(cut);
