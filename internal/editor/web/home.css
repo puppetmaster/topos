@@ -56,19 +56,19 @@ footer select { font: inherit; color: inherit; background: var(--surface); borde
 /* thème Topo 1955 (variables et police : ui-topo.css) : la falaise à la plume derrière le titre, posée sur son double filet */
 :root[data-ui="topo"] main { padding-top: 1.5rem; }
 :root[data-ui="topo"] .top { align-items: flex-start; min-height: 15rem; padding-bottom: .6rem; margin-bottom: .9rem;
-  background: linear-gradient(var(--fg) 0 0) bottom / 100% 2.1px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.9px) / 100% .7px no-repeat, url("falaise-1955.svg") right bottom / auto 11.8rem no-repeat; }
+  background: linear-gradient(var(--fg) 0 0) bottom / 100% 1.4px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.4px) / 100% .7px no-repeat, url("falaise-1955.svg") right bottom / auto 11.8rem no-repeat; }
 :root[data-ui="topo"] h1 { align-self: flex-end; font-size: 3rem; line-height: 1; letter-spacing: -.01em; }
 :root[data-ui="topo"] .acct { background: var(--bg); }
-:root[data-ui="topo"] button:not(.link) { border: 2px solid var(--fg); }
-:root[data-ui="topo"] :is(.act, li .go):hover:not(:disabled) { outline: 2px solid var(--fg); }
+:root[data-ui="topo"] button:not(.link) { border: 1px solid var(--input-border); }
+:root[data-ui="topo"] :is(.act, li .go):hover:not(:disabled) { border-color: var(--fg); }
 :root[data-ui="topo"] :is(.act.primary, .panel .primary) { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 :root[data-ui="topo"] .act.primary small { color: var(--surface2); }
 :root[data-ui="topo"] h2 { color: var(--fg); font-size: 1.15rem; }
-:root[data-ui="topo"] li .x { border-width: 1.5px; border-color: var(--border); }
+:root[data-ui="topo"] li .x { border-color: transparent; }
 :root[data-ui="topo"] li .go .gonote { color: var(--danger); }
-:root[data-ui="topo"] .panel { border: 2px solid var(--fg); }
-:root[data-ui="topo"] .veil p { border: 2px solid var(--fg); }
+:root[data-ui="topo"] .panel { border: 3px double var(--fg); }
+:root[data-ui="topo"] .veil p { border: 3px double var(--fg); }
 @media (max-width: 600px) {
-  :root[data-ui="topo"] .top { min-height: 11.5rem; background-size: 100% 2.1px, 100% .7px, auto 8.2rem; }
+  :root[data-ui="topo"] .top { min-height: 11.5rem; background-size: 100% 1.4px, 100% .7px, auto 8.2rem; }
   :root[data-ui="topo"] h1 { font-size: 2.4rem; }
 }

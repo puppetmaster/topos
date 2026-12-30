@@ -1,9 +1,10 @@
 /* Thème d'interface « Topo 1955 » (<html data-ui="topo">, ui-theme.js) : un topo imprimé vers 1955, deux encres sur
    papier jauni. Le rouge est réservé à l'essentiel ; ce qui est choisi s'inverse (papier sur encre) ; angles droits,
-   cadres francs, ni ombre ni dégradé. La photo, les tracés et les aperçus du topo gardent leur propre style. */
+   ni ombre ni dégradé. Comme dans un imprimé de l'époque, on sépare par des filets fins et par du blanc plutôt que par des
+   cadres : champs sur un pointillé à remplir, photos en planches légendées, double filet pour ce qui s'ouvre par-dessus. La photo, les tracés et les aperçus du topo gardent leur propre style. */
 @font-face { font-family: "Besley"; font-weight: 400 900; src: url("fonts-ui/Besley.woff2") format("woff2"); font-display: swap; }
 :root[data-ui="topo"] {
-  --bg: #f0e6ce; --surface: #f0e6ce; --surface2: #e4d8bb; --fg: #201c18; --muted: #5e5344; --border: #b9ab8c; --input-border: #201c18;
+  --bg: #f0e6ce; --surface: #f0e6ce; --surface2: #e4d8bb; --fg: #201c18; --muted: #5e5344; --border: #b9ab8c; --input-border: #8a7c64;
   --link: #201c18; --accent: #201c18; --accent-fg: #f0e6ce; --accent-soft: transparent; --focus: #ae2a18; --err: #ae2a18;
   --danger: #ae2a18; --ok: #201c18; --warn: #ae2a18; --on-danger: #f0e6ce; --on-warn: #f0e6ce;
   --stage: #e4d8bb; --halo: #f0e6ce;
@@ -24,29 +25,39 @@
 h1:is(:root[data-ui="topo"] *) { font-weight: 800; letter-spacing: -.01em; }
 :root[data-ui="topo"] :is(h2, h3, .card h3) { font-weight: 800; }
 
-/* boutons : cadre de 2 px ; survol, coché ou principal : papier sur encre */
-:root[data-ui="topo"] .btn { border-width: 2px; font-weight: 600; }
-:root[data-ui="topo"] .btn:disabled { border-style: solid; border-color: var(--border); }
-:root[data-ui="topo"] .btn.sm { border-width: 1.5px; }
+/* boutons : filet fin ; coché ou principal : papier sur encre, seule tache noire de la page */
+:root[data-ui="topo"] .btn { font-weight: 600; }
+:root[data-ui="topo"] .btn.accent { border-color: var(--input-border); }
+:root[data-ui="topo"] .btn:disabled { border-style: solid; border-color: transparent; background: none; }
+:root[data-ui="topo"] .btn:hover:not(:disabled, .primary, .solid, .active, [aria-pressed="true"]) { border-color: var(--fg); }
 :root[data-ui="topo"] :is(.btn.primary, .btn.danger.solid) { font-weight: 700; }
 :root[data-ui="topo"] .btn.primary:hover:not(:disabled) { background: #000; filter: none; }
 :root[data-ui="topo"] .btn[aria-pressed="mixed"] { background: repeating-linear-gradient(135deg, var(--fg) 0 1px, transparent 1px 5px); }
-:root[data-ui="topo"] :is(input[type=text], input[type=number], input[type=search], input[type=url], input[type=date], textarea, select) { border-width: 1.5px !important; }
+/* champs : la ligne pointillée d'un formulaire à remplir */
+:root[data-ui="topo"] :is(input[type=text], input[type=number], input[type=search], input[type=url], input[type=date], select):not(:where(#ov *, .docvis *, .cvpage *)) {
+  border-width: 1px 1px 1.5px !important; border-style: solid solid dotted !important; border-color: transparent transparent var(--fg); }
+:root[data-ui="topo"] :is(input.bad, input[aria-invalid="true"]) { border-bottom-color: var(--danger); }
 
 /* en-tête : le double filet du pied de la falaise */
-:root[data-ui="topo"] .appbar { border-bottom: 3px solid var(--fg); box-shadow: 0 4px 0 -1px var(--bg), 0 4.8px 0 -1px var(--fg); }
+:root[data-ui="topo"] .appbar { border-bottom: 3px double var(--fg); }
 :root[data-ui="topo"] .apphead .brand { font-weight: 800; }
-:root[data-ui="topo"] :is(.zt.on, .tab[aria-selected="true"]) { border-bottom-width: 4px; }
+:root[data-ui="topo"] :is(.zt.on, .tab[aria-selected="true"]) { border-bottom-width: 2px; }
 
-/* cartes : la photo dans son cadre, comme une planche collée sur la page */
-:root[data-ui="topo"] .cardwrap { border: 2px solid var(--fg); }
-:root[data-ui="topo"] .cardwrap:hover { transform: none; outline: 2px solid var(--fg); }
-:root[data-ui="topo"] .card .thumb { border-bottom: 2px solid var(--fg); }
-:root[data-ui="topo"] .menu { border: 2px solid var(--fg); }
+/* cartes : des planches légendées, sans cadre ; un filet fin sous la légende */
+:root[data-ui="topo"] .cardwrap { border: 0; border-bottom: 1px solid var(--input-border); }
+:root[data-ui="topo"] .cardwrap:hover { transform: none; }
+:root[data-ui="topo"] .cardwrap:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+:root[data-ui="topo"] .card .thumb { border: 1px solid var(--muted); }
+:root[data-ui="topo"] .card .body { padding-left: 0; padding-right: 0; }
+:root[data-ui="topo"] .cardfoot:has(.draghandle, .f-trace) { border-top: 0; padding: 0 0 var(--s1); }
+:root[data-ui="topo"] .cardfoot .kebab { border-color: transparent; }
+:root[data-ui="topo"] :is(.menu, .modal .box) { border: 3px double var(--fg); }
 :root[data-ui="topo"] .menuitem:is(:hover:not(:disabled), :focus-visible) { background: var(--fg); color: var(--bg); }
 :root[data-ui="topo"] .menuitem:is(:hover:not(:disabled), :focus-visible) * { color: inherit; }
+/* rubriques (Informations, Apparence…) : un filet au-dessus du titre, pas de boîte */
+:root[data-ui="topo"] .tcard { border: 0; border-top: 1px solid var(--input-border); padding-left: 0; padding-right: 0; }
 /* avancement : fini en rouge, le reste à remplir en blanc, comme la barre des heures de DryBeta */
-:root[data-ui="topo"] .bar { height: 9px; border: 1.5px solid var(--fg); background: none; }
+:root[data-ui="topo"] .bar { height: 7px; border: 1px solid var(--input-border); background: none; }
 :root[data-ui="topo"] .bar > i { background: repeating-linear-gradient(135deg, var(--fg) 0 1.2px, transparent 1.2px 4px); }
 :root[data-ui="topo"] .bar > i.full { background: var(--danger); }
 :root[data-ui="topo"] .stat { border: 0; padding: 0 var(--s4) 0 0; background: none; }
@@ -56,24 +67,35 @@ h1:is(:root[data-ui="topo"] *) { font-weight: 800; letter-spacing: -.01em; }
 :root[data-ui="topo"] .status.dirty { color: var(--danger); }
 :root[data-ui="topo"] .presence::before { color: var(--danger); }
 :root[data-ui="topo"] .warntxt { color: var(--danger); }
-:root[data-ui="topo"] .banner { background: var(--surface); border-width: 2px; }
+:root[data-ui="topo"] .banner { background: var(--surface); border-width: 1px 0; }
 
-/* accueil : la falaise à la plume, debout sur le double filet du sol, qui court sur toute la page */
-:root[data-ui="topo"] .summary { min-height: 15rem; padding: 0 23rem calc(var(--s4) + 6px) 0; margin-bottom: var(--s5); align-content: flex-end;
-  background: linear-gradient(var(--fg) 0 0) bottom / 100% 2.1px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.9px) / 100% .7px no-repeat, url("falaise-1955.svg") right bottom / auto 100% no-repeat; }
+/* pages à résumé : la falaise à la plume, debout sur le double filet, monte derrière les boutons de l'en-tête sans prendre
+   de place dans la page. Position mesurée par cliffBehind (common.js) ; l'en-tête est transparent, et reprend son fond et son filet dès que la page défile. */
+:root[data-ui="topo"] .shell[data-cliff] { position: relative; isolation: isolate; overflow: hidden; }
+:root[data-ui="topo"] .shell[data-cliff]::before { --h: min(var(--cliff-foot), 16rem); content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: calc(var(--cliff-foot) - var(--h)); right: var(--cliff-right); height: var(--h); width: calc(var(--h) * 1.335);
+  transform: translateY(var(--cliff-y, 0)); background: url("falaise-1955.svg") right bottom / auto 100% no-repeat; }
+:root[data-ui="topo"] .shell[data-cliff]:not([data-scrolled]) :is(.appbar, .tabbar) { background: none; }
+:root[data-ui="topo"] .shell[data-cliff]:not([data-scrolled]) .appbar { border-bottom-color: transparent; box-shadow: none; }
+:root[data-ui="topo"] .shell[data-cliff]:not([data-scrolled]) .tabbar { border-top-color: transparent; }
+:root[data-ui="topo"] .summary { padding: 0 0 calc(var(--s4) + 6px); margin-bottom: var(--s5); flex-wrap: nowrap;
+  background: linear-gradient(var(--fg) 0 0) bottom / 100% 1.4px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.4px) / 100% .7px no-repeat; }
+:root[data-ui="topo"] .summary > div:first-child { flex: 1 1 0; min-width: 0; padding-right: 14rem; }
 :root[data-ui="topo"] .summary h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; }
 @media (max-width: 900px) {
-  :root[data-ui="topo"] .summary { min-height: 0; padding: 8.5rem 0 calc(var(--s3) + 6px); background-size: 100% 2.1px, 100% .7px, auto 8.5rem; }
+  /* étroit : la paroi seule, sans la colline, qui passerait sous le titre */
+  :root[data-ui="topo"] .shell[data-cliff]::before { width: calc(var(--h) * .72); }
+  :root[data-ui="topo"] .summary > div:first-child { padding-right: 5rem; }
 }
 @media (max-width: 600px) {
-  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary > div:first-child { padding-top: 8rem;
-    background: linear-gradient(var(--fg) 0 0) 0 calc(8rem - 2px) / 100% 2px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(8rem - 4px) / 100% .7px no-repeat, url("falaise-1955.svg") right top / auto 8rem no-repeat; }
-  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary h1 { margin-top: var(--s3); }
-  :root[data-ui="topo"] .cardwrap .thumb { border-bottom-width: 0; }
+  :root[data-ui="topo"] .card .body { padding-left: var(--s4); }
+  :root[data-ui="topo"] .shell[data-cliff]::before { --h: min(var(--cliff-foot) - var(--cliff-head), 11rem); } /* sous les onglets, qui prennent toute la largeur */
+  :root[data-ui="topo"] .summary > div:first-child { padding-right: 7.5rem; }
+  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary > div:first-child { padding: 0 7.5rem calc(var(--s3) + 6px) 0;
+    background: linear-gradient(var(--fg) 0 0) bottom / 100% 1.4px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.4px) / 100% .7px no-repeat; }
 }
 /* « ⋯ » : absent de Besley, trop maigre dans la police de secours */
 :root[data-ui="topo"] :is(.kebab, .morebtn) { font-family: "Open Sans", system-ui, sans-serif; font-weight: 700; font-size: 1.25rem; }
 :root[data-ui="topo"] .side .docvis { font-family: "Besley", Georgia, serif; font-weight: 500; background: none; color: inherit; }
 
-:root[data-ui="topo"] :is(.langsel, .uisel) { padding: .3rem .4rem; border: 1.5px solid var(--fg); background: var(--surface); color: var(--fg); }
-:root[data-ui="topo"] .modal .box { border: 2px solid var(--fg); }
+:root[data-ui="topo"] :is(.langsel, .uisel) { padding: .3rem .4rem; background: var(--surface); color: var(--fg); }
