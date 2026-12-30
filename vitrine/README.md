@@ -12,7 +12,7 @@ vitrine/
   style.css    le style « carnet de terrain »
   fonts/       Kalam, Open Sans et leurs licences
   img/         logo et captures
-  video/       les six vidéos (MP4 sans son, 1280 × 720) et leur image d'attente (WebP)
+  video/       les sept vidéos (MP4 sans son, 1280 × 720) et leur image d'attente (WebP)
 ```
 
 Voir en local : `python3 -m http.server -d vitrine 8000`, puis <http://127.0.0.1:8000>.
@@ -36,7 +36,7 @@ Les liens de téléchargement visent les fichiers d'une version précise (leurs 
 fois les paquets joints à la release :
 
 ```sh
-scripts/vitrine-version.py 0.33.1
+scripts/vitrine-version.py 0.34.0
 ```
 
 La commande essaie chaque lien avant d'écrire les deux pages. Le paquet macOS arrive parfois bien après les autres (attente
@@ -65,7 +65,7 @@ changement de taille, mettre à jour `width` et `height` des `<img>`.
 
 ## Refaire les vidéos
 
-Filmer l'éditeur en 1920 × 1080, sur un topo inventé, puis alléger (les six font 14 Mo ; chaque nouvelle version reste
+Filmer l'éditeur en 1920 × 1080, sur un topo inventé, puis alléger (les sept font 16 Mo ; chaque nouvelle version reste
 dans l'historique du dépôt, donc ne remplacer une vidéo que si l'écran a vraiment changé) :
 
 ```sh
