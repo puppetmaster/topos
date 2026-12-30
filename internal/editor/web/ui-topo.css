@@ -1,0 +1,76 @@
+/* Thème d'interface « Topo 1955 » (<html data-ui="topo">, ui-theme.js) : un topo imprimé vers 1955, deux encres sur
+   papier jauni. Le rouge est réservé à l'essentiel ; ce qui est choisi s'inverse (papier sur encre) ; angles droits,
+   cadres francs, ni ombre ni dégradé. La photo, les tracés et les aperçus du topo gardent leur propre style. */
+@font-face { font-family: "Besley"; font-weight: 400 900; src: url("fonts-ui/Besley.woff2") format("woff2"); font-display: swap; }
+:root[data-ui="topo"] {
+  --bg: #f0e6ce; --surface: #f0e6ce; --surface2: #e4d8bb; --fg: #201c18; --muted: #5e5344; --border: #b9ab8c; --input-border: #201c18;
+  --link: #201c18; --accent: #201c18; --accent-fg: #f0e6ce; --accent-soft: transparent; --focus: #b52d1a; --err: #b52d1a;
+  --danger: #b52d1a; --ok: #201c18; --warn: #b52d1a; --on-danger: #f0e6ce; --on-warn: #f0e6ce;
+  --stage: #201c18; --halo: #f0e6ce;
+  --lv-topo: #2c5876; --lv-site: #525d24; --lv-sector: #7d4f0c;
+  --shadow: none; --radius: 0; --r: 0; --r-sm: 0;
+  --font-title: "Besley", Georgia, serif; --font-body: "Besley", Georgia, serif;
+  color-scheme: light; accent-color: #201c18; scrollbar-color: #5e5344 #e4d8bb;
+}
+:root[data-ui="topo"] body { font-family: var(--font-body); font-weight: 500; }
+/* ce qui montre le topo lui-même garde ses polices : tracés sur la photo, document, couverture, réglages de style */
+:root[data-ui="topo"] :is(#ov, .docvis, .cvpage) { --font-title: "Kalam", "Comic Sans MS", cursive; --font-body: "Open Sans", system-ui, sans-serif; }
+:root[data-ui="topo"] :is(.docvis, .cvpage) { font-family: var(--font-body); font-weight: 400; }
+
+/* angles droits partout, sauf les numéros des voies et les repères ronds */
+:root[data-ui="topo"] *:not(.pill, .ctxnum, #f-num, .infobtn, .thumbn, .switch, .acctdot, .dot, .orp-dot, .recallpill, .wsign, #ov *) { border-radius: 0 !important; }
+:root[data-ui="topo"] :is(.cardwrap, .menu, .pvpane, .toolbox, .pvpage, .pvpage img, .minimap, .placesmenu, .docvis, .switchveil p, .sharedgrp, dialog, .dialog, #f-side, .toast, .gm-zoom .btn, .boot svg) { box-shadow: none !important; filter: none !important; }
+
+h1:is(:root[data-ui="topo"] *) { font-weight: 800; letter-spacing: -.01em; }
+:root[data-ui="topo"] :is(h2, h3, .card h3) { font-weight: 800; }
+
+/* boutons : cadre de 2 px ; survol, coché ou principal : papier sur encre */
+:root[data-ui="topo"] .btn { border-width: 2px; font-weight: 600; }
+:root[data-ui="topo"] .btn:disabled { border-style: solid; border-color: var(--border); }
+:root[data-ui="topo"] .btn.sm { border-width: 1.5px; }
+:root[data-ui="topo"] :is(.btn.primary, .btn.danger.solid) { font-weight: 700; }
+:root[data-ui="topo"] .btn.primary:hover:not(:disabled) { background: #000; filter: none; }
+:root[data-ui="topo"] .btn[aria-pressed="mixed"] { background: repeating-linear-gradient(135deg, var(--fg) 0 1px, transparent 1px 5px); }
+:root[data-ui="topo"] :is(input[type=text], input[type=number], input[type=search], input[type=url], input[type=date], textarea, select) { border-width: 1.5px !important; }
+
+/* en-tête : le double filet du pied de la falaise */
+:root[data-ui="topo"] .appbar { border-bottom: 3px solid var(--fg); box-shadow: 0 4px 0 -1px var(--bg), 0 4.8px 0 -1px var(--fg); }
+:root[data-ui="topo"] .apphead .brand { font-weight: 800; }
+:root[data-ui="topo"] :is(.zt.on, .tab[aria-selected="true"]) { border-bottom-width: 4px; }
+
+/* cartes : la photo dans son cadre, comme une planche collée sur la page */
+:root[data-ui="topo"] .cardwrap { border: 2px solid var(--fg); }
+:root[data-ui="topo"] .cardwrap:hover { transform: none; outline: 2px solid var(--fg); }
+:root[data-ui="topo"] .card .thumb { border-bottom: 2px solid var(--fg); }
+:root[data-ui="topo"] .menu { border: 2px solid var(--fg); }
+:root[data-ui="topo"] .menuitem:is(:hover:not(:disabled), :focus-visible) { background: var(--fg); color: var(--bg); }
+:root[data-ui="topo"] .menuitem:is(:hover:not(:disabled), :focus-visible) * { color: inherit; }
+/* avancement : fini en rouge, le reste à remplir en blanc, comme la barre des heures de DryBeta */
+:root[data-ui="topo"] .bar { height: 9px; border: 1.5px solid var(--fg); background: none; }
+:root[data-ui="topo"] .bar > i { background: repeating-linear-gradient(135deg, var(--fg) 0 1.2px, transparent 1.2px 4px); }
+:root[data-ui="topo"] .bar > i.full { background: var(--danger); }
+:root[data-ui="topo"] .stat { border: 0; padding: 0 var(--s4) 0 0; background: none; }
+:root[data-ui="topo"] .stat b { font-size: 1.5rem; font-weight: 800; color: var(--danger); }
+
+/* ce qui n'est pas enregistré, ce qui avertit : la seconde encre */
+:root[data-ui="topo"] .status.dirty { color: var(--danger); }
+:root[data-ui="topo"] .presence::before { color: var(--danger); }
+:root[data-ui="topo"] .warntxt { color: var(--danger); }
+:root[data-ui="topo"] .banner { background: var(--surface); border-width: 2px; }
+
+/* accueil : la falaise à la plume, debout sur le double filet du sol, qui court sur toute la page */
+:root[data-ui="topo"] .summary { min-height: 15rem; padding: 0 23rem calc(var(--s4) + 6px) 0; margin-bottom: var(--s5); align-content: flex-end;
+  background: linear-gradient(var(--fg) 0 0) bottom / 100% 2.1px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.9px) / 100% .7px no-repeat, url("falaise-1955.svg") right bottom / auto 100% no-repeat; }
+:root[data-ui="topo"] .summary h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; }
+@media (max-width: 900px) {
+  :root[data-ui="topo"] .summary { min-height: 0; padding: 8.5rem 0 calc(var(--s3) + 6px); background-size: 100% 2.1px, 100% .7px, auto 8.5rem; }
+}
+@media (max-width: 600px) {
+  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary > div:first-child { padding-top: 8rem;
+    background: linear-gradient(var(--fg) 0 0) 0 calc(8rem - 2px) / 100% 2px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(8rem - 4px) / 100% .7px no-repeat, url("falaise-1955.svg") right top / auto 8rem no-repeat; }
+  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary h1 { margin-top: var(--s3); }
+  :root[data-ui="topo"] .cardwrap .thumb { border-bottom-width: 0; }
+}
+/* « ⋯ » : absent de Besley, trop maigre dans la police de secours */
+:root[data-ui="topo"] :is(.kebab, .morebtn) { font-family: "Open Sans", system-ui, sans-serif; font-weight: 700; font-size: 1.25rem; }
+:root[data-ui="topo"] .side .docvis { font-family: "Besley", Georgia, serif; font-weight: 500; background: none; color: inherit; }
