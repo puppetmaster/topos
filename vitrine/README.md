@@ -36,7 +36,7 @@ Les liens de téléchargement visent les fichiers d'une version précise (leurs 
 fois les paquets joints à la release :
 
 ```sh
-scripts/vitrine-version.py 0.34.2
+scripts/vitrine-version.py 0.34.3
 ```
 
 La commande essaie chaque lien avant d'écrire les deux pages. Le paquet macOS arrive parfois bien après les autres (attente
