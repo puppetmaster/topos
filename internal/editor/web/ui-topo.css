@@ -58,17 +58,29 @@ h1:is(:root[data-ui="topo"] *) { font-weight: 800; letter-spacing: -.01em; }
 :root[data-ui="topo"] .warntxt { color: var(--danger); }
 :root[data-ui="topo"] .banner { background: var(--surface); border-width: 2px; }
 
-/* accueil : la falaise à la plume, debout sur le double filet du sol, qui court sur toute la page */
-:root[data-ui="topo"] .summary { min-height: 15rem; padding: 0 23rem calc(var(--s4) + 6px) 0; margin-bottom: var(--s5); align-content: flex-end;
-  background: linear-gradient(var(--fg) 0 0) bottom / 100% 2.1px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.9px) / 100% .7px no-repeat, url("falaise-1955.svg") right bottom / auto 100% no-repeat; }
+/* pages à résumé : la falaise à la plume, debout sur le double filet, monte derrière les boutons de l'en-tête sans prendre
+   de place dans la page. Position mesurée par cliffBehind (common.js) ; l'en-tête est transparent, et reprend son fond et son filet dès que la page défile. */
+:root[data-ui="topo"] .shell[data-cliff] { position: relative; isolation: isolate; overflow: hidden; }
+:root[data-ui="topo"] .shell[data-cliff]::before { --h: min(var(--cliff-foot), 16rem); content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: calc(var(--cliff-foot) - var(--h)); right: var(--cliff-right); height: var(--h); width: calc(var(--h) * 1.335);
+  transform: translateY(var(--cliff-y, 0)); background: url("falaise-1955.svg") right bottom / auto 100% no-repeat; }
+:root[data-ui="topo"] .shell[data-cliff]:not([data-scrolled]) :is(.appbar, .tabbar) { background: none; }
+:root[data-ui="topo"] .shell[data-cliff]:not([data-scrolled]) .appbar { border-bottom-color: transparent; box-shadow: none; }
+:root[data-ui="topo"] .shell[data-cliff]:not([data-scrolled]) .tabbar { border-top-color: transparent; }
+:root[data-ui="topo"] .summary { padding: 0 0 calc(var(--s4) + 6px); margin-bottom: var(--s5); flex-wrap: nowrap;
+  background: linear-gradient(var(--fg) 0 0) bottom / 100% 2.1px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.9px) / 100% .7px no-repeat; }
+:root[data-ui="topo"] .summary > div:first-child { flex: 1 1 0; min-width: 0; padding-right: 14rem; }
 :root[data-ui="topo"] .summary h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; }
 @media (max-width: 900px) {
-  :root[data-ui="topo"] .summary { min-height: 0; padding: 8.5rem 0 calc(var(--s3) + 6px); background-size: 100% 2.1px, 100% .7px, auto 8.5rem; }
+  /* étroit : la paroi seule, sans la colline, qui passerait sous le titre */
+  :root[data-ui="topo"] .shell[data-cliff]::before { width: calc(var(--h) * .72); }
+  :root[data-ui="topo"] .summary > div:first-child { padding-right: 5rem; }
 }
 @media (max-width: 600px) {
-  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary > div:first-child { padding-top: 8rem;
-    background: linear-gradient(var(--fg) 0 0) 0 calc(8rem - 2px) / 100% 2px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(8rem - 4px) / 100% .7px no-repeat, url("falaise-1955.svg") right top / auto 8rem no-repeat; }
-  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary h1 { margin-top: var(--s3); }
+  :root[data-ui="topo"] .shell[data-cliff]::before { --h: min(var(--cliff-foot) - var(--cliff-head), 11rem); } /* sous les onglets, qui prennent toute la largeur */
+  :root[data-ui="topo"] .summary > div:first-child { padding-right: 7.5rem; }
+  :root[data-ui="topo"] .pagewrap:has(> .sitecards) > .summary > div:first-child { padding: 0 7.5rem calc(var(--s3) + 6px) 0;
+    background: linear-gradient(var(--fg) 0 0) bottom / 100% 2.1px no-repeat, linear-gradient(var(--fg) 0 0) 0 calc(100% - 3.9px) / 100% .7px no-repeat; }
   :root[data-ui="topo"] .cardwrap .thumb { border-bottom-width: 0; }
 }
 /* « ⋯ » : absent de Besley, trop maigre dans la police de secours */

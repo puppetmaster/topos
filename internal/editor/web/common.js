@@ -883,7 +883,7 @@ function appHeader(o) {
   helpSector = !!o.sector;
   const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
   const crumbs = o.crumbs ? headCrumbs(o.crumbs, o.tabs) : [];
-  return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
+  return cliffBehind(h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
     // hébergé : le logo ramène à « Vos espaces » (la liste des espaces du compte), comme sur les pages du service
     ((home, label) => h('a', { class: 'brand', href: home, title: label, 'aria-label': label, onclick: o.guard ? ev => { if (!o.guard(home)) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, tr('Croquis'))))(
       WS && WS.hosted && WS.hosted.home ? WS.hosted.home : '/edit', WS && WS.hosted && WS.hosted.home ? tr('Croquis : vos espaces') : tr('Croquis : accueil')),
@@ -898,7 +898,26 @@ function appHeader(o) {
     accountButton(o.guard),
     moreMenu()),
     o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null),
-    CTX.topo && !(WS && WS.hosted) && typeof syncBar === 'function' ? syncBar() : null);
+    CTX.topo && !(WS && WS.hosted) && typeof syncBar === 'function' ? syncBar() : null));
+}
+// Thème Topo 1955 : la falaise (ui-topo.css, .shell::before) a le pied sur le filet du résumé et monte derrière les boutons
+// de l'en-tête. Sa place dépend de ce qui précède le résumé (onglets, bannières) : mesurée ici, puis elle suit le défilement.
+function cliffBehind(bar) {
+  const seen = new ResizeObserver(() => {
+    const shell = bar.closest('.shell'), sum = shell && $('.pagewrap .summary', shell);
+    if (!sum) return;
+    const scroll = $('.pagescroll', shell), flat = getComputedStyle(sum).display === 'contents'; // téléphone : le filet est sous le titre
+    const r = (flat ? sum.firstElementChild : sum).getBoundingClientRect(), s = shell.getBoundingClientRect();
+    const follow = () => { shell.style.setProperty('--cliff-y', -scroll.scrollTop + 'px'); shell.toggleAttribute('data-scrolled', scroll.scrollTop > 0); };
+    shell.style.setProperty('--cliff-foot', r.bottom + scroll.scrollTop - s.top + 'px');
+    shell.style.setProperty('--cliff-head', bar.offsetHeight + 'px');
+    shell.style.setProperty('--cliff-right', s.right - r.right + 'px');
+    shell.toggleAttribute('data-cliff', true);
+    if (!scroll.onscroll) { scroll.onscroll = follow; seen.observe(sum.parentElement); seen.observe(sum); }
+    follow();
+  });
+  seen.observe(bar);
+  return bar;
 }
 // Annuler ou rétablir grisé : page sans modification à annuler (liste des sites, des secteurs…).
 function idleUndo(make) {
