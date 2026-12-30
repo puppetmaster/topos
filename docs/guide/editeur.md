@@ -114,7 +114,7 @@ Il est le même sur toutes les pages, toujours dans le même ordre :
 3. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet, fichiers pour l'imprimerie ([Faire imprimer le topo](impression.md)), et **Télécharger le site…** (le site en archive zip, sans compte : voir [Héberger la page web soi-même](publier.md#héberger-la-page-web-soi-même)) ;
 4. **Publier** (sur les pages d'un topo) ;
 5. **Compte** : le compte GitHub ou Codeberg de cet appareil (voir [Votre compte](publier.md#votre-compte)) ;
-6. **⋯** : l'**Historique** des versions, puis **Aide et raccourcis** (touche `?`) ; on y choisit aussi la langue de
+6. **⋯** : l'**Historique** des versions, le [thème de l'interface](#le-thème), puis **Aide et raccourcis** (touche `?`) ; on y choisit aussi la langue de
    l'interface (français ou anglais).
 
 Il n'y a pas de bouton Enregistrer : tout s'enregistre tout seul (voir
@@ -126,6 +126,17 @@ L'interface suit la langue de l'ordinateur ou du navigateur : en anglais si c'es
 la changer, ouvrez l'aide (menu ⋯, ou touche `?`) ou regardez en bas de l'accueil : la liste des langues s'y trouve, et le choix est
 gardé. En ligne de commande, `CROQUIS_LANG=en croquis serve` force l'anglais. Le PDF et la page web du topo ne
 changent pas : ils suivent la langue du topo, réglée dans ses informations.
+
+### Le thème
+
+Menu ⋯ › **Thème de l'interface** (aussi dans l'aide et en bas de l'accueil) :
+
+- **Système** : clair ou sombre, comme l'ordinateur ou le téléphone. C'est le réglage de départ.
+- **Clair** ou **Sombre** : toujours l'un ou l'autre.
+- **Topo 1955** : l'éditeur en vieux topo imprimé, papier jauni, encre noire et rouge, falaise à la plume.
+
+Le choix vaut pour cet appareil, sur tous vos topos. Il ne change que l'éditeur : l'allure du PDF et de la page web se règle
+dans l'onglet Apparence, où le [style 1955](contenu.md) est un autre réglage.
 
 ### Le fil d'Ariane
 

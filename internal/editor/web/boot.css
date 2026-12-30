@@ -12,10 +12,23 @@
 @keyframes boot-in { from { opacity: 0; } }
 @keyframes boot-climb { 0% { stroke-dashoffset: 1; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
 @keyframes boot-top { 0%, 45% { opacity: 0; transform: scale(.4); } 60%, 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+/* page de l'application de bureau (LoadingHandler) : sans ui-theme.js, d'où la double règle sombre ; dans l'éditeur, les
+   variables de edit.css l'emportent */
 @media (prefers-color-scheme: dark) {
-  .boot { background: var(--bg, #14161a); color: var(--muted, #a6abb3); }
-  .boot .boot-name { color: var(--fg, #ececec); }
+  :root:not([data-ui]) .boot { background: var(--bg, #14161a); color: var(--muted, #a6abb3); }
+  :root:not([data-ui]) .boot .boot-name { color: var(--fg, #ececec); }
 }
+:root[data-ui="dark"] .boot { background: var(--bg, #14161a); color: var(--muted, #a6abb3); }
+:root[data-ui="dark"] .boot .boot-name { color: var(--fg, #ececec); }
+/* Topo 1955 : papier et deux encres */
+:root[data-ui="topo"] .boot { background: #f0e6ce; color: #5e5344; font: 500 15px/1.45 "Besley", Georgia, serif; }
+:root[data-ui="topo"] .boot .boot-name { font: 800 1.9rem/1.1 "Besley", Georgia, serif; color: #201c18; }
+:root[data-ui="topo"] .boot svg { filter: none; }
+:root[data-ui="topo"] .boot svg :is(rect, path, circle) { stroke: #201c18; }
+:root[data-ui="topo"] .boot svg rect { fill: #f0e6ce; rx: 0; }
+:root[data-ui="topo"] .boot svg path { fill: #f0e6ce; }
+:root[data-ui="topo"] .boot svg path.boot-route { fill: none; stroke: #b52d1a; }
+:root[data-ui="topo"] .boot svg circle { fill: #b52d1a; }
 @media (prefers-reduced-motion: reduce) {
   .boot, .boot .boot-route, .boot .boot-climber { animation: none; }
   .boot .boot-route { stroke-dashoffset: 0; }

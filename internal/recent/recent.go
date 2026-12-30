@@ -21,6 +21,7 @@ type List struct {
 	Path    string // fichier ; vide : en mémoire seulement
 	mem     []string
 	memRoot string
+	memUI   string
 }
 
 // Default : la liste de l'utilisateur. legacy : ancien fichier dont la clé « recent » sert
@@ -94,13 +95,30 @@ func (l *List) SetRoot(dir string) {
 }
 
 type fileData struct {
-	Recent []string `json:"recent"`
-	Root   string   `json:"root,omitempty"`
+	Recent  []string `json:"recent"`
+	Root    string   `json:"root,omitempty"`
+	UITheme string   `json:"ui_theme,omitempty"`
+}
+
+// UITheme : thème de l'interface choisi sur cette machine (vide : celui du système).
+func (l *List) UITheme() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.file().UITheme
+}
+
+// SetUITheme garde le thème de l'interface.
+func (l *List) SetUITheme(t string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f := l.file()
+	f.UITheme = t
+	l.write(f)
 }
 
 func (l *List) file() fileData {
 	if l.Path == "" {
-		return fileData{Recent: slices.Clone(l.mem), Root: l.memRoot}
+		return fileData{Recent: slices.Clone(l.mem), Root: l.memRoot, UITheme: l.memUI}
 	}
 	var v fileData
 	if b, err := os.ReadFile(l.Path); err == nil {
@@ -119,7 +137,7 @@ func (l *List) save(ps []string) {
 
 func (l *List) write(f fileData) {
 	if l.Path == "" {
-		l.mem, l.memRoot = slices.Clone(f.Recent), f.Root
+		l.mem, l.memRoot, l.memUI = slices.Clone(f.Recent), f.Root, f.UITheme
 		return
 	}
 	b, _ := json.MarshalIndent(f, "", "  ")

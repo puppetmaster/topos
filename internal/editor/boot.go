@@ -93,7 +93,7 @@ func i18nJS(lang string) []byte {
 }
 
 var loadingTmpl = template.Must(template.New("loading").Parse(`<!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
+<html lang="{{.Lang}}"{{with .UI}} data-ui="{{.}}"{{end}}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
 <style>:root { color-scheme: light dark; } body { margin: 0; } {{.CSS}}</style>
 </head><body>{{.Boot}}<script type="module" src="/wails/runtime.js"></script></body></html>`))
 
@@ -107,6 +107,13 @@ var loadingCSS = sync.OnceValue(func() template.CSS {
 	return template.CSS(face + string(css)) //nolint:gosec // feuille et police embarquées, pas une entrée
 })
 
+// besleyFace : la police du thème Topo 1955, incluse elle aussi.
+var besleyFace = sync.OnceValue(func() template.CSS {
+	font, _ := webFS.ReadFile("web/fonts-ui/Besley.woff2")
+	return template.CSS(`@font-face { font-family: "Besley"; font-weight: 400 900; src: url("data:font/woff2;base64,` + //nolint:gosec // police embarquée
+		base64.StdEncoding.EncodeToString(font) + `") format("woff2"); }` + "\n")
+})
+
 // LoadingHandler : page de l'écran de chargement, pour l'application de bureau pendant que
 // l'éditeur d'un dossier démarre ; ?n= : nom du dossier ouvert.
 //
@@ -114,8 +121,11 @@ var loadingCSS = sync.OnceValue(func() template.CSS {
 // annoncé, la fenêtre peut exécuter du JavaScript dans les pages suivantes, celles de
 // l'éditeur comprises (vidage des enregistrements avant un changement de dossier, voir
 // desktop_api.go).
-func LoadingHandler(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.ReqLang(r)
+func (l *LocalSwitcher) LoadingHandler(w http.ResponseWriter, r *http.Request) {
+	lang, ui, css := i18n.ReqLang(r), l.UITheme(), loadingCSS()
+	if ui == "topo" {
+		css = besleyFace() + css
+	}
 	msg := i18n.T(lang, "Ouverture…")
 	if n := strings.TrimSpace(r.URL.Query().Get("n")); n != "" {
 		msg = i18n.T(lang, "Ouverture de « %s »…", n)
@@ -125,7 +135,8 @@ func LoadingHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'none'")
 	if err := loadingTmpl.Execute(w, map[string]any{
 		"Lang": lang,
-		"CSS":  loadingCSS(),
+		"UI":   ui,
+		"CSS":  css,
 		"Boot": template.HTML(bootHTML(msg)), //nolint:gosec // échappé par bootTmpl
 	}); err != nil {
 		log.Print(err)

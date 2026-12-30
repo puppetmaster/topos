@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur : **thème de l'interface** au choix, Système, Clair, Sombre ou **Topo 1955** (papier jauni, encre noire et rouge,
+  falaise à la plume, comme dans DryBeta). Menu ⋯, aide ou bas de l'accueil ; gardé pour l'appareil. Le PDF et le site du
+  topo ne changent pas.
+
 ## [0.34.1] - 2026-12-30
 
 ### Ajouté

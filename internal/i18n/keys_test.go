@@ -206,6 +206,9 @@ func scanJS(t *testing.T, root string) []use {
 			t.Fatal(err)
 		}
 		for _, e := range ents {
+			if e.IsDir() { // polices de l'interface
+				continue
+			}
 			name := e.Name()
 			rel := dir + "/" + name
 			b, err := os.ReadFile(filepath.Join(root, rel))

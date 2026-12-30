@@ -110,6 +110,30 @@ try {
   await P.waitFor(`location.pathname === '/ouvert'`, 30000);
   ok('nouveau topo : créé avec Entrée', fs.existsSync(path.join(TOPOS_ROOT, 'falaise-entree', 'topo.yaml')));
 
+  // thème de l'interface : appliqué tout de suite, gardé d'une page à l'autre ; clair l'emporte sur un système sombre
+  const pick = v => P.ev(`(()=>{const s=document.querySelector('footer select.uisel'); s.value=${JSON.stringify(v)}; s.dispatchEvent(new Event('change'));})()`);
+  const bg = () => P.ev(`getComputedStyle(document.body).backgroundColor`);
+  await P.goto(BASE + '/');
+  await P.waitFor(`!!document.querySelector('footer select.uisel')`);
+  const light = await bg();
+  await pick('topo');
+  ok('thème Topo 1955 : appliqué', await bg() === 'rgb(240, 230, 206)', await bg());
+  await sleep(300);
+  await P.goto(BASE + '/');
+  await P.waitFor(`!!document.querySelector('footer select.uisel')`);
+  ok('thème Topo 1955 : gardé, police chargée', await bg() === 'rgb(240, 230, 206)' && await P.ev(`document.querySelector('footer select.uisel').value`) === 'topo' && await P.ev(`document.fonts.load('800 20px Besley').then(f => f.length > 0)`));
+  await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await pick('light');
+  ok('thème clair : même sur un système sombre', await bg() === light, await bg());
+  await pick('');
+  const dark = await bg();
+  ok('thème du système : suit son mode sombre', dark !== light, dark);
+  await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await pick('dark');
+  ok('thème sombre : même sur un système clair', await bg() === dark, await bg());
+  await pick('');
+  await sleep(300);
+
   // 3. compte connecté
   await fetch(BASE + '/test/login');
   await P.goto(BASE + '/');

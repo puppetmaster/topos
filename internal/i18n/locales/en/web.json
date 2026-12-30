@@ -2942,5 +2942,10 @@
   "Version 1955 en plus : proposée chez vous, pas sur le disque": "1955 version: offered here, not on disk",
   "PDF version 1955": "1955 version PDF",
   "PDF version 1955 en {0}": "1955 version PDF in {0}",
-  "falaises dessinées, construit à la demande": "crags drawn in ink, built on demand"
+  "falaises dessinées, construit à la demande": "crags drawn in ink, built on demand",
+  "Thème de l'interface": "Interface theme",
+  "Système": "System",
+  "Clair": "Light",
+  "Sombre": "Dark",
+  "Topo 1955": "Topo 1955"
 }

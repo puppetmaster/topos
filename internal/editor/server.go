@@ -582,7 +582,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", versioned(assetTags(), editorCSP(etagged(web, http.FileServerFS(web))))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
-		b = editPage(b, i18n.ReqLang(r))
+		b = []byte(stampUI(string(editPage(b, i18n.ReqLang(r))), r, uiStoreFor(r, s.opts.Switcher, false), "/api/switch/ui"))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Content-Security-Policy", editorCSPValue)
@@ -634,6 +634,7 @@ func (s *Server) Handler() http.Handler {
 		for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
 			mux.HandleFunc("POST /api/switch/"+a, jsonOnly(s.handleSwitchAct(a)))
 		}
+		mux.HandleFunc("POST /api/switch/ui", jsonOnly(handleUITheme(s.opts.Switcher, false)))
 	}
 	// historique Git de l'espace de travail (history_api.go)
 	mux.HandleFunc("GET /api/history/status", s.handleHistoryStatus)

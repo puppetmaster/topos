@@ -917,6 +917,7 @@ function moreMenu() {
     hosted && hosted.home ? { label: tr('Vos espaces'), note: tr('compte, déconnexion'), onclick: () => { location.href = hosted.home; } } : null,
     // « Compte… » seulement quand le bouton Compte de la barre est caché (téléphone) : pas de doublon
     !hosted && ACCOUNT && ACCOUNT.available && ![...accountBtns].some(b => b.isConnected && b.offsetParent) ? { label: tr('Compte…'), note: ACCOUNT.account ? (ACCOUNT.account.forge || 'GitHub') + ' : ' + ACCOUNT.account.login : tr('pas connecté'), onclick: () => accountDialog() } : null,
+    { label: tr('Thème de l\'interface'), cls: 'flat', group: { trail: true, items: uiThemes().map(([v, name]) => ({ mrow: true, ic: v === uiTheme() ? '✓' : '', label: name, radio: v === uiTheme(), onclick: () => setUI(v) })) } },
     { label: tr('Aide et raccourcis'), note: 'touche ?', onclick: () => toggleHelp() },
   ].filter(Boolean);
   return kebab(tr('Historique et aide'), items, { cls: 'btn icon morebtn', title: hosted ? tr('Membres, espaces, aide et raccourcis') : tr('Historique, aide et raccourcis') });
@@ -1184,7 +1185,7 @@ function toggleHelp() {
     h('details', { class: 'helpall' }, h('summary', null, tr('Tous les raccourcis')), h('table', null, allRows)),
     about,
     h('p', { class: 'helpacts' }, WS && WS.menubar ? h('button', { class: 'btn helpmenubar', title: tr('Ctrl+Maj+M'), onclick: () => toggleMenuBar() }, tr('Barre de menu : afficher / masquer')) : null,
-      langSelect(), h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: closeHelp }, tr('Fermer'))));
+      langSelect(), uiSelect(), h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: closeHelp }, tr('Fermer'))));
   const m = h('div', { class: 'modal help', onclick: ev => { if (ev.target === m) closeHelp(); } }, box);
   m._prev = document.activeElement;
   document.body.append(m);
