@@ -21,6 +21,7 @@ import (
 //	POST /action/{open,clone,new,forget}  mêmes corps que /api/switch/…
 //	POST /action/example        copie du topo d'exemple, ouverte (example.go) -> {url}
 //	GET  /action/openrepo.{js,css}  assistant « Ouvrir depuis un compte en ligne » (web/openrepo.*)
+//	GET  /action/ui-theme.js, /action/ui-topo.css, POST /action/ui  thème de l'interface (uitheme.go)
 //	GET  /action/home.{js,css}      script et styles de l'accueil (web/home.*) : aucun script ni style en ligne (CSP)
 //	GET  /action/github, /action/forge/topos, POST /action/github/login…  connexion du compte
 //	     et projets topo du compte, comme /api/… dans l'éditeur (forge_topos.go)
@@ -55,7 +56,7 @@ func HomeHandler(o HomeOptions) http.Handler {
 		if err := homeTmpl.Execute(&b, map[string]any{"Version": o.Version, "Desktop": o.OpenURL != nil}); err != nil {
 			log.Print(err)
 		}
-		_, _ = io.WriteString(w, i18n.TranslateHTML(b.String(), i18n.WriterLang(w)))
+		_, _ = io.WriteString(w, stampUI(i18n.TranslateHTML(b.String(), i18n.WriterLang(w)), r, uiStoreFor(r, o.Switcher, o.OpenURL != nil), "/action/ui"))
 	})
 	mux.HandleFunc("GET /action/places", func(w http.ResponseWriter, r *http.Request) {
 		p, err := o.Switcher.Places(r)
@@ -71,6 +72,7 @@ func HomeHandler(o HomeOptions) http.Handler {
 	for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
 		mux.HandleFunc("POST /action/"+a, srv.handleSwitchAct(a))
 	}
+	mux.HandleFunc("POST /action/ui", jsonOnly(handleUITheme(o.Switcher, o.OpenURL != nil)))
 	mux.HandleFunc("POST /action/example", func(w http.ResponseWriter, r *http.Request) {
 		url, err := o.Switcher.Example(r.Context())
 		if err != nil {
@@ -95,14 +97,15 @@ func HomeHandler(o HomeOptions) http.Handler {
 	if o.OpenURL != nil { // application de bureau : liens dans le navigateur du système
 		mux.HandleFunc("POST /action/desktop/open", jsonOnly(srv.handleDesktopOpen))
 	}
-	for name, typ := range map[string]string{"openrepo.js": "text/javascript", "openrepo.css": "text/css", "home.js": "text/javascript", "home.css": "text/css"} {
+	for name, typ := range map[string]string{"openrepo.js": "text/javascript; charset=utf-8", "openrepo.css": "text/css; charset=utf-8", "home.js": "text/javascript; charset=utf-8", "home.css": "text/css; charset=utf-8",
+		"ui-theme.js": "text/javascript; charset=utf-8", "ui-topo.css": "text/css; charset=utf-8", "falaise-1955.svg": "image/svg+xml", "fonts-ui/Besley.woff2": "font/woff2"} {
 		mux.HandleFunc("GET /action/"+name, func(w http.ResponseWriter, r *http.Request) {
 			b, err := webFS.ReadFile("web/" + name)
 			if err != nil {
 				http.NotFound(w, r)
 				return
 			}
-			w.Header().Set("Content-Type", typ+"; charset=utf-8")
+			w.Header().Set("Content-Type", typ)
 			w.Header().Set("Cache-Control", "no-cache")
 			_, _ = w.Write(b)
 		})
@@ -134,7 +137,7 @@ func hostIn(h string, hosts []string) bool {
 
 var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <html lang="fr" data-desktop="{{.Desktop}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/action/home.css"><link rel="stylesheet" href="/action/openrepo.css"></head>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/action/home.css"><link rel="stylesheet" href="/action/openrepo.css"><link rel="stylesheet" href="/action/ui-topo.css"><script src="/action/ui-theme.js"></script></head>
 <body><main>
 <div class="top"><h1>Croquis</h1><button class="acct" id="acct" data-panel="account" hidden><span class="dot" aria-hidden="true"></span><span class="who"></span></button></div>
 <p class="sub" data-t>Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
@@ -157,7 +160,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <p id="err" role="alert"></p>
 <section id="online" hidden><h2 data-t>Vos topos en ligne</h2><p class="note" id="onlineWho"></p><ul id="onlineList"></ul><p class="note" id="onlineMore"></p></section>
 <section id="recents" hidden><h2 data-t>Récemment ouverts</h2><ul id="list"></ul></section>
-<footer>croquis {{.Version}} · logiciel libre (AGPL v3) <span data-langbox></span></footer>
+<footer>croquis {{.Version}} · logiciel libre (AGPL v3) <span data-langbox></span> <span data-uibox></span></footer>
 </main>
 <script src="/action/i18n.js"></script>
 <script src="/action/openrepo.js"></script>

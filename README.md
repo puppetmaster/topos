@@ -129,4 +129,5 @@ Copyright © 2026 Philippe Caseiro et les contributeurs de croquis.
 - **Les polices** : Kalam sous [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans sous
   [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt) ; celles des styles Balisage, Relief, Affiche et 1955 sous SIL
   OFL, sauf la machine à écrire de 1955, TeX Gyre Cursor, sous licence GUST (licence à côté de chacune).
+  Besley, police du thème Topo 1955 de l'éditeur, sous [SIL OFL 1.1](internal/editor/web/fonts-ui/OFL-Besley.txt).
 - **Vos topos** (textes, photos, tracés) restent les vôtres : leur licence se choisit dans les informations du topo.
