@@ -589,6 +589,9 @@ const bookletSites = () => (fullPDFAvailable() && topo.typst ? (topo.sites || []
 // un fascicule par site et par langue publiée (la principale d'abord)
 const bookletLangs = () => topoLangs().map((l, i) => i ? l : '');
 const bookletLabel = (st, l) => l ? tr('Fascicule (site {0}) en {1}', st.name, langName(l)) : tr('Fascicule (site {0})', st.name);
+// version « 1955 » du topo complet, proposée en plus de son style (réglage de la page Apparence)
+const pdf1955 = lang => builtPDF(lang ? { v1955: true, lang } : { v1955: true });
+const items1955 = () => (fullPDFAvailable() && topo.typst && topo.version1955 ? bookletLangs().map(l => ({ label: l ? tr('PDF version 1955 en {0}', langName(l)) : tr('PDF version 1955'), note: tr('falaises dessinées, construit à la demande'), onclick: () => pdf1955(l) })) : []);
 const bookletItems = () => bookletSites().flatMap(st => bookletLangs().map(l => ({ label: bookletLabel(st, l), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug, l) })));
 function previewMenu(o, web) {
   if (noBuild()) web = null;
@@ -603,6 +606,7 @@ function previewMenu(o, web) {
       onclick: () => window.open(previewURL('/' + l + (web.startsWith('/') ? web : '/' + web)), '_blank', 'noopener') }))),
     fullPDFAvailable() ? { label: tr('PDF complet'), note: topo.pdf ? tr('toutes les pages') : tr('construit à la demande'), onclick: () => fullPDF() } : null,
     ...(fullPDFAvailable() && topo.typst ? topoLangs().slice(1).map(l => ({ label: tr('PDF complet en ') + langName(l), note: tr('construit à la demande'), onclick: () => langPDF(l) })) : []),
+    ...items1955(),
     ...bookletItems(),
     (fullPDFAvailable() && topo.typst) || siteExportAvailable() ? '-' : null,
     fullPDFAvailable() && topo.typst ? { label: tr('Pour l\'imprimerie…'), note: tr('fichiers à télécharger'), onclick: () => printDialog() } : null,

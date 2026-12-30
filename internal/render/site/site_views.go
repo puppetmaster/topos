@@ -294,6 +294,9 @@ type PhotoView struct {
 	HasLegend bool
 	// Annots : annotations libres de la photo (nil sans annotation).
 	Annots *AnnotSet
+	// Drawing : la même falaise dans le style « 1955 », proposée en plus (voir version1955.go) ; nil sans.
+	Drawing *PhotoView
+	Drawn   bool // vue dessinée proposée en plus de la photo (celle de Drawing)
 	// Zones : sous-secteurs zoomés sur cette photo de la vue d'ensemble (nil ailleurs).
 	Zones []ZoneView
 }

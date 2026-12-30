@@ -168,6 +168,8 @@ func (s *scope) themeState() (map[string]any, error) {
 		// base : variante de départ du thème local ; variants : variantes embarquées proposées ;
 		// pdf_limits : bornes et choix de l'allure du PDF
 		"base": base, "variants": theme.Variants(),
+		// version_1955 : proposer aussi le topo dans le style « 1955 » (topo.yaml) ; drawings : au moins une falaise dessinée
+		"version_1955": t.Version1955, "drawings": t.HasDrawings(),
 		"pdf_limits": map[string]any{
 			"scale": []float64{theme.MinPDFScale, theme.MaxPDFScale}, "margin": []float64{theme.MinPDFMargin, theme.MaxPDFMargin},
 			"corners": []float64{0, theme.MaxPDFCorners}, "illustration_corners": []float64{0, theme.MaxPDFCorners}, "titles": theme.PDFTitleStyles, "footer": theme.PDFFooters,
@@ -204,6 +206,8 @@ type themeSaveRequest struct {
 	TopoMTime  int64                `json:"topo_mtime,string"`
 	ThemeMTime int64                `json:"theme_mtime,string"`
 	Overrides  model.ThemeOverrides `json:"overrides"`
+	// Version1955 : réglage de topo.yaml (model.Topo.Version1955) ; absent = inchangé.
+	Version1955 *bool `json:"version_1955,omitempty"`
 }
 
 // handleThemeSave : POST /api/theme — voir theme.Save.
@@ -216,7 +220,7 @@ func (s *scope) handleThemeSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "requête invalide : %v", err)
 		return
 	}
-	if req.Mode == theme.ModeEmbedded && req.TopoMTime == 0 {
+	if (req.Mode == theme.ModeEmbedded || req.Version1955 != nil) && req.TopoMTime == 0 {
 		apiError(w, 400, "topo_mtime manquant")
 		return
 	}
@@ -229,7 +233,7 @@ func (s *scope) handleThemeSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	unlock := s.topoLock()
-	res, err := theme.Save(s.dir, t.Theme, req.Mode, req.Overrides, req.TopoMTime, req.ThemeMTime)
+	res, err := saveTheme(s.dir, t.Theme, req)
 	unlock()
 	s.invalidateLoad()
 	if err != nil {
@@ -249,6 +253,32 @@ func (s *scope) handleThemeSave(w http.ResponseWriter, r *http.Request) {
 		m["theme_mtime"] = strconv.FormatInt(res.ThemeMTime, 10)
 	}
 	writeJSON(w, 200, m)
+}
+
+// saveTheme enregistre les réglages du thème et, si req le donne, celui de topo.yaml. Chaque écriture vérifie la date de
+// son fichier. Thème embarqué : theme.Save réécrit lui-même topo.yaml (theme: theme), le réglage vient donc après.
+func saveTheme(dir, name string, req themeSaveRequest) (theme.SaveResult, error) {
+	save := func() (theme.SaveResult, error) {
+		return theme.Save(dir, name, req.Mode, req.Overrides, req.TopoMTime, req.ThemeMTime)
+	}
+	if req.Version1955 == nil {
+		return save()
+	}
+	if req.Mode == theme.ModeEmbedded {
+		res, err := save()
+		if err != nil {
+			return res, err
+		}
+		res.TopoMTime, err = model.SaveTopoVersion1955(dir, *req.Version1955, res.TopoMTime)
+		return res, err
+	}
+	mt, err := model.SaveTopoVersion1955(dir, *req.Version1955, req.TopoMTime)
+	if err != nil {
+		return theme.SaveResult{}, err
+	}
+	res, err := save()
+	res.TopoMTime = mt
+	return res, err
 }
 
 var fontNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}\.(ttf|otf)$`)

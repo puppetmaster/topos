@@ -35,7 +35,13 @@ func TestRouteIndexChromium(t *testing.T) {
 	}
 	dir := writeTree(t, map[string]string{"topo.yaml": "title: T\nlang: fr\n", "sectors/01-a.yaml": searchSector})
 	out, _ := renderDir(t, dir)
-	srv := httptest.NewServer(http.FileServer(http.Dir(out)))
+	// un second topo, sous /1955/ : la version « 1955 » proposée en plus (bouton photo / dessin)
+	drawn, _ := renderDir(t, writeTree(t, map[string]string{"topo.yaml": "format: 13\ntitle: T\nlang: fr\nversion_1955: true\n",
+		"sectors/01-b.yaml": drawnTree1955, "images/p.jpg": "", "images/q.jpg": ""}))
+	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.Dir(out)))
+	mux.Handle("/1955/", http.StripPrefix("/1955/", http.FileServer(http.Dir(drawn))))
+	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)

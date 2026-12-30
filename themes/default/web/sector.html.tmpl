@@ -109,9 +109,8 @@
 
 {{define "grade2"}}<span class="g2"><span class="g2-halo">{{.Head}}<span style="--h:{{halo .Color}}">{{.Tail}}</span></span><span class="g2-ink">{{.Head}}<span style="--c:{{.Color}}">{{.Tail}}</span></span></span>{{end}}
 
-{{define "sector-photo"}}{{$pg := .Page}}{{$p := .P}}{{$i := .I}}
-  <figure class="photo">
-    <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--ar:{{printf "%.4f" $p.Aspect}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
+{{/* photo-wrap : une vue de la photo (l'image et ce qui s'y dessine) ; la vue « 1955 » proposée en plus arrive cachée */}}
+{{define "photo-wrap"}}{{$pg := .Page}}{{$p := .P}}{{$i := .I}}<div class="photo-wrap{{$p.OverlayClass}}{{if $p.Drawn}} drawn{{end}}"{{if $p.Drawn}} data-drawing hidden{{end}} style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--ar:{{printf "%.4f" $p.Aspect}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
       <img src="{{rel $pg.Root $p.Image.Src}}" srcset="{{relset $pg.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {{with $p.Fades}}<defs>{{range .}}<linearGradient id="{{.ID}}" gradientUnits="userSpaceOnUse" x1="{{printf "%.1f" .X1}}" y1="{{printf "%.1f" .Y1}}" x2="{{printf "%.1f" .X2}}" y2="{{printf "%.1f" .Y2}}"><stop offset="0" stop-color="{{.From}}"/><stop offset="1" stop-color="{{.To}}"/></linearGradient>{{end}}</defs>{{end}}
@@ -143,7 +142,13 @@
       {{range $p.Zones}}<a class="zone-name" href="#{{.Anchor}}" style="left:{{pct .CX}}%;top:{{pct .Y}}%;max-width:{{pct .W}}%">{{.Name}}{{if .Range}} <span class="zone-range">{{.Range}}</span>{{end}}</a>
       {{end}}
       <button type="button" class="zoom-btn js-only" data-zoom hidden aria-label="{{$pg.Labels.zoom}}" title="{{$pg.Labels.zoom}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    </div>
+    </div>{{end}}
+
+{{define "sector-photo"}}{{$pg := .Page}}{{$p := .P}}{{$i := .I}}
+  <figure class="photo">
+    {{if $p.Drawing}}<div class="photo-switch" role="group" aria-label="{{$pg.Labels.photo_or_drawing}}" data-photo-switch hidden><button type="button" data-view="photo" aria-pressed="true">{{$pg.Labels.photo}}</button><button type="button" data-view="drawing" aria-pressed="false">{{$pg.Labels.drawing_1955}}</button></div>
+    {{end}}{{template "photo-wrap" .}}{{if $p.Drawing}}
+    {{template "photo-wrap" (photoctx $pg $p.Drawing 1)}}{{end}}
     {{with $p.Profile}}<div class="wall-profile" role="img" aria-label="{{$pg.Labels.profile}}">{{range .}}<span class="wp-bar{{if .ColorTo}} two{{end}}" style="left:{{pct .X}}%;--lv:{{printf "%.3f" .Level}};--c:{{.Color}};--t:{{.Text}}{{with .ColorTo}};--c2:{{.}}{{end}}"><span class="wp-grade">{{.Grade}}</span><span class="wp-num">{{.Num}}</span></span>{{end}}</div>
     <p class="wall-profile-cap">{{$pg.Labels.profile}}</p>{{end}}
     {{if and $p.HasLegend $pg.Legend}}<p class="legend-link"><a href="{{$pg.Root}}legende.html">{{$pg.Labels.belay_legend}}</a></p>{{end}}

@@ -130,6 +130,18 @@ try {
   await sleep(200);
   ok('lien partagé : filtres rétablis', await P.ev(VIS) === 'Pilier' &&
     await P.ev(`document.querySelector('[data-grade-min]').selectedOptions[0].textContent === '5c' && document.querySelector('[data-only-multi]').checked && document.querySelector('[data-hide-closed]').checked`), await P.ev(VIS));
+  // version « 1955 » proposée en plus : photo d'abord, dessin d'un clic, choix gardé d'une page à l'autre
+  const DRAWN = BASE + '1955/secteurs/b.html';
+  const views = `[...document.querySelectorAll('.photo-wrap')].map(w => (w.classList.contains('drawn') ? 'dessin' : 'photo') + (w.hidden ? ' caché' : '')).join(',')`;
+  await P.goto(DRAWN);
+  ok('1955 : la photo d\'abord, bouton montré', await P.ev(views) === 'photo,dessin caché,photo' && await P.ev(`!document.querySelector('[data-photo-switch]').hidden`), await P.ev(views));
+  await P.ev(`document.querySelector('[data-view=drawing]').click()`);
+  ok('1955 : le dessin à la place de sa photo, la photo sans dessin reste', await P.ev(views) === 'photo caché,dessin,photo', await P.ev(views));
+  ok('1955 : tracé noir en tirets, numéro à l\'encre noire', await P.ev(`getComputedStyle(document.querySelector('.drawn .line .stroke')).stroke === 'rgb(17, 17, 17)' && getComputedStyle(document.querySelector('.drawn .line .stroke')).strokeDasharray !== 'none' && getComputedStyle(document.querySelector('.drawn .badge')).borderColor === 'rgb(17, 17, 17)'`));
+  await P.goto(DRAWN);
+  ok('1955 : choix gardé', await P.ev(views) === 'photo caché,dessin,photo' && await P.ev(`document.querySelector('[data-view=drawing]').getAttribute('aria-pressed')`) === 'true', await P.ev(views));
+  await P.ev(`document.querySelector('[data-view=photo]').click()`);
+  ok('1955 : retour à la photo', await P.ev(views) === 'photo,dessin caché,photo', await P.ev(views));
   ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   await P.close();
 

@@ -569,5 +569,7 @@
   "schéma, élément %d : %w": "drawing, item %d: %w",
   "schéma : trop d'éléments (%d au plus)": "drawing: too many items (at most %d)",
   "position, texte, taille et rotation : mot seulement": "position, text, size and rotation: words only",
-  "thème : routes.font %q invalide": "theme: invalid routes.font %q"
+  "thème : routes.font %q invalide": "theme: invalid routes.font %q",
+  "version_1955 demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "version_1955 needs “format: %d” (add the line at the top of the file; the editor writes it by itself)",
+  "version_1955 : aucune falaise n'est dessinée (outil Schéma d'un secteur), il n'y a pas de version 1955 à proposer": "version_1955: no crag is drawn (Drawing tool of a sector), there is no 1955 version to offer"
 }

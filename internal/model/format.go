@@ -42,7 +42,8 @@ import (
 // Format 10 : forme de la pointe d'un tracé fléché (`head:` d'une annotation et d'un style enregistré), voir AnnotHeads.
 // Format 11 : météo du jour sur le site (`weather:` de topo.yaml, voir weather.go).
 // Format 12 : schéma d'une photo (`schema:`, dessin au trait de la falaise, voir schema.go) et style `schema`.
-const FormatVersion = 12
+// Format 13 : version « 1955 » proposée en plus du style du topo (`version_1955:` de topo.yaml, voir version1955.go).
+const FormatVersion = 13
 
 // FormatSchema : premier format qui connaît `schema:` (photos).
 const FormatSchema = 12

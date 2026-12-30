@@ -1800,10 +1800,21 @@ Les détails d'implémentation des fonctions de format 5 et 6 (formats : [docs/f
 - `Topo.Localized(lang)` (`localize.go`) renvoie une copie dont les textes listés par `TopoTexts` et `SiteTexts` sont
   ceux de `lang` (fichiers `i18n/<langue>.yaml`, pages `<nom>.<langue>.md`) ; les tracés, images et réglages sont partagés
   en lecture seule. `FileBase()` suffixe le nom des fichiers (`demo.en`).
-- `croquis build` rend chaque langue : `site/` (langue principale) et `site/<langue>/`, `pdf/`, `pdf-sites/`,
+- `croquis build` rend chaque langue : `site/` (langue principale) et `site/<langue>/`, `pdf/`, `pdf-1955/`, `pdf-sites/`,
   `pdf-choices/` et `print/` (sous `<langue>/` pour les autres). Le sélecteur de langue du site vient de `render/site`.
 - Les traductions ont `{text, review, from}` ; `translate.go` et `translate_carry.go` reportent une traduction quand le texte
   d'origine change (elle passe « à revoir »). `po.go` exporte et importe le catalogue gettext (`croquis translations`).
+
+### Version 1955 en plus (`version_1955:`)
+
+`render.Version1955` rend une copie du contexte avec le thème embarqué `1955` (nil : réglage absent, rien de dessiné, ou
+topo déjà dans ce style). Deux usages, le style du topo ne changeant jamais :
+
+- PDF : le topo complet une seconde fois, `pdf-1955/` (CLI) ou à la demande (`POST /api/pdf {v1955}`), joint au site sous
+  `<slug>-1955.pdf` ;
+- site : `PhotoView.Drawing`, la vue dessinée d'une photo (`builder.photoLayer` appelé avec l'autre contexte), cachée à
+  côté de la vue ordinaire ; `topo.js` passe de l'une à l'autre. Tout ce qui dépend du thème y est posé en ligne ou sous
+  `.photo-wrap.drawn` : la vue est la même dans les sept styles.
 
 ### Voies choisies et fascicule (`choice:`, `pdf.booklet`)
 

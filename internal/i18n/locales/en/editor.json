@@ -436,5 +436,8 @@
   "voie %q : identifiant %q invalide": "route %q: invalid identifier %q",
   "voie %q : une voie ne peut pas se rejoindre elle-même": "route %q: a route cannot join itself",
   "dimensions de photo invalides": "invalid photo dimensions",
-  "image illisible : %w": "unreadable image: %w"
+  "image illisible : %w": "unreadable image: %w",
+  "PDF 1955%s de %s : %v": "1955 PDF%s of %s: %v",
+  "PDF 1955%s de %s en %s": "1955 PDF%s of %s in %s",
+  "pas de version 1955 à construire : cochez « Proposer aussi la version 1955 » (Apparence) et dessinez au moins une falaise (outil Schéma)": "no 1955 version to build: tick “Offer the 1955 version too” (Appearance) and draw at least one crag (Drawing tool)"
 }

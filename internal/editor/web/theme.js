@@ -82,10 +82,10 @@ PAGES['topo-theme'] = async function themePage(key) {
   const el = {};
   const readOnly = () => meta.mode === 'external';
 
-  function shape(v) {
+  function shape(v, m = meta) {
     const bands = {};
     for (const [k, b] of Object.entries(v.bands)) bands[k] = { bg: b.bg, text: b.explicit_text ? b.text : '' };
-    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, routes: { ...v.routes }, pitches: { ...v.pitches }, lines: { width: 1, dash: 'solid', halo: 'auto', ...v.lines }, pdf: { ...v.pdf, portrait: (v.pdf.portrait || []).join(',') }, base: meta.base || 'default' };
+    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, routes: { ...v.routes }, pitches: { ...v.pitches }, lines: { width: 1, dash: 'solid', halo: 'auto', ...v.lines }, pdf: { ...v.pdf, portrait: (v.pdf.portrait || []).join(',') }, base: meta.base || 'default', v1955: !!m.version_1955 };
   }
   function adopt(m) {
     meta = m;
@@ -636,6 +636,22 @@ PAGES['topo-theme'] = async function themePage(key) {
       h('p', { class: 'note' }, tr('Le format du papier (A4, A5) et l\'orientation se choisissent dans l\'onglet '),
         CTX.topo ? h('a', { href: topoURL(CTX.topo, '_infos') + '#card-pdf' }, tr('Informations, carte « Format du PDF »')) : tr('Informations, carte « Format du PDF »'), '.'));
   }
+  // Version « 1955 » proposée en plus du style choisi (version_1955 de topo.yaml) : second PDF, bouton photo / dessin du site
+  function version1955Card() {
+    const box = h('input', { type: 'checkbox', id: 'version-1955', onchange: ev => { F.v1955 = ev.target.checked; changed(true); } });
+    const note = h('p', { class: 'note' });
+    syncers.push(() => {
+      const own = F.base === '1955';
+      box.checked = F.v1955; box.disabled = readOnly() || own;
+      note.textContent = own ? tr('Votre topo est déjà dans le style 1955.')
+        : !meta.drawings ? tr('Aucune falaise n\'est encore dessinée : ouvrez un secteur et choisissez l\'outil Schéma. La version 1955 apparaîtra dès le premier dessin.')
+          : tr('Le style de votre topo ne change pas. Une falaise pas encore dessinée garde sa photo dans les deux versions.');
+    });
+    return card(tr('Version 1955 en plus'),
+      h('label', { class: 'inline' }, box, tr('Proposer aussi la version 1955')),
+      h('p', { class: 'note' }, tr('Un second PDF à télécharger, les falaises dessinées au trait ; et sur le site, un bouton « Photo / Dessin 1955 » au-dessus de chaque photo dessinée.')),
+      note);
+  }
   function pdfCard() {
     const L = meta.pdf_limits;
     const pct = v => Math.round(v * 100) + ' %', mm = v => decimal(v) + ' mm';
@@ -894,7 +910,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     const group = (title, note) => h('div', { class: 'tgroup' }, h('h2', null, title), note ? h('p', { class: 'note' }, note) : null);
     el.body.replaceChildren(
       h('div', { class: 'tcol' },
-        group(tr('1. Allure d\'ensemble'), tr('Choisissez un style, puis ajustez-le si besoin : l\'aperçu à droite suit chaque changement.')), styleCard(), routesCard(),
+        group(tr('1. Allure d\'ensemble'), tr('Choisissez un style, puis ajustez-le si besoin : l\'aperçu à droite suit chaque changement.')), styleCard(), version1955Card(), routesCard(),
         group(tr('2. Couleurs et écriture')), paletteCard(), fontChoiceCard(),
         group(tr('3. Sur les photos'), tr('Tracés, numéros et cotations dessinés sur les photos des secteurs.')), sizeCard(), linesCard(), belayCard(), pitchesCard(),
         group(tr('4. Pages du PDF')), pdfCard(), detail),
@@ -916,7 +932,9 @@ PAGES['topo-theme'] = async function themePage(key) {
       else if (g === 'f') f.fonts[n] = S0.fonts[n];
       else if (g === 'r') f.belay[n] = S0.belay[n];
     }
-    return { key: JSON.stringify(f), body: { mode: meta.mode, topo_mtime: meta.topo_mtime, theme_mtime: meta.theme_mtime, overrides: overrides(f) }, problems, f };
+    const body = { mode: meta.mode, topo_mtime: meta.topo_mtime, theme_mtime: meta.theme_mtime, overrides: overrides(f) };
+    if (f.v1955 !== S0.v1955) body.version_1955 = f.v1955;
+    return { key: JSON.stringify(f), body, problems, f };
   }
   async function send(snap, o) {
     sending = true; seq++;
@@ -954,12 +972,13 @@ PAGES['topo-theme'] = async function themePage(key) {
     reload: m => { adopt(m); savedKey = JSON.stringify(F); },
     rebuild: () => { el.banner2.replaceChildren(modeBanner()); buildBody(); },
     diff: m => {
-      const d = shape(m.effective), lines = [];
+      const d = shape(m.effective, { ...meta, version_1955: m.version_1955 }), lines = [];
       for (const [k, l] of COLOR_KEYS) if (d.colors[k] !== F.colors[k]) lines.push(tr('Couleur « {0} » : sur le disque {1}, chez vous {2}', l, d.colors[k], F.colors[k]));
       for (const k of Object.keys(F.bands)) if (JSON.stringify(d.bands[k]) !== JSON.stringify(F.bands[k])) lines.push(tr('Niveau {0} : couleurs différentes', k));
       for (const [k, l] of TEXT_KEYS) if (d.text[k] !== F.text[k]) lines.push(tr('{0} : sur le disque ×{1}, chez vous ×{2}', l, d.text[k], F.text[k]));
       for (const [k, l] of FONT_KEYS) if (d.fonts[k] !== F.fonts[k]) lines.push(tr('{0} : sur le disque {1}, chez vous {2}', l, d.fonts[k], F.fonts[k]));
       if (d.belay.default !== F.belay.default) lines.push(tr('Type de relais par défaut : sur le disque {0}, chez vous {1}', d.belay.default, F.belay.default));
+      if (d.v1955 !== F.v1955) lines.push(d.v1955 ? tr('Version 1955 en plus : proposée sur le disque, pas chez vous') : tr('Version 1955 en plus : proposée chez vous, pas sur le disque'));
       if (d.base !== F.base) lines.push(tr('Style du PDF : sur le disque {0}, chez vous {1}', d.base, F.base));
       for (const k of PDF_KEYS) if (d.pdf[k] !== F.pdf[k]) lines.push(tr('Mise en page du PDF ({0}) : sur le disque {1}, chez vous {2}', k, d.pdf[k], F.pdf[k]));
       if (d.pitches.labels !== F.pitches.labels) lines.push(tr('Étiquettes des longueurs : sur le disque {0}, chez vous {1}', d.pitches.labels ? tr('affichées') : tr('masquées'), F.pitches.labels ? tr('affichées') : tr('masquées')));
@@ -967,7 +986,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     },
     // les surcharges se calculent par rapport à ce qui est sur le disque : c'est lui, désormais, l'état enregistré
     // (shape avant meta = m : elle lit meta.base, comme diff)
-    keep: m => { savedJSON = JSON.stringify(shape(m.effective)); meta = m; savedKey = ''; topo.topoMTime = m.topo_mtime; el.banner2.replaceChildren(modeBanner()); },
+    keep: m => { savedJSON = JSON.stringify(shape(m.effective, m)); meta = m; savedKey = ''; topo.topoMTime = m.topo_mtime; el.banner2.replaceChildren(modeBanner()); },
     external: m => { if (m.theme_mtime !== meta.theme_mtime || m.topo_mtime !== meta.topo_mtime) AS.setConflict(tr('L\'apparence a été modifiée en dehors de cet écran.')); },
     token: () => (sending ? null : seq), idle: readOnly, refresh: () => refreshUI(),
   });

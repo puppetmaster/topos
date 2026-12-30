@@ -723,6 +723,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/print", jsonOnly(s.local(sc((*scope).handlePrintBuild))))
 		mux.HandleFunc("GET "+p+"/pdf/{lang}", sc((*scope).handleLangPDF))
 		mux.HandleFunc("GET "+p+"/booklet/{site}", sc((*scope).handleBooklet))
+		mux.HandleFunc("GET "+p+"/pdf-1955", sc((*scope).handle1955))
 		mux.HandleFunc("GET "+p+"/fonts", sc((*scope).handleFonts))
 		mux.HandleFunc("GET "+p+"/font/{id}", sc((*scope).handleFontFile))
 		mux.HandleFunc("GET "+p+"/print.zip", sc((*scope).handlePrintZip))

@@ -62,6 +62,9 @@ type Topo struct {
 	Report string `yaml:"report,omitempty"`
 	// Weather : météo du jour et note des conditions sur le site (format 11, voir weather.go).
 	Weather bool `yaml:"weather,omitempty"`
+	// Version1955 : proposer aussi le topo dans le style « 1955 » : un second PDF, et sur le site un bouton photo / dessin
+	// (format 13, voir version1955.go).
+	Version1955 bool `yaml:"version_1955,omitempty"`
 	// Publish : publication du site sur GitHub Pages depuis l'éditeur (voir publish.go).
 	Publish *Publish `yaml:"publish,omitempty"`
 	// AnnotStyles : styles d'annotation enregistrés, partagés par tout le topo (voir annot_styles.go).

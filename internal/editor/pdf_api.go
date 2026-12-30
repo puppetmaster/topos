@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/puppetmaster/topos/internal/i18n"
@@ -43,10 +45,15 @@ func (s *scope) handlePDFBuild(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Lang    string `json:"lang"`    // langue publiée autre que la principale (vide : la principale)
 		Booklet string `json:"booklet"` // site dont on veut le fascicule des voies choisies (vide : le PDF complet)
+		V1955   bool   `json:"v1955"`   // la version « 1955 » proposée en plus (render.Version1955)
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&q) // corps vide ou ancien client : la principale
 	if q.Booklet != "" {
 		s.handleBookletBuild(w, r, q.Booklet, q.Lang)
+		return
+	}
+	if q.V1955 {
+		s.handle1955Build(w, r, q.Lang)
 		return
 	}
 	if q.Lang != "" {
@@ -290,6 +297,105 @@ func (s *scope) handleBooklet(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", `inline; filename="`+tb.FileBase()+`.pdf"`)
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, p)
+}
+
+// Version « 1955 » du topo complet (POST /api/pdf {v1955, lang}) : construite à la demande dans le cache, servie par
+// GET /api/pdf-1955. Une construction à la fois par topo, comme les autres.
+
+func (s *scope) dir1955(lang string) string {
+	return filepath.Join(s.cacheDir, "pdf1955-"+s.v.key+"."+cmp.Or(lang, "_"))
+}
+
+func (s *scope) handle1955Build(w http.ResponseWriter, r *http.Request, lang string) {
+	if !typstAvailable() && s.renderPDF == nil {
+		apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour obtenir le PDF")
+		return
+	}
+	t, th, err := s.loadView(s.v)
+	if err != nil {
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	if issues := previewIssues(t); len(issues) > 0 {
+		apiError(w, http.StatusUnprocessableEntity, "topo invalide : %s", issues[0])
+		return
+	}
+	if t, err = t.WithoutDrafts(); err != nil {
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	lang, ok := bookletLang(t, lang)
+	if !ok {
+		apiError(w, 400, "langue %q non publiée par ce topo", lang)
+		return
+	}
+	if !s.v.printMu.TryLock() {
+		apiError(w, http.StatusConflict, "une construction de PDF est déjà en cours pour ce topo")
+		return
+	}
+	defer s.v.printMu.Unlock()
+	start := time.Now()
+	dir := s.dir1955(lang)
+	var logs []string
+	rc, closeTheme, err := render.Version1955(&render.Context{NoSystemFonts: s.noSystemFonts(), Topo: t.Localized(lang), Theme: th, OutDir: dir, Cache: s.cache,
+		TypstTimeout: s.opts.TypstTimeout, Logf: func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }})
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	defer closeTheme()
+	if rc == nil {
+		apiError(w, 400, "pas de version 1955 à construire : cochez « Proposer aussi la version 1955 » (Apparence) et dessinez au moins une falaise (outil Schéma)")
+		return
+	}
+	if err := safefs.Adopt(dir); err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	renderFn := s.renderPDF
+	if renderFn == nil {
+		renderFn = (pdf.Renderer{}).Render
+	}
+	if err := renderFn(r.Context(), rc); err != nil {
+		if r.Context().Err() != nil {
+			return // le client est parti
+		}
+		s.logf("PDF 1955%s de %s : %v", langSuffix(lang), s.v.key, err)
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	s.logf("PDF 1955%s de %s en %s", langSuffix(lang), s.v.key, time.Since(start).Round(time.Millisecond))
+	u := "/api/pdf-1955?"
+	if lang != "" {
+		u += "lang=" + lang + "&"
+	}
+	writeJSON(w, 200, map[string]any{
+		"url": u + "v=" + strconv.FormatInt(time.Now().UnixMilli(), 36),
+		"api": true, "ms": time.Since(start).Milliseconds(),
+	})
+}
+
+func (s *scope) handle1955(w http.ResponseWriter, r *http.Request) {
+	t, _, err := s.loadView(s.v)
+	if err != nil {
+		apiError(w, 404, "%v", err)
+		return
+	}
+	lang, ok := bookletLang(t, r.URL.Query().Get("lang"))
+	if !ok {
+		apiError(w, 404, "PDF introuvable")
+		return
+	}
+	name := t.Localized(lang).FileBase() + ".pdf"
+	p := filepath.Join(s.dir1955(lang), name)
+	if _, err := os.Stat(p); err != nil {
+		apiError(w, http.StatusNotFound, "PDF introuvable : construisez-le d'abord (Aperçu ▾)")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `inline; filename="`+strings.TrimSuffix(name, ".pdf")+`-1955.pdf"`)
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, p)
 }

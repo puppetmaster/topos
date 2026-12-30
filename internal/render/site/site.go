@@ -125,6 +125,8 @@ type Renderer struct {
 	// PDF : chemin d'un PDF déjà généré à joindre au site (<slug>.pdf à la racine,
 	// lien de téléchargement sur l'accueil) ; vide : aucun. Jamais préchargé hors ligne.
 	PDF string
+	// PDF1955 : le même topo dans le style « 1955 » (render.Version1955), proposé à côté du premier ; vide : aucun.
+	PDF1955 string
 	// SitePDFs : PDF de chaque site seul (slug -> chemin, voir model.Topo.ForSite), joints
 	// dans le dossier du site avec un lien sur sa page ; topos à plusieurs sites seulement.
 	SitePDFs map[string]string
@@ -142,10 +144,14 @@ type Renderer struct {
 // PDFSet : les PDF d'une langue à joindre au site (voir Renderer.PDF, SitePDFs et Covers).
 type PDFSet struct {
 	PDF      string
+	PDF1955  string
 	SitePDFs map[string]string
 	Booklets map[string]string
 	Covers   map[string]string
 }
+
+// Cover1955 : clé de Covers de la miniature du PDF « 1955 ».
+const Cover1955 = "version:1955"
 
 // BookletCoverKey : clé de Covers de la miniature du fascicule des voies choisies d'un site.
 func BookletCoverKey(slug string) string { return "choices:" + slug }
@@ -174,7 +180,12 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	render.WarnUserTheme(rc)
 	render.CheckWarningTemplates(rc, "web/sector.html.tmpl")
 	langs := t.PublishedLangs()
-	b := &builder{rc: rc, root: root, written: map[string]bool{}, published: map[string]string{}}
+	drawn, closeTheme, err := render.Version1955(rc)
+	if err != nil {
+		return err
+	}
+	defer closeTheme()
+	b := &builder{rc: rc, root: root, written: map[string]bool{}, published: map[string]string{}, drawn: drawn}
 	page, err := b.build()
 	if err != nil {
 		return err
@@ -185,6 +196,11 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		lrc := *rc
 		lrc.Topo = t.Localized(lang)
 		lb := &builder{rc: &lrc, root: root, written: b.written, published: b.published, imgPrefix: "../"}
+		if drawn != nil {
+			ld := *drawn
+			ld.Topo = lrc.Topo
+			lb.drawn = &ld
+		}
 		lp, err := lb.build()
 		if err != nil {
 			return err
@@ -244,6 +260,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 type publishedPDFs struct {
 	href     string
 	size     int64
+	v1955    sitePDF // le PDF « 1955 » (vide : aucun)
 	sites    map[string]sitePDF
 	booklets map[string]sitePDF
 	covers   map[string]*Image
@@ -262,6 +279,14 @@ func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishe
 	var err error
 	if set.PDF != "" {
 		if out.href, out.size, err = publishPDF(root, set.PDF, t.Slug+suffix+".pdf"); err != nil {
+			return nil, err
+		}
+	}
+	if set.PDF1955 != "" {
+		if out.v1955.href, out.v1955.size, err = publishPDF(root, set.PDF1955, t.Slug+"-1955"+suffix+".pdf"); err != nil {
+			return nil, err
+		}
+		if out.covers[Cover1955], err = publishCover(root, set.Covers[Cover1955], "pdf-couverture_1955"+suffix); err != nil {
 			return nil, err
 		}
 	}
@@ -315,7 +340,7 @@ func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishe
 // fenêtre de choix de l'accueil (le topo complet puis chaque site seul, avec leur couverture). Une langue sans
 // PDF traduit propose ceux de la langue principale.
 func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
-	main, err := publishSet(root, page, PDFSet{PDF: r.PDF, SitePDFs: r.SitePDFs, Booklets: r.Booklets, Covers: r.Covers}, "")
+	main, err := publishSet(root, page, PDFSet{PDF: r.PDF, PDF1955: r.PDF1955, SitePDFs: r.SitePDFs, Booklets: r.Booklets, Covers: r.Covers}, "")
 	if err != nil {
 		return err
 	}
@@ -362,6 +387,10 @@ func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
 				p.Stats.Routes, p.Plural(p.Stats.Routes, "routes_one", "routes"))
 		}
 		p.Downloads = append(p.Downloads, d)
+		if v := pub.v1955; v.href != "" {
+			p.Downloads = append(p.Downloads, &DownloadView{Title: p.Labels["version_1955"], Href: up + v.href, Size: humanSize(v.size, p.Lang),
+				Caption: p.Labels["pdf_1955"], Cover: cover(Cover1955)})
+		}
 		for _, sv := range p.Sites {
 			if sv.PDFHref == "" {
 				continue
@@ -532,6 +561,8 @@ type builder struct {
 	written map[string]bool
 	// imgPrefix : préfixe des adresses d'images (pages d'une autre langue, un dossier plus bas : "../").
 	imgPrefix string
+	// drawn : le même rendu dans le style « 1955 », proposé en plus (voir version1955.go) ; nil : rien à proposer.
+	drawn *render.Context
 }
 
 func routeID(num string) string {
@@ -587,12 +618,12 @@ func (b *builder) images(src, name string) (*Image, error) {
 }
 
 // photoImages : images d'une photo de secteur, en deux tons si le style le demande (theme.Look.Duotone) ; son schéma
-// (un seul SVG) avec le style « 1955 », si la falaise est dessinée.
-func (b *builder) photoImages(ph *model.Photo, name string) (*Image, error) {
-	if !render.HasDrawing(b.rc, ph) {
-		return b.imagesWith(ph.Abs, name, len(b.rc.Theme.Look.Duotone) == 2)
+// (un seul SVG) avec le style « 1955 », si la falaise est dessinée. rc : celui de la vue (b.rc ou b.drawn).
+func (b *builder) photoImages(rc *render.Context, ph *model.Photo, name string) (*Image, error) {
+	if !render.HasDrawing(rc, ph) {
+		return b.imagesWith(ph.Abs, name, len(rc.Theme.Look.Duotone) == 2)
 	}
-	svg, w, h := render.Drawing(b.rc, ph)
+	svg, w, h := render.Drawing(rc, ph)
 	sum := sha256.Sum256([]byte(svg))
 	key := "schema-" + hex.EncodeToString(sum[:])
 	rel, ok := b.published[key] // deux secteurs sur la même photo : un seul fichier

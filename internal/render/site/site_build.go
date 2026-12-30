@@ -235,6 +235,11 @@ func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Se
 		byRoute[r] = rv
 	}
 	sv.Overview, sv.Parts = partViews(s, photoByID, byRoute)
+	for _, pv := range sv.Photos {
+		if pv.Drawing != nil {
+			pv.Drawing.Zones = pv.Zones // la place des sous-secteurs, la même sur le dessin
+		}
+	}
 	if len(sv.Parts) > 0 {
 		placeIllustrations(sv.Illustrations, len(sv.Parts[0].Routes)) // avec le premier sous-secteur
 	} else {
@@ -257,36 +262,50 @@ func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Se
 // secteur. Les types de relais tracés s'ajoutent à usedBelays.
 func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, imgPrefix, photoLabel string, photoByID map[string]*PhotoView, usedBelays map[string]bool) error {
 	rc := b.rc
-	t := rc.Topo
 	if !model.ValidID(ph.ID) {
 		return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
 	}
-	img, err := b.photoImages(ph, imgPrefix+"-"+ph.ID)
+	name := imgPrefix + "-" + ph.ID
+	pv, err := b.photoLayer(rc, s, ph, name, ph.ID, usedBelays)
 	if err != nil {
 		return err
 	}
+	img := &pv.Image
 	img.Alt = fmt.Sprintf("%s — %s", s.Name, photoLabel)
 	if ph.Caption != "" {
 		img.Alt = ph.Caption
 	}
-	pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: s.EffOverlay(ph)}
-	sc := render.PhotoScales(rc.Theme, ph)
-	pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
-	pv.VBH = int(1000/ph.Aspect() + 0.5)
-	pv.Annots = annotSet(render.PhotoAnnots(rc, s, ph), ph.Aspect(), t.Lang)
+	if pv.Drawing, err = b.photoDrawing(s, ph, name, img.Alt); err != nil {
+		return err
+	}
 	photoByID[ph.ID] = pv
 	sv.Photos = append(sv.Photos, pv)
 	if sv.Thumb == nil {
 		cp := *img
 		th := &cp // un schéma se suffit à toutes les tailles
 		if !render.HasDrawing(rc, ph) {
-			if th, err = b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img); err != nil {
+			if th, err = b.thumb(ph.Abs, name, img); err != nil {
 				return err
 			}
 		}
 		th.Alt = s.Name
 		sv.Thumb = th
 	}
+	return nil
+}
+
+// photoLayer : l'image d'une photo et ce qui s'y dessine (annotations, tracés, étiquettes), dans le style de rc ; id est
+// unique dans la page. Les types de relais tracés s'ajoutent à usedBelays (nil : non relevés).
+func (b *builder) photoLayer(rc *render.Context, s *model.Sector, ph *model.Photo, name, id string, usedBelays map[string]bool) (*PhotoView, error) {
+	img, err := b.photoImages(rc, ph, name)
+	if err != nil {
+		return nil, err
+	}
+	pv := &PhotoView{ID: id, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: s.EffOverlay(ph)}
+	sc := render.PhotoScales(rc.Theme, ph)
+	pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
+	pv.VBH = int(1000/ph.Aspect() + 0.5)
+	pv.Annots = annotSet(render.PhotoAnnots(rc, s, ph), ph.Aspect(), rc.Topo.Lang)
 	lvs := render.Lines(rc, s, ph)
 	if rc.Theme.RouteLayout() == "legend" && pv.Overlay != model.OverlayNone {
 		pv.Profile = render.Profile(lvs)
@@ -309,13 +328,14 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 			pv.Neighbors = append(pv.Neighbors, NeighborView{Text: render.BorderText(lv.Route.Num, br), Href: lw.Href})
 		}
 		for _, r := range lv.Relays {
-			usedBelays[r.Type] = true
+			if usedBelays != nil {
+				usedBelays[r.Type] = true
+			}
 		}
 	}
 	pv.HasLegend = (len(pv.Lines) > 0 && (pv.Overlay == model.OverlayFull || pv.Overlay == model.OverlayLines)) ||
 		(pv.Annots != nil && len(pv.Annots.Legend) > 0)
-
-	return nil
+	return pv, nil
 }
 
 // routeUID : l'identifiant caché de la voie r, calculé une fois pour tout le topo.
@@ -385,6 +405,11 @@ func (b *builder) themeCSS() (template.CSS, error) {
 		return "", aerr
 	}
 	css.WriteString(afc)
+	dcss, derr := b.drawnCSS() // version « 1955 » en plus
+	if derr != nil {
+		return "", derr
+	}
+	css.WriteString(dcss)
 	css.WriteString(":root{")
 	// ordre trié : la table Go n'a pas d'ordre fixe, le site doit être reproductible
 	bandKeys := make([]string, 0, len(rc.Theme.Colors.Bands))
@@ -594,6 +619,10 @@ var siteLabels = map[string]string{
 	"pdf_full":          i18n.K("Topo complet"),
 	"pdf_site":          i18n.K("Site seul"),
 	"pdf_booklet":       i18n.K("Fascicule"),
+	"pdf_1955":          i18n.K("Topo complet, les falaises dessinées au trait"),
+	"version_1955":      i18n.K("Version 1955"),
+	"drawing_1955":      i18n.K("Dessin 1955"),
+	"photo_or_drawing":  i18n.K("Photo ou dessin de la falaise"),
 	"choices":           i18n.K("Voies choisies"),
 	"choices_lc":        i18n.K("voies choisies"),
 	"download_booklet":  i18n.K("Fascicule des voies choisies"),

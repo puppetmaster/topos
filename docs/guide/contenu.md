@@ -359,6 +359,17 @@ fond et le texte du site, en clair comme en sombre, la forme des numéros sur la
 l'éditeur. Une photo pas encore dessinée reste une photo, et les dessins ne se voient dans aucun autre style : on peut
 donc les préparer sans rien changer au topo publié.
 
+**Garder son style et proposer 1955 en plus** : onglet Apparence, case **« Proposer aussi la version 1955 »**
+(`version_1955: true` dans `topo.yaml`). Le topo garde son style, et s'y ajoutent :
+
+- un second PDF, tout le topo dans le style 1955 : dans les téléchargements du site quand le PDF y est joint, dans
+  Aperçu ▾ › « PDF version 1955 » de l'éditeur, et dans `build/pdf-1955/` avec `croquis build --pdf`. Les PDF d'un site
+  seul, le fascicule et les fichiers de l'imprimerie restent dans le style du topo ;
+- sur le site, un bouton **Photo / Dessin 1955** au-dessus de chaque photo dessinée. La photo se montre d'abord ; le
+  choix du visiteur est gardé d'un secteur à l'autre, sur son appareil.
+
+Une falaise pas encore dessinée garde sa photo dans les deux versions ; la case n'a d'effet qu'à partir du premier dessin.
+
 Un niveau garde la même couleur dans tous les styles (1955, tout en noir, à part) : 5 vert, 6 bleu, 7 orange, 8 bordeaux, 9 violet ; seul le ton change
 (vif, peinture, adouci, passé). Pour d'autres couleurs, voir l'onglet Apparence.
 
