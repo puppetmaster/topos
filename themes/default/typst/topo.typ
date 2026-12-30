@@ -44,8 +44,17 @@
 #let portrait-pages(body) = page(width: short, height: long, body)
 
 // ---- couleurs et polices ----------------------------------------------
-#let c-text = rgb(data.colors.text)
-#let c-muted = rgb(data.colors.muted)
+// Encre d'un texte : à l'imprimé, un gris ou un noir s'écrit en gris (la seule encre noire une fois en CMJN) et non en RVB,
+// qui donnerait un mélange de quatre encres, flou au moindre décalage des plaques. Un presque noir devient noir plein.
+#let ink(hex) = {
+  let c = rgb(hex)
+  if print == none { return c }
+  let v = c.components(alpha: false).map(x => x / 100%)
+  if calc.max(..v) - calc.min(..v) > 0.03 { return c }
+  if calc.max(..v) < 0.25 { luma(0) } else { luma(v.at(1) * 100%) }
+}
+#let c-text = ink(data.colors.text)
+#let c-muted = ink(data.colors.muted)
 // Liseré d'un tracé ou d'un texte de couleur hex sur une photo : blanc pour une couleur foncée,
 // presque noir pour une couleur claire (luminance WCAG > 0,45 : jaune, vert pomme, lilas, gris).
 // Même règle que theme.HaloOn (site) et l'éditeur.
@@ -83,6 +92,8 @@
 #set document(title: data.title)
 #set text(font: f-body, size: 9pt * k, lang: data.lang, fill: c-text)
 #set par(justify: false, leading: 0.55em)
+// imprimé : pas de liens cliquables (inutiles sur papier, interdits dans un PDF/X)
+#show link: it => if print == none { it } else { it.body }
 
 // ---- briques -----------------------------------------------------------
 #let md(s) = eval(s, mode: "markup")
@@ -162,7 +173,7 @@
   }
 }
 // la cotation écrite : t(couleur, texte) ; chaque moitié d'une cotation à cheval est lisible sur sa couleur
-#let level-ink(r, t) = grade-ink(t, r.grade, rgb(r.text), if r.at("text_to", default: none) == none { none } else { rgb(r.text_to) })
+#let level-ink(r, t) = grade-ink(t, r.grade, ink(r.text), if r.at("text_to", default: none) == none { none } else { ink(r.text_to) })
 
 // tab : posée sur un trait de sa couleur, dans lequel elle se fond (coins du bas droits)
 #let grade-badge(r, size: 7.8pt, tab: false) = box(
@@ -325,7 +336,7 @@
   place(center + horizon, body)
 })
 // Texte du numéro dans une marque, un disque ou un pavé.
-#let mark-num(r, size) = text(font: f-title, weight: "bold", size: size, fill: rgb(r.text), top-edge: "cap-height", bottom-edge: "baseline", r.num)
+#let mark-num(r, size) = text(font: f-title, weight: "bold", size: size, fill: ink(r.text), top-edge: "cap-height", bottom-edge: "baseline", r.num)
 // Corps commun des dispositions trail, legend, poster : ligne d'informations, description, ouvreurs,
 // avertissement, tableau des longueurs.
 // byline : ouvreurs en gras au bout de la description, à droite (trail) ; sinon dessous, discrets.
@@ -1238,7 +1249,7 @@
   binding: left, footer-descent: 3mm, background: page-pattern,
   footer: if scope in ("", "front", "choices") {
     if st-footer == "none" { none } else {
-      context {
+      context if print-part != "interior" or here().page() <= locate(<end-of-body>).page() {
         // une seule ligne : les fiches de la page (si elle en porte), puis le numéro de page
         let sheets = query(<choice-sheet>).filter(m => m.location().page() == here().page()).map(m => m.value)
         let sh = if sheets.len() == 0 { "" } else {
@@ -2811,4 +2822,5 @@
 }
 
 // imprimé : nombre de pages pair (une feuille = deux pages), pages blanches ajoutées sans numéro
-#if print-part == "interior" { context if calc.odd(here().page()) { page(footer: none, []) } }
+// (saut de page natif : une page ajoutée d'après « here().page() » changeait la réponse et ne se stabilisait pas)
+#if print-part == "interior" [#metadata(none)<end-of-body>#pagebreak(to: "odd", weak: true)]

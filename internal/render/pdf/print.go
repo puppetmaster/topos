@@ -230,8 +230,21 @@ func convertPDFX(ctx context.Context, rc *render.Context, files []string) (strin
 		if err != nil {
 			return "", fmt.Errorf("PDF/X-4 (%s) : %w\n%s", f, err, stderr.String())
 		}
+		if err := checkPDFX(stderr.String()); err != nil {
+			_ = os.Remove(filepath.Join(rc.OutDir, out))
+			return "", fmt.Errorf("PDF/X-4 (%s) : %w", f, err)
+		}
 	}
 	return icc, nil
+}
+
+// checkPDFX : erreur si Ghostscript a renoncé au PDF/X. Il écrit alors un PDF ordinaire, sans code d'erreur : seul son
+// message le dit (« … not permitted in PDF/X, reverting to normal PDF output »).
+func checkPDFX(out string) error {
+	if strings.Contains(out, "reverting to normal PDF") {
+		return fmt.Errorf("conversion non conforme, Ghostscript n'a pas pu produire un fichier conforme :\n%s", strings.TrimSpace(out))
+	}
+	return nil
 }
 
 // psString : chaîne PostScript (parenthèses et barres obliques inverses échappées).

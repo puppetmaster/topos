@@ -39,6 +39,8 @@ Dans `mon-topo/build/print/` :
 - **Nombre de pages pair** : une page blanche est ajoutée à la fin s'il le faut.
 - **Images en haute définition** : jusqu'à 3600 pixels de côté (environ 300 dpi sur une page A4 paysage), au lieu de
   2000. Les fichiers sont plus lourds, c'est normal.
+- **Pas de liens cliquables** : inutiles sur papier, et interdits dans un PDF/X.
+- **Textes noirs et gris** : écrits avec la seule encre noire une fois en CMJN, pour rester nets.
 - **4e de couverture** : titre, nombre de sites, secteurs et voies, premier paragraphe de l'introduction, auteurs,
   date et licence. Le **dos** porte le titre et la date, lisibles de bas en haut, s'il fait au moins 6 mm.
 
@@ -72,6 +74,7 @@ Il faut [Ghostscript](https://www.ghostscript.com/) (`gs`) sur l'ordinateur (sur
 ghostscript`). Les fichiers `-x4` s'ajoutent aux autres, convertis avec le profil FOGRA39 (papier couché, Europe) s'il
 est installé (il vient par exemple avec TeX Live), sinon avec le profil générique de Ghostscript. `--icc profil.icc`
 utilise celui que fournit l'imprimeur. La conversion prend une minute environ pour un topo de 80 pages.
+Si le fichier obtenu n'est pas conforme au PDF/X-4, croquis s'arrête avec le message de Ghostscript au lieu de le donner.
 
 ## Avant d'envoyer
 
