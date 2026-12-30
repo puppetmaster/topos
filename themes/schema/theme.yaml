@@ -15,6 +15,9 @@ lines:
   width: 0.62
   dash: dashed
   halo: "#ffffff"
+routes:
+  layout: typed
+  font: TeX Gyre Cursor   # tapée à la machine
 pitches:
   halo:
     width: 0

@@ -42,6 +42,7 @@ type Data struct {
 	// RouteLayout : disposition de la liste des voies (theme.RouteLayouts) ; Look : pastilles, motif de
 	// fond (theme.Look ; les photos en deux tons sont déjà préparées).
 	RouteLayout string     `json:"route_layout"`
+	ListFont    string     `json:"list_font,omitempty"` // police de la liste des voies (theme.Routes.Font)
 	Look        theme.Look `json:"look"`
 	// PitchHalo : halo des grandes voies (absent : aucun).
 	PitchHalo  *theme.Halo       `json:"pitch_halo,omitempty"`

@@ -104,7 +104,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL, Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
-		RouteLayout: rc.Theme.RouteLayout(), Look: rc.Theme.Look,
+		RouteLayout: rc.Theme.RouteLayout(), ListFont: rc.Theme.Routes.Font, Look: rc.Theme.Look,
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, OpenerStats: []OpenerStat{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,

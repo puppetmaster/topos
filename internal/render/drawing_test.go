@@ -90,6 +90,9 @@ func TestDrawingReplacesPhoto(t *testing.T) {
 		if (m != nil) != on {
 			t.Errorf("%s : image de la page %v", th, m)
 		}
+		if (d.ListFont != "") != on || strings.Contains(string(b), `data-layout="typed"`) != on {
+			t.Errorf("%s : liste des voies (police %q)", th, d.ListFont)
+		}
 		if on {
 			if _, err := os.Stat(filepath.Join(rs.OutDir, m[1])); err != nil {
 				t.Error(err)

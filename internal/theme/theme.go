@@ -107,8 +107,10 @@ type Belay struct {
 
 // Routes : présentation de la liste des voies d'un secteur, dans le PDF et sur le site. Layout : une de
 // RouteLayouts (vide : classic).
+// Font : police de la liste (vide : celle des textes), une de celles du thème.
 type Routes struct {
 	Layout string `yaml:"layout" json:"layout"`
+	Font   string `yaml:"font,omitempty" json:"-"`
 }
 
 // RouteLayouts : dispositions de la liste des voies.
@@ -117,7 +119,9 @@ type Routes struct {
 //   - legend : légende de carte, pavé numéroté, points de conduite jusqu'à la cotation ; profil de la
 //     paroi sous la photo (Relief)
 //   - poster : grande pastille ronde portant la cotation (Affiche)
-var RouteLayouts = []string{"classic", "trail", "legend", "poster"}
+//   - typed : tapée à la machine, chaque voie en un paragraphe : numéro, nom souligné, cotation, description, ouvreurs
+//     entre parenthèses (Old school)
+var RouteLayouts = []string{"classic", "trail", "legend", "poster", "typed"}
 
 // Look : traits propres à un style, dans le PDF et sur le site.
 //   - Badge : forme des pastilles numérotées sur la photo (BadgeShapes ; vide : square)
@@ -437,6 +441,9 @@ func (t *Theme) validate() error {
 		if !model.ValidTextScale(v) { // NaN refusé aussi
 			return i18n.Errorf("thème : text.%s = %v hors de [%v, %v]", n, v, model.MinTextScale, model.MaxTextScale)
 		}
+	}
+	if f := t.Routes.Font; f != "" && (len(f) > 80 || strings.ContainsAny(f, "\"\\;{}<>\n")) {
+		return i18n.Errorf("thème : routes.font %q invalide", f)
 	}
 	if t.Routes.Layout != "" && !slices.Contains(RouteLayouts, t.Routes.Layout) {
 		return i18n.Errorf("thème : routes.layout %q inconnu (%s)", t.Routes.Layout, strings.Join(RouteLayouts, "|"))

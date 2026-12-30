@@ -266,10 +266,10 @@
   text(font: f-title, style: "normal", weight: "bold", size: 6.2pt * k * s, fill: white, upper(L.closed)))
 
 // ---- liste des voies : dispositions (thème, routes.layout) -----------------------
-// classic | trail | legend | poster ; voir theme.RouteLayouts.
+// classic | trail | legend | poster | typed ; voir theme.RouteLayouts.
 #let route-layout = data.at("route_layout", default: "classic")
 // Espace entre deux voies de la liste, selon la disposition.
-#let route-gap-of(lay) = (if lay == "trail" { 3mm } else if lay == "legend" { 2.6mm } else if lay == "poster" { 2.2mm } else { 2.4mm }) * k
+#let route-gap-of(lay) = (if lay == "trail" { 3mm } else if lay == "legend" { 2.6mm } else if lay == "poster" { 2.2mm } else if lay == "typed" { 0.8mm } else { 2.4mm }) * k
 #let route-gap = route-gap-of(route-layout)
 // Nom de la voie : sens interdit, « numéro - nom » (barré si fermée), étiquette « Fermée ».
 // num: false : sans le numéro (dispositions qui le mettent dans sa marque).
@@ -441,6 +441,32 @@
       }))
   })
 })
+// typed (Old school) : tapée à la machine ; chaque voie en un paragraphe, comme dans les topos ronéotypés : numéro en gras,
+// nom souligné, cotation (celle de la voie : le dessin porte celles des longueurs), description, ouvreurs entre parenthèses.
+#let f-list = (data.at("list_font", default: f-body), f-body)
+#let route-entry-typed(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1.1mm * k * s), {
+  set par(spacing: 0pt, leading: 0.58em, justify: false)
+  set block(spacing: 0pt)
+  let u = k * s
+  let sz = 7.6pt * u
+  // les descriptions finissent rarement par un point ; la parenthèse des ouvreurs suit alors une phrase close
+  let desc = r.desc.trim()
+  let stop = if desc == "" or desc.ends-with(regex("[.!?…»)]")) { "" } else { "." }
+  text(font: f-list, size: sz, {
+    if r.at("warn", default: false) { inline-no-entry(3mm * u); h(1mm * u) }
+    text(weight: "bold")[#r.num.]
+    [ ]
+    let name = underline(offset: 0.16em, stroke: 0.5pt * u, r.name)
+    if r.status == "closed" { strike(name); h(1mm * u); closed-tag(s) } else { name }
+    if r.grade != "" [, #r.grade]
+    if r.meta != "" [, #r.meta]
+    [.]
+    if desc != "" [ #md(desc)#stop]
+    if r.openers != "" [ (#r.openers)]
+  })
+  route-warn(r, s)
+  if r.at("pitches", default: ()).any(pitch-detailed) { text(font: f-list, pitch-table(r, s * 0.95)) }
+})
 // Profil de la paroi (legend) : sous chaque pied, une barre d'autant plus haute que la voie est dure,
 // de la couleur de son niveau ; bars : Photo.profile (render.Profile).
 #let wall-profile(bars, w, s) = {
@@ -485,6 +511,7 @@
   if route-layout == "trail" { route-entry-trail(r, s, last) }
   else if route-layout == "legend" { route-entry-legend(r, s) }
   else if route-layout == "poster" { route-entry-poster(r, s) }
+  else if route-layout == "typed" { route-entry-typed(r, s) }
   else { route-entry-classic(r, s) }
 }
 // Entrées d'une liste de voies ; profile : barres du profil de la paroi (legend), posé en tête de la
@@ -1714,7 +1741,8 @@
   let desc-h = if desc == none { 0pt } else { measure(desc).height + 3mm }
   // titre et ses 3 mm : mesurés quand le style en dessine un plus haut (bandeau d'Affiche), sinon la liste, calculée
   // au plus juste, débordait sur une page de plus
-  let head-h = calc.max(14mm * k, measure(block(width: cw, { title-rule(sec-name, size: 17pt); v(3mm) })).height)
+  // cadre (frame) : plus haut que les 14 mm des autres, il n'y reste rien pour l'espace qui suit le titre
+  let head-h = calc.max(14mm * k, measure(block(width: cw, { title-rule(sec-name, size: 17pt); v(3mm) })).height) + if st-titles == "frame" { 4.5mm * k } else { 0mm }
   let cap-h = 9mm
   // titre d'une page de photo seule : le nom, sans filet ni bandeau, la photo reste la vedette ; à gauche pour les styles
   // qui alignent leurs titres à gauche. Le signet reste celui de la page de la liste.

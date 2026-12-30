@@ -528,6 +528,12 @@ PAGES['topo-theme'] = async function themePage(key) {
           s.append(sv('circle', { cx: lx + 6, cy: y + 4, r: 6, fill: c }), bar(lx + 2.6, y + 3, 6.8, 2.2, t),
             bar(lx + 16, y, 26, 3, o.text), bar(lx + 16, y + 5, lw - 18, 1.6, o.muted), bar(lx + 16, y + 8, lw - 30, 1.6, o.muted));
           break;
+        case 'typed': { // un paragraphe : numéro, nom souligné, texte à la suite
+          const g = y - 2;
+          s.append(sv('rect', { x: lx, y: g, width: 4, height: 2.4, fill: o.text }), sv('rect', { x: lx + 6, y: g + .6, width: 20, height: 1.3, fill: o.text }), sv('rect', { x: lx + 6, y: g + 2.6, width: 20, height: .5, fill: o.text }),
+            ...[[28, lw - 28, 0], [0, lw - 3, 4.2], [0, lw - 9, 8.4], [0, lw - 24, 12.6]].map(([x, w, d]) => sv('rect', { x: lx + x, y: g + .6 + d, width: w, height: 1.2, fill: o.muted, opacity: .8 })));
+          break;
+        }
         default: // classic
           s.append(bar(lx, y, 30, 2.8, o.text), sv('rect', { x: lx + lw - 10, y: y - 1, width: 10, height: 5, rx: 1.4, fill: c }),
             bar(lx, y + 5, lw - 14, 1.6, o.muted), bar(lx, y + 8, lw - 24, 1.6, o.muted), sv('rect', { x: lx, y: y + 12, width: lw, height: .7, fill: c }));
@@ -550,6 +556,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     trail: [tr('Sentier balisé'), tr('Chaque voie a sa marque peinte, reliée à la suivante par un pointillé.')],
     legend: [tr('Légende de carte'), tr('Pavé de couleur, points jusqu\'à la cotation, profil de la paroi sous la photo.')],
     poster: [tr('Affiche'), tr('La cotation en grand, dans la couleur du niveau.')],
+    typed: [tr('Machine à écrire'), tr('Chaque voie en un paragraphe : numéro, nom souligné, cotation, description, ouvreurs entre parenthèses.')],
   };
   function routesCard() {
     const btns = (meta.route_layouts || Object.keys(ROUTE_LAYOUTS)).map(k => {

@@ -7,7 +7,8 @@
   :root { --bg: #161616; --surface: #1e1e1e; --fg: #eee; --muted: #b5b5b5; --border: #8a8a8a; --ocre: #eee; --link: #eee; }
 }
 .sector-title h1 { display: inline-block; background: var(--surface); border: 3px solid var(--fg); box-shadow: 6px 6px 0 var(--fg); padding: .2em .55em .22em; margin: 0 6px 10px 0; text-transform: uppercase; letter-spacing: .02em; }
-main h2 { text-transform: uppercase; letter-spacing: .04em; }
+main h2:not(.route-name) { text-transform: uppercase; letter-spacing: .04em; }
+[data-layout="typed"] .route { --list-space: 1ch; } /* chasse fixe */
 .photo-wrap { border: 2px solid var(--fg); box-shadow: none; }
 .relay { width: calc(clamp(6px, 1.25cqw, 14px) * var(--badge-scale, 1)); }
 .hero { --ocre: #fff; }

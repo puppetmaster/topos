@@ -1158,9 +1158,10 @@ Sept styles, tous des couches sur le thème par défaut (`themes/<nom>/theme.yam
   (`data-layout` sur `<body>`, règles `[data-layout=…]` de `style.css`) :
   `classic` (ci-dessus) ; `trail` (marque peinte de la couleur du niveau, reliée à la suivante par un pointillé ;
   cotation en étiquette au bout d'un pointillé, ouvreurs en gras à droite) ; `legend` (pavé numéroté, points de conduite jusqu'à la cotation, dans un pavé de même couleur, et **profil de la paroi** sous
-  la photo) ; `poster` (filet entre les voies, cotation en grand dans la couleur du niveau, ouvreurs au bout de la ligne du nom). Les entrées gardent l'ordre de
+  la photo) ; `poster` (filet entre les voies, cotation en grand dans la couleur du niveau, ouvreurs au bout de la ligne du nom) ; `typed` (un paragraphe tapé à la machine : numéro, nom souligné, cotation de la voie,
+  description, ouvreurs entre parenthèses ; police `routes.font`, `data.list_font` et `--font-list`). Les entrées gardent l'ordre de
   `sec.routes` (les illustrations du PDF s'y repèrent) ; le profil est posé dans la première entrée. Classique, Sobre et
-  Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster` ; l'onglet Apparence la change pour tout le topo.
+  Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster`, Old school `typed` ; l'onglet Apparence la change pour tout le topo.
 - **`look`** (`theme.Look`, validé par `Look.validate`) : `badge` (`theme.BadgeShapes` : `square` par défaut, `blaze`
   marque peinte, `ring` anneau, `disc` disque plein ; `Theme.BadgeShape()`) pour les numéros sur les photos (`photo-badge`
   de `topo.typ`, `data-badge` sur `<body>` côté site ; voisines et fermées gardent le carré) ; `pattern: contours`
