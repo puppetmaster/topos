@@ -1,9 +1,9 @@
-# Variante « Old school » : posée sur le thème par défaut, l'allure des topos des années 80 : la falaise dessinée au
+# Variante « 1955 » : posée sur le thème par défaut, l'allure des vieux topos : la falaise dessinée au
 # trait (outil Schéma de l'éditeur, clé schema: d'une photo) à la place de la photo, les voies en tirets, tout
 # à l'encre noire ; police géométrique Jost, proche des lettrages au normographe. Une photo sans dessin reste une photo.
-name: schema
-label: Old school
-description: La falaise dessinée au trait, comme un topo des années 80 ; voies en tirets, tout à l'encre noire.
+name: "1955"
+label: "1955"
+description: La falaise dessinée au trait, comme dans les vieux topos ; voies en tirets, tout à l'encre noire.
 fonts:
   title: Jost
   body: Jost

@@ -41,7 +41,7 @@ const TOOLS = [
   { id: 'draw', label: tr('Tracer'), key: 'T', tip: tr('tracer une nouvelle voie du pied au sommet (ou la voie choisie si elle n\'a pas encore de tracé)'), ico: () => [sv('path', { d: 'M2.5 13.5C4 8 6.5 11 8 7s3.5-3 5.5-4.5' }), sv('circle', { cx: 2.8, cy: 13.2, r: 1.4, fill: 'currentColor', stroke: 'none' })] },
   { id: 'belay', label: tr('Relais'), key: 'R', tip: tr('mettre ou retirer un relais sur un point du tracé'), ico: () => [sv('circle', { cx: 8, cy: 8, r: 5 }), sv('circle', { cx: 8, cy: 8, r: 1.8, fill: 'currentColor', stroke: 'none' })] },
   { id: 'annot', label: tr('Annoter'), key: 'D', tip: tr('chemins, textes, pictogrammes et zones interdites, hors des voies'), ico: () => [sv('path', { d: 'M2.5 13.5l2-1 7-7-1-1-7 7z' }), sv('path', { d: 'M9.5 2.5l3 3M2.5 2.8h3M2.5 5.2h2' })] },
-  { id: 'schema', label: tr('Schéma'), key: 'K', tip: tr('dessiner la falaise au trait, comme dans un vieux topo (style « Old school »)'), ico: () => [sv('path', { d: 'M1.5 12c2-5 3-7 5-7s2 3 4 3 2-4 4-5' }), sv('path', { d: 'M4 13.5l1-2M7 13.5l1-2M10 13.5l1-2' })] },
+  { id: 'schema', label: tr('Schéma'), key: 'K', tip: tr('dessiner la falaise au trait, comme dans un vieux topo (style « 1955 »)'), ico: () => [sv('path', { d: 'M1.5 12c2-5 3-7 5-7s2 3 4 3 2-4 4-5' }), sv('path', { d: 'M4 13.5l1-2M7 13.5l1-2M10 13.5l1-2' })] },
 ];
 
 // taille du texte écrit sur les tracés de la photo courante (facteurs, 1 = taille du thème)

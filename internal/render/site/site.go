@@ -587,7 +587,7 @@ func (b *builder) images(src, name string) (*Image, error) {
 }
 
 // photoImages : images d'une photo de secteur, en deux tons si le style le demande (theme.Look.Duotone) ; son schéma
-// (un seul SVG) avec le style « Old school », si la falaise est dessinée.
+// (un seul SVG) avec le style « 1955 », si la falaise est dessinée.
 func (b *builder) photoImages(ph *model.Photo, name string) (*Image, error) {
 	if !render.HasDrawing(b.rc, ph) {
 		return b.imagesWith(ph.Abs, name, len(b.rc.Theme.Look.Duotone) == 2)

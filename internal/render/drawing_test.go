@@ -33,14 +33,14 @@ routes:
     line: {photo: main, points: [[0.3, 0.9], [0.3, 0.8], [0.3, 0.5], [0.3, 0.2]], belays: [2], label: [0.3, 0.93]}
 `
 
-// Style « Old school » : la falaise dessinée remplace la photo dans le PDF et sur le site, les voies partent de la
+// Style « 1955 » : la falaise dessinée remplace la photo dans le PDF et sur le site, les voies partent de la
 // lisière, les mots et les relais s'écrivent. Tout autre style garde la photo et les tracés tels quels.
 func TestDrawingReplacesPhoto(t *testing.T) {
-	for _, th := range []string{"default", "affiche", "schema"} {
+	for _, th := range []string{"default", "affiche", "1955"} {
 		rc, _ := topoWith(t, drawnSector, "title: T\ntheme: "+th+"\n")
 		s := rc.Topo.Sites[0].Sectors[0]
 		p := &s.Photos[0]
-		on := th == "schema"
+		on := th == "1955"
 		if render.HasDrawing(rc, p) != on {
 			t.Fatalf("%s : HasDrawing %v", th, !on)
 		}
@@ -101,9 +101,9 @@ func TestDrawingReplacesPhoto(t *testing.T) {
 	}
 }
 
-// Une photo sans dessin reste une photo avec le style « Old school ».
+// Une photo sans dessin reste une photo avec le style « 1955 ».
 func TestDrawingOnlyWhenDrawn(t *testing.T) {
-	rc, _ := topoWith(t, overlaySector, "title: T\ntheme: schema\n")
+	rc, _ := topoWith(t, overlaySector, "title: T\ntheme: \"1955\"\n")
 	s := rc.Topo.Sites[0].Sectors[0]
 	if render.HasDrawing(rc, &s.Photos[0]) {
 		t.Error("dessin trouvé sans schéma")

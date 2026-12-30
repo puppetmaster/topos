@@ -1,5 +1,5 @@
 'use strict';
-/* Éditeur de secteur : outil Schéma, le dessin au trait de la falaise (style « Old school » seulement ; la photo n'est
+/* Éditeur de secteur : outil Schéma, le dessin au trait de la falaise (style « 1955 » seulement ; la photo n'est
    pas modifiée, et tous les autres styles la montrent). On choisit un symbole, on suit la forme sur la photo ;
    le serveur dessine (/api/schema, même calcul que le PDF). Le schéma est une donnée de la photo (photo.schema) :
    enregistrement, annuler et rétablir comme le reste. Globales partagées par les scripts de l'éditeur, voir DESIGN.md. */
@@ -21,7 +21,7 @@ const SCH_KINDS = [
 ];
 const schKind = id => SCH_KINDS.find(k => k.id === id) || SCH_KINDS[0];
 const SCH_MAX_PTS = 160, SCH_WORD_MAX = 60, SCH_HANDLES = 36; // au-delà : pas de poignées, on repasse sur le trait
-const SCH_BGS = [['photo', tr('Photo'), tr('La photo telle quelle, le dessin par-dessus')], ['trace', tr('Calque'), tr('La photo pâlie, comme sous un papier calque')], ['draw', tr('Dessin seul'), tr('Ce que montrent le PDF et la page web avec le style « Old school »')]];
+const SCH_BGS = [['photo', tr('Photo'), tr('La photo telle quelle, le dessin par-dessus')], ['trace', tr('Calque'), tr('La photo pâlie, comme sous un papier calque')], ['draw', tr('Dessin seul'), tr('Ce que montrent le PDF et la page web avec le style « 1955 »')]];
 
 // état de l'outil : symbole choisi, élément choisi (indice), geste en cours, fond
 const SCH = { kind: 'crest', sel: null, stroke: null, bg: 'trace', key: '', busy: false, drawn: '' };
@@ -309,7 +309,7 @@ function syncSchema() {
     el.schTxt.textContent = tr('Même photo que le secteur « {0} » : le dessin est commun, il se modifie là-bas.', sh.name);
     el.schLink.textContent = tr('Ouvrir « {0} »', sh.name); el.schLink.href = '/edit/site/' + enc(sh.site) + '/' + enc(sh.sector) + topoQ();
     el.schLink.onclick = ev => { if (!guardLeave(el.schLink.href)) ev.preventDefault(); };
-  } else el.schTxt.textContent = tr('Dessinez la falaise comme dans un vieux topo. Votre photo n\'est pas modifiée : le dessin ne se montre qu\'avec le style « Old school » (Apparence).');
+  } else el.schTxt.textContent = tr('Dessinez la falaise comme dans un vieux topo. Votre photo n\'est pas modifiée : le dessin ne se montre qu\'avec le style « 1955 » (Apparence).');
   schemaDraw();
 }
 const schemaExtra = () => [el.schSeg, el.schAuto2 || (el.schAuto2 = h('button', { class: 'btn sm', type: 'button', id: 'f-sch-again', title: tr('Refaire l\'ébauche de la forêt et de la crête d\'après la photo'), onclick: schemaPropose }, tr('Ébauche'))), el.schClear];

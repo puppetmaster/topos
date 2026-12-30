@@ -621,7 +621,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     balisage: [tr('Balisage'), tr('Numéros peints comme des marques de sentier, liste des voies en parcours balisé.')],
     relief: [tr('Relief'), tr('Courbes de niveau, couleurs adoucies, profil de la paroi et liste en légende de carte.')],
     affiche: [tr('Affiche'), tr('Photos en deux tons, grand bandeau de titre et son soleil, cotations en grand dans leur couleur.')],
-    schema: [tr('Old school'), tr('La falaise dessinée au trait, comme un topo des années 80 ; voies en tirets, tout à l\'encre noire. Le dessin se fait avec l\'outil Schéma d\'un secteur ; une photo sans dessin reste une photo.')],
+    1955: [tr('1955'), tr('La falaise dessinée au trait, comme dans les vieux topos ; voies en tirets, tout à l\'encre noire. Le dessin se fait avec l\'outil Schéma d\'un secteur ; une photo sans dessin reste une photo.')],
   };
   function styleCard() {
     const btns = meta.variants.map(v => {

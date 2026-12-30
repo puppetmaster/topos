@@ -1,4 +1,4 @@
-// Package schema dessine le schéma d'une falaise (model.SchemaItem) à la manière des topos des années 80 : trait fin
+// Package schema dessine le schéma d'une falaise (model.SchemaItem) à la manière des vieux topos : trait fin
 // et régulier, rocher laissé blanc, végétation semée d'étoiles, un symbole par forme du relief. Le dessin est un SVG
 // aux proportions de la photo : le PDF, le site et l'éditeur le montrent à la place de l'image et tracent les voies
 // dessus avec les mêmes coordonnées. Il ne dépend que de ses éléments : le même schéma donne toujours le même fichier.

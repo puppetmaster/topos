@@ -88,7 +88,7 @@ func TestDefaultThemeBands(t *testing.T) {
 }
 
 // Un niveau a la même couleur dans tous les styles embarqués : seul le ton change (même teinte à 25° près), et le texte
-// reste lisible (WCAG AA). « Old school » est à l'encre noire : ses niveaux n'ont pas de couleur.
+// reste lisible (WCAG AA). « 1955 » est à l'encre noire : ses niveaux n'ont pas de couleur.
 func TestVariantBandsStandard(t *testing.T) {
 	hue := func(h string) float64 {
 		r, g, b := parseHex(h)

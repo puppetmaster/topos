@@ -274,7 +274,7 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   style, le pictogramme ou le type de relais choisi dans la barre s'applique aussi à elle ;
   l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas) ; quitter cet onglet rend l'outil
   Sélection.
-- **Schéma** (`K`) : dessiner la falaise au trait, pour le style Old school (voir plus bas).
+- **Schéma** (`K`) : dessiner la falaise au trait, pour le style 1955 (voir plus bas).
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
 deux points ; effacer tout le tracé : menu ⋯ de la barre au-dessus de la photo › Effacer le tracé.
@@ -282,7 +282,7 @@ deux points ; effacer tout le tracé : menu ⋯ de la barre au-dessus de la phot
 ### Dessiner la falaise
 
 L'outil **Schéma** fait de la photo un dessin de vieux topo. Il ne se voit que dans le style
-[Old school](contenu.md#sept-styles) ; les autres styles gardent la photo.
+[1955](contenu.md#sept-styles) ; les autres styles gardent la photo.
 
 1. **« Proposer la forêt et la crête »** pose une ébauche d'après la photo. Elle est bonne quand les arbres sont verts,
    moins quand ils sont nus : à corriger.
