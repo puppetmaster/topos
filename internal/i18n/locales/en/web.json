@@ -2931,5 +2931,16 @@
   "La photo pâlie, comme sous un papier calque": "The photo faded, as under tracing paper",
   "Retirer cet élément du dessin (Suppr)": "Remove this item from the drawing (Del)",
   "Machine à écrire": "Typewriter",
-  "Chaque voie en un paragraphe : numéro, nom souligné, cotation, description, ouvreurs entre parenthèses.": "Each route as one paragraph: number, underlined name, grade, description, first ascensionists in brackets."
+  "Chaque voie en un paragraphe : numéro, nom souligné, cotation, description, ouvreurs entre parenthèses.": "Each route as one paragraph: number, underlined name, grade, description, first ascensionists in brackets.",
+  "Version 1955 en plus": "A 1955 version too",
+  "Proposer aussi la version 1955": "Offer the 1955 version too",
+  "Un second PDF à télécharger, les falaises dessinées au trait ; et sur le site, un bouton « Photo / Dessin 1955 » au-dessus de chaque photo dessinée.": "A second PDF to download, with the crags drawn in ink; and on the website, a “Photo / 1955 drawing” button above each drawn photo.",
+  "Votre topo est déjà dans le style 1955.": "Your topo already uses the 1955 style.",
+  "Aucune falaise n'est encore dessinée : ouvrez un secteur et choisissez l'outil Schéma. La version 1955 apparaîtra dès le premier dessin.": "No crag is drawn yet: open a sector and pick the Drawing tool. The 1955 version will appear with the first drawing.",
+  "Le style de votre topo ne change pas. Une falaise pas encore dessinée garde sa photo dans les deux versions.": "Your topo keeps its own style. A crag that isn't drawn yet keeps its photo in both versions.",
+  "Version 1955 en plus : proposée sur le disque, pas chez vous": "1955 version: offered on disk, not here",
+  "Version 1955 en plus : proposée chez vous, pas sur le disque": "1955 version: offered here, not on disk",
+  "PDF version 1955": "1955 version PDF",
+  "PDF version 1955 en {0}": "1955 version PDF in {0}",
+  "falaises dessinées, construit à la demande": "crags drawn in ink, built on demand"
 }

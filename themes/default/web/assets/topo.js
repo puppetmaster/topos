@@ -168,7 +168,7 @@
       show(pinned);
     };
     var revealPhoto = function (id) {
-      var t = $('.photo-wrap [data-route="' + id + '"]');
+      var t = $('.photo-wrap:not([hidden]) [data-route="' + id + '"]'); // photo ou dessin : la vue montrée
       if (!t) return;
       var w = t.closest('.photo-wrap'), r = w.getBoundingClientRect();
       if (r.top < 60 || r.bottom > window.innerHeight) {
@@ -872,6 +872,33 @@
     a.addEventListener('click', function (ev) { ev.preventDefault(); dlg.showModal(); });
     dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); });
   });
+
+  /* ---------- photo ou dessin de la falaise (version « 1955 » proposée en plus) ---------- */
+  // Le choix vaut pour toutes les photos dessinées et se garde d'un secteur à l'autre (localStorage).
+  var switches = $$('[data-photo-switch]');
+  if (switches.length) {
+    var VIEW = 'croquis:vue-1955';
+    var setView = function (drawing) {
+      switches.forEach(function (sw) {
+        $$('.photo-wrap', sw.parentNode).forEach(function (w) { w.hidden = w.hasAttribute('data-drawing') !== drawing; });
+        $$('button', sw).forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.view === 'drawing') === drawing)); });
+        sw.hidden = false;
+      });
+    };
+    var saved = '';
+    try { saved = localStorage.getItem(VIEW) || ''; } catch (e) { /* stockage indisponible : la photo */ }
+    setView(saved === '1');
+    switches.forEach(function (sw) {
+      sw.addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        e.stopPropagation(); // la voie mise en évidence le reste, sur l'autre vue
+        var drawing = b.dataset.view === 'drawing';
+        setView(drawing);
+        try { localStorage.setItem(VIEW, drawing ? '1' : '0'); } catch (err) { /* choix valable pour cette page */ }
+      });
+    });
+  }
 
   /* ---------- vue agrandie d'une photo : plein écran, pincer ou molette pour zoomer, glisser pour se déplacer ---------- */
   // La copie de la photo est élargie (et non mise à l'échelle) : les tracés restent fins, les

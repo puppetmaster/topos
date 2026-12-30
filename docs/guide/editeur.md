@@ -282,7 +282,8 @@ deux points ; effacer tout le tracé : menu ⋯ de la barre au-dessus de la phot
 ### Dessiner la falaise
 
 L'outil **Schéma** fait de la photo un dessin de vieux topo. Il ne se voit que dans le style
-[1955](contenu.md#sept-styles) ; les autres styles gardent la photo.
+[1955](contenu.md#sept-styles) ; les autres styles gardent la photo, sauf à cocher « Proposer aussi la version 1955 »
+(Apparence) : le dessin est alors proposé en plus.
 
 1. **« Proposer la forêt et la crête »** pose une ébauche d'après la photo. Elle est bonne quand les arbres sont verts,
    moins quand ils sont nus : à corriger.

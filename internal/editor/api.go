@@ -112,7 +112,9 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		// premiers pas : auteurs encore ceux du squelette, publication réglée
 		"authorsDefault": authorsDefault(t), "publishSet": t.Publish != nil && t.Publish.Git != "",
 		"fonts": th.Fonts, "text": th.Text, "lines": th.Lines, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),
-		"pdf": s.opts.PDF, "pdfReady": hasPDF, "typst": !s.opts.Remote && typstAvailable(), "gs": !s.opts.Remote && ghostscriptAvailable(),
+		// version « 1955 » proposée en plus du style du topo (render.Version1955)
+		"version1955": t.Version1955 && !th.Look.Schema && t.HasDrawings(),
+		"pdf":         s.opts.PDF, "pdfReady": hasPDF, "typst": !s.opts.Remote && typstAvailable(), "gs": !s.opts.Remote && ghostscriptAvailable(),
 		"remote": s.opts.Remote, "siteURL": t.Publish.PagesURL(), "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(),
 	})
 }

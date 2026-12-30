@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Apparence : case **« Proposer aussi la version 1955 »**. Le topo garde son style et propose en plus la falaise dessinée :
+  un second PDF à télécharger et, sur le site, un bouton « Photo / Dessin 1955 » au-dessus de chaque photo dessinée. Une
+  falaise pas encore dessinée garde sa photo. Clé `version_1955:` de `topo.yaml`, format 13 : un topo qui l'active ne
+  s'ouvre plus avec une version plus ancienne de croquis.
+
 ## [0.34.0] - 2026-12-30
 
 ### Ajouté

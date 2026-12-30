@@ -477,12 +477,12 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			return err
 		}
 	}
-	// dossiers produits : site/, puis pdf/, pdf-sites/, pdf-choices/ et print/ de la langue principale et, pour
-	// chaque autre langue publiée, <langue>/pdf/, <langue>/pdf-sites/, <langue>/pdf-choices/ et <langue>/print/
+	// dossiers produits : site/, puis pdf/, pdf-1955/, pdf-sites/, pdf-choices/ et print/ de la langue principale et, pour
+	// chaque autre langue publiée, <langue>/pdf/, <langue>/pdf-1955/, <langue>/pdf-sites/, <langue>/pdf-choices/ et <langue>/print/
 	langs := t.PublishedLangs()
 	outs := []string{"site"}
 	for _, l := range langs {
-		for _, r := range []string{"pdf", "pdf-sites", "pdf-choices", "print"} {
+		for _, r := range []string{"pdf", "pdf-1955", "pdf-sites", "pdf-choices", "print"} {
 			outs = append(outs, filepath.Join(langDir(t, l), r))
 		}
 	}
@@ -523,6 +523,13 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			}
 			set.PDF = filepath.Join(dir, "pdf", tl.FileBase()+".pdf")
 			set.Covers[""] = pdf.CoverPath(filepath.Join(dir, "pdf"), tl.FileBase())
+			// version « 1955 » proposée en plus (version_1955 de topo.yaml) : tout le topo, dans pdf-1955/
+			if set.PDF1955, err = build1955(ctx, rcFor(tl, filepath.Join(dir, "pdf-1955")), o.sitePDF); err != nil {
+				return err
+			}
+			if set.PDF1955 != "" {
+				set.Covers[site.Cover1955] = pdf.CoverPath(filepath.Dir(set.PDF1955), tl.FileBase())
+			}
 			// topo à plusieurs sites : aussi le PDF de chaque site seul (pdf-sites/<site>/)
 			if t.MultiSite() {
 				if set.SitePDFs, err = buildSitePDFs(ctx, tl, filepath.Join(dir, "pdf-sites"), o.sitePDF, rcFor, tl.ForSite, ""); err != nil {
@@ -556,7 +563,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			continue
 		}
 		if l == t.Lang {
-			sr.PDF, sr.SitePDFs, sr.Booklets, sr.Covers = set.PDF, set.SitePDFs, set.Booklets, set.Covers // générés juste avant
+			sr.PDF, sr.PDF1955, sr.SitePDFs, sr.Booklets, sr.Covers = set.PDF, set.PDF1955, set.SitePDFs, set.Booklets, set.Covers // générés juste avant
 		} else {
 			sr.LangPDFs[l] = set
 		}
@@ -582,6 +589,30 @@ func langDir(t *model.Topo, lang string) string {
 		return ""
 	}
 	return lang
+}
+
+// build1955 génère le PDF de la version « 1955 » dans rc.OutDir et renvoie son chemin ; vide si le topo n'en propose pas
+// (render.Version1955) : le PDF d'une génération précédente est alors retiré.
+func build1955(ctx context.Context, rc *render.Context, cover bool) (string, error) {
+	drawn, closeTheme, err := render.Version1955(rc)
+	if err != nil {
+		return "", err
+	}
+	defer closeTheme()
+	if drawn == nil {
+		if _, err := os.Lstat(rc.OutDir); err != nil {
+			return "", nil
+		}
+		root, err := safefs.ResetDirKeep(rc.OutDir)
+		if err != nil {
+			return "", err
+		}
+		return "", root.Close()
+	}
+	if err := (pdf.Renderer{Cover: cover}).Render(ctx, drawn); err != nil {
+		return "", i18n.Errorf("PDF de la version 1955 : %w", err)
+	}
+	return filepath.Join(rc.OutDir, rc.Topo.FileBase()+".pdf"), nil
 }
 
 // buildSitePDFs génère un PDF par site dans dir/<site>/ : le topo de chaque site est topoFor(slug)

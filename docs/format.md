@@ -70,6 +70,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 10 | 0.28 | Forme de la pointe d'un tracé fléché (`head:` d'une [annotation](#annotation) et d'un style d'annotation enregistré). L'éditeur écrit `format: 10` dès qu'une pointe autre que `effilee` (la pointe par défaut) est enregistrée. |
 | 11 | 0.32 | Météo du jour et conditions de grimpe sur le site (`weather:` de `topo.yaml`). L'éditeur écrit `format: 11` quand on l'active. |
 | 12 | 0.34 | [Schéma](#schéma) d'une photo (`schema:`), le dessin au trait que montre le style `1955`. L'éditeur écrit `format: 12` dès qu'un secteur enregistré en a un. |
+| 13 | 0.35 | Version 1955 proposée en plus du style du topo (`version_1955:` de `topo.yaml`). L'éditeur écrit `format: 13` quand on l'active. |
 
 ## Organisation des dossiers
 
@@ -89,7 +90,7 @@ mon-topo/
   sites/<site>/pages/<nom>.<langue>.md  page traduite (facultatif)
   sites/<site>/i18n/<langue>.yaml   traductions des textes du site, de ses secteurs et de ses voies (facultatif)
   sites/<site>/images/              photos du site
-  build/                            sorties de croquis build (pdf/, site/, pdf-sites/, pdf-choices/, print/, <langue>/) : jamais lues
+  build/                            sorties de croquis build (pdf/, pdf-1955/, site/, pdf-sites/, pdf-choices/, print/, <langue>/) : jamais lues
   .corbeille/                       fichiers supprimés depuis l'éditeur : jamais lus
 ```
 
@@ -153,6 +154,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `url` | adresse | adresse GitHub Pages devinée de `publish` | Adresse du site publié (`https://topo.exemple.org/`), format 6. Sert aux aperçus quand on partage un lien (image et adresse complètes) et à `sitemap.xml`. Sans elle, ni l'un ni l'autre. |
 | `report` | texte | | Où arrivent les erreurs signalées par les visiteurs du site (format 9) : adresse e-mail (`topo@exemple.org`, visible de tous sur le site), dépôt GitHub ou Codeberg (`https://github.com/compte/dépôt` : un nouveau ticket) ou autre adresse `https://…` (formulaire en ligne, ouvert tel quel). Chaque voie reçoit un lien « Signaler ». Sans cette clé, aucun lien. |
 | `weather` | booléen | `false` | Météo du jour, note des conditions sur 10 et heures de soleil sur la page de chaque site et de chaque secteur (format 11). Demande la position du site (`location`, à défaut `foot` ou `parking`) et, pour le soleil, l'`orientation` du secteur. Le navigateur du visiteur interroge [Open-Meteo](https://open-meteo.com/) (gratuit pour un usage non commercial), qui voit son adresse IP ; hors ligne, rien ne s'affiche. Pas dans le PDF. |
+| `version_1955` | booléen | `false` | Proposer aussi le topo dans le style `1955` (format 13), sans changer le sien : un second PDF, et sur le site un bouton « Photo / Dessin 1955 » au-dessus de chaque photo dessinée. Demande au moins une photo dessinée ([`schema`](#schéma)) ; sans effet si le topo est déjà dans ce style. |
 | `publish` | [Publication](#publication) | | Où l'éditeur publie le site (bouton « Publier »). |
 | `annot_styles` | liste de [styles d'annotation](#styles-dannotation-enregistrés) | | Styles d'annotation enregistrés, partagés par tout le topo (50 au plus). |
 | `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |
@@ -280,7 +282,7 @@ borders:
 | `line_style` | `{ width, dash, halo }` | celui du thème | Style des tracés de cette photo : `width` épaisseur (facteur de 0,3 à 3, multiplié par celui du thème), `dash` trait `solid` (plein) \| `dotted` (pointillés) \| `dashed` (tirets), `halo` liseré `auto` \| `none` \| `"#rrggbb"`. Chaque clé absente est héritée du thème, sauf le trait d'une vue d'ensemble (photo dont une autre est un zoom) : en tirets tant que ni la photo ni la voie ne choisissent le sien. |
 | `references` | liste de [Référence](#référence) | | Calques de l'éditeur, jamais publiés. |
 | `annotations` | liste d'[Annotation](#annotation) | | Sentiers, textes, pictogrammes et zones dessinés sur la photo. |
-| `schema` | liste d'éléments de [Schéma](#schéma) | | Dessin au trait de la falaise, montré par le style `1955` seulement ; les autres styles montrent la photo (format 12). |
+| `schema` | liste d'éléments de [Schéma](#schéma) | | Dessin au trait de la falaise, montré par le style `1955` seulement ; les autres styles montrent la photo (format 12), avec un bouton vers le dessin si `version_1955` est vrai. |
 
 ### Schéma
 

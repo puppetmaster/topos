@@ -423,6 +423,27 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 				return fail(i18n.Errorf("PDF : %w", err))
 			}
 			set := site.PDFSet{PDF: filepath.Join(c.OutDir, tl.FileBase()+".pdf"), Covers: map[string]string{"": pdf.CoverPath(c.OutDir, tl.FileBase())}}
+			// version « 1955 » proposée en plus du style du topo
+			c5 := rc(sub + ".v1955")
+			c5.Topo = tl
+			drawn, closeTheme, err := render.Version1955(c5)
+			if err != nil {
+				return fail(err)
+			}
+			if drawn != nil {
+				step("PDF de la version 1955" + langStep(t, l))
+				err := safefs.Adopt(drawn.OutDir)
+				if err == nil {
+					err = (pdf.Renderer{Cover: true}).Render(ctx, drawn)
+				}
+				if err != nil {
+					closeTheme()
+					return fail(i18n.Errorf("PDF de la version 1955 : %w", err))
+				}
+				set.PDF1955 = filepath.Join(drawn.OutDir, tl.FileBase()+".pdf")
+				set.Covers[site.Cover1955] = pdf.CoverPath(drawn.OutDir, tl.FileBase())
+			}
+			closeTheme()
 			if t.MultiSite() { // et le PDF de chaque site seul (lien sur sa page)
 				set.SitePDFs = map[string]string{}
 				for _, st := range tl.Sites {
@@ -462,7 +483,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 				set.Covers[site.BookletCoverKey(st.Slug)] = pdf.CoverPath(cb.OutDir, tb.FileBase())
 			}
 			if l == t.Lang {
-				sr.PDF, sr.SitePDFs, sr.Booklets, sr.Covers = set.PDF, set.SitePDFs, set.Booklets, set.Covers
+				sr.PDF, sr.PDF1955, sr.SitePDFs, sr.Booklets, sr.Covers = set.PDF, set.PDF1955, set.SitePDFs, set.Booklets, set.Covers
 			} else {
 				sr.LangPDFs[l] = set
 			}
