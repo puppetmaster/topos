@@ -69,6 +69,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 9 | 0.27 | Où signaler une erreur depuis le site (`report:` de `topo.yaml`) ; sentier d'approche (`trail:` de `site.yaml`) et départ d'un secteur (`foot:`) ; identifiant caché des voies (`id:`). L'éditeur écrit `format: 9` dès qu'il en enregistre un, donc au premier enregistrement d'un secteur qui a des voies. |
 | 10 | 0.28 | Forme de la pointe d'un tracé fléché (`head:` d'une [annotation](#annotation) et d'un style d'annotation enregistré). L'éditeur écrit `format: 10` dès qu'une pointe autre que `effilee` (la pointe par défaut) est enregistrée. |
 | 11 | 0.32 | Météo du jour et conditions de grimpe sur le site (`weather:` de `topo.yaml`). L'éditeur écrit `format: 11` quand on l'active. |
+| 12 | 0.34 | [Schéma](#schéma) d'une photo (`schema:`), le dessin au trait que montre le style `schema`. L'éditeur écrit `format: 12` dès qu'un secteur enregistré en a un. |
 
 ## Organisation des dossiers
 
@@ -279,6 +280,34 @@ borders:
 | `line_style` | `{ width, dash, halo }` | celui du thème | Style des tracés de cette photo : `width` épaisseur (facteur de 0,3 à 3, multiplié par celui du thème), `dash` trait `solid` (plein) \| `dotted` (pointillés) \| `dashed` (tirets), `halo` liseré `auto` \| `none` \| `"#rrggbb"`. Chaque clé absente est héritée du thème, sauf le trait d'une vue d'ensemble (photo dont une autre est un zoom) : en tirets tant que ni la photo ni la voie ne choisissent le sien. |
 | `references` | liste de [Référence](#référence) | | Calques de l'éditeur, jamais publiés. |
 | `annotations` | liste d'[Annotation](#annotation) | | Sentiers, textes, pictogrammes et zones dessinés sur la photo. |
+| `schema` | liste d'éléments de [Schéma](#schéma) | | Dessin au trait de la falaise, montré par le style `schema` (« Old school ») seulement ; les autres styles montrent la photo (format 12). |
+
+### Schéma
+
+Le dessin au trait de la falaise, un élément par ligne. L'outil Schéma de l'éditeur l'écrit ; on peut aussi le faire à la
+main. Une photo sans `schema` reprend celui du premier secteur du topo qui montre la même image.
+
+```yaml
+photos:
+  - id: main
+    file: ../images/dalle.jpg
+    schema:
+      - {kind: forest, points: [[0, 0.8], [0.4, 0.78], [1, 0.8], [1, 1], [0, 1]]}
+      - {kind: corner, flip: true, points: [[0.75, 0.2], [0.76, 0.5]]}
+      - {kind: word, at: [0.5, 0.4], text: grande arche}
+```
+
+| Clé | Valeur | Rôle |
+|---|---|---|
+| `kind` | voir ci-dessous | **obligatoire** |
+| `points` | liste de points | La forme, lissée au rendu (400 points au plus). Tous les types sauf `word`. |
+| `flip` | booléen | Symbole de l'autre côté du trait : `ledge`, `corner`, `overhang`, `cave`, `block`. |
+| `at`, `text`, `size`, `rotate` | position, texte (60 caractères), facteur de 0,25 à 4, degrés | Un mot (`word`) seulement ; `at` et `text` obligatoires. |
+
+Types : `crest` crête ou silhouette ; `forest` végétation (zone fermée, semée d'étoiles) ; `clearing` rocher entouré de
+végétation (zone laissée blanche) ; `line` trait libre ; `ledge` vire ; `corner` dièdre ; `overhang` surplomb ; `cave`
+grotte ou arche ; `crack` fissure ; `block` bloc (zone fermée) ; `word` mot. Les sentiers sans libellé des `annotations`
+font partie du dessin. Une voie dont le pied est dans la végétation est dessinée à partir de sa lisière.
 
 ### Sous-secteurs
 

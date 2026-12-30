@@ -1,0 +1,45 @@
+# Variante « Old school » : posée sur le thème par défaut, l'allure des topos des années 80 : la falaise dessinée au
+# trait (outil Schéma de l'éditeur, clé schema: d'une photo) à la place de la photo, les voies en tirets, tout
+# à l'encre noire ; police géométrique Jost, proche des lettrages au normographe. Une photo sans dessin reste une photo.
+name: schema
+label: Old school
+description: La falaise dessinée au trait, comme un topo des années 80 ; voies en tirets, tout à l'encre noire.
+fonts:
+  title: Jost
+  body: Jost
+text:
+  grade: 0.72
+  name: 0.8
+  badge: 0.78
+lines:
+  width: 0.62
+  dash: dashed
+  halo: "#ffffff"
+routes:
+  layout: typed
+  font: TeX Gyre Cursor   # tapée à la machine
+pitches:
+  halo:
+    width: 0
+pdf:
+  corners: 0
+  titles: frame
+  footer: number
+colors:
+  text: "#111111"
+  muted: "#4d4d4d"
+  accent: "#111111"
+  badge: "#111111"
+  bands:
+    "2": { bg: "#111111", text: "#ffffff" }
+    "3": { bg: "#111111", text: "#ffffff" }
+    "4": { bg: "#111111", text: "#ffffff" }
+    "5": { bg: "#111111", text: "#ffffff" }
+    "6": { bg: "#111111", text: "#ffffff" }
+    "7": { bg: "#111111", text: "#ffffff" }
+    "8": { bg: "#111111", text: "#ffffff" }
+    "9": { bg: "#111111", text: "#ffffff" }
+    "?": { bg: "#111111", text: "#ffffff" }
+look:
+  badge: ring
+  schema: true

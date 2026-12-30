@@ -375,6 +375,11 @@ type Photo struct {
 	// Annotations : tracés libres (sentiers…), textes, pictogrammes et zones,
 	// dessinés sur la photo par le PDF et le site, quel que soit l'overlay.
 	Annotations []Annotation `yaml:"annotations,omitempty"`
+	// Schema : dessin au trait de la falaise, montré à la place de la photo par le style « Old school » (schema.go).
+	Schema []SchemaItem `yaml:"schema,omitempty"`
+
+	// SchemaFrom : photo sans schéma dont un autre secteur dessine la même image (nil sinon ; voir EffSchema).
+	SchemaFrom *SchemaRef `yaml:"-"`
 
 	Abs    string `yaml:"-"` // chemin absolu
 	Width  int    `yaml:"-"`

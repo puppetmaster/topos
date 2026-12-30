@@ -222,6 +222,12 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		if pj.Annotations == nil {
 			pj.Annotations = []model.Annotation{}
 		}
+		if pj.Schema = p.EffSchema(); pj.Schema == nil {
+			pj.Schema = []model.SchemaItem{}
+		}
+		if f := p.SchemaFrom; f != nil {
+			pj.SchemaFrom = &schemaFromJSON{Site: f.Site, Sector: f.Sector, Name: f.Name}
+		}
 		for _, ref := range p.References {
 			pj.References = append(pj.References, refJSON{
 				File: ref.File, Label: ref.Label, URL: s.mediaURL(ref.Abs), W: ref.Width, H: ref.Height,

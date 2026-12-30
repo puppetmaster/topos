@@ -689,6 +689,29 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 :is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .route-name { font-style: normal; font-family: var(--font-title); }
 :is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .route-name::after { display: none; }
 :is([data-layout="trail"], [data-layout="legend"], [data-layout="poster"]) .is-project .route-name::after { display: inline; content: " ·····"; width: auto; height: auto; margin: 0; background: none; }
+/* typed : tapée à la machine, chaque voie en un paragraphe : numéro, nom souligné, cotation, description, (ouvreurs) */
+[data-layout="typed"] ol.routes { display: block; columns: 2 22rem; column-gap: 2.5rem; }
+[data-layout="typed"] .route { break-inside: avoid; position: relative; margin: 0 0 .9rem; padding: 0; background: none; box-shadow: none; border-radius: 0; font: 400 .95rem/1.55 var(--font-list, var(--font-body)); }
+[data-layout="typed"] .route.is-active, [data-layout="typed"] .route:target { box-shadow: none; outline: 2px solid var(--fg); outline-offset: 5px; }
+[data-layout="typed"] .route > :is(.route-head, .route-desc, .route-foot), [data-layout="typed"] .route-head > :is(.route-name, .grade-whole) { display: inline; }
+[data-layout="typed"] .route-num { min-width: 0; margin-right: .5ch; font: inherit; font-weight: 700; }
+[data-layout="typed"] .route-num::after { content: "."; }
+[data-layout="typed"] .route-name { font: inherit; text-decoration: underline; text-underline-offset: .18em; }
+[data-layout="typed"] .is-closed .route-name { text-decoration: underline line-through; }
+[data-layout="typed"] .route-name::after { display: none; }
+[data-layout="typed"] .is-project .route-name::after { display: none; }
+[data-layout="typed"] .route-head > .pitch-grades { display: none; } /* le dessin porte la cotation de chaque longueur */
+[data-layout="typed"] .route-head .grade { display: inline; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
+[data-layout="typed"] .route-head .grade > span { color: inherit; }
+[data-layout="typed"] .route-head .grade::before { content: ", "; margin-left: calc(-1 * var(--list-space, .27em)); } /* la virgule colle au nom */
+[data-layout="typed"] .route-head .grade::after { content: ". "; }
+[data-layout="typed"] .route-desc { margin: 0; font: inherit; color: inherit; }
+[data-layout="typed"] .route-foot { font: inherit; }
+[data-layout="typed"] .route-meta { color: inherit; }
+[data-layout="typed"] .route-meta::after { content: ". "; }
+[data-layout="typed"] .route-opener { font: inherit; }
+[data-layout="typed"] .route-opener:not(:empty)::before { content: "("; }
+[data-layout="typed"] .route-opener:not(:empty)::after { content: ")"; }
 /* trail : marque peinte, reliée à la suivante par un pointillé */
 [data-layout="trail"] .route { padding: 0 0 0 3.3rem; }
 [data-layout="trail"] .route::before { content: ""; position: absolute; left: 1.1rem; top: 2.1rem; bottom: -1rem; border-left: 3px dotted color-mix(in srgb, var(--muted) 65%, transparent); }

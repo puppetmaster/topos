@@ -85,9 +85,9 @@ func choiceLabels(lang string) map[string]string {
 	return l
 }
 
-// choiceSheets : fiches des voies choisies du secteur s (vide sans voie choisie). prep prépare la
+// choiceSheets : fiches des voies choisies du secteur s (vide sans voie choisie). photo prépare la
 // photo du zoom (même nom que dans les pages du secteur : une seule image dans le PDF).
-func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgPrefix string, prep func(src, name string) (string, int, int, error)) ([]ChoiceSheet, error) {
+func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgPrefix string, photo photoFunc) ([]ChoiceSheet, error) {
 	var out []ChoiceSheet
 	for _, r := range s.Routes {
 		if !r.Chosen() {
@@ -109,7 +109,7 @@ func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgP
 		if rc.Topo.MultiSite() {
 			sh.Site = st.Slug
 		}
-		z, err := choiceZoom(rc, s, r, imgPrefix, prep)
+		z, err := choiceZoom(rc, s, r, imgPrefix, photo)
 		if err != nil {
 			return nil, err
 		}
@@ -126,7 +126,7 @@ func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgP
 
 // choiceZoom : la photo du tracé principal de r, réduite à son tracé (sans nom le long du tracé,
 // trop grand une fois agrandi, ni sous-secteurs), et le cadre du gros plan ; nil sans tracé.
-func choiceZoom(rc *render.Context, s *model.Sector, r *model.Route, imgPrefix string, prep func(src, name string) (string, int, int, error)) (*Zoom, error) {
+func choiceZoom(rc *render.Context, s *model.Sector, r *model.Route, imgPrefix string, photo photoFunc) (*Zoom, error) {
 	id, frame, ok := model.ChoiceFrame(s.Routes, r)
 	if !ok {
 		return nil, nil
@@ -136,7 +136,7 @@ func choiceZoom(rc *render.Context, s *model.Sector, r *model.Route, imgPrefix s
 		return nil, nil // photo inconnue : Check le signale
 	}
 	p := &s.Photos[i]
-	f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID)+photoMark)
+	f, w, h, err := photo(p, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
 	if err != nil {
 		return nil, err
 	}

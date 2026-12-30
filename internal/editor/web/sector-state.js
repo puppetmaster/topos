@@ -190,6 +190,7 @@ const photoPayload = p => ({
   text_scale: tscale(p),
   line_style: p.line_style || {},
   annotations: annotClean(p.annotations),
+  ...schemaPayload(p),
   references: p.references.map(r => ({
     orig: S.refOrig.has(r.rid) ? S.refOrig.get(r.rid) : -1,
     file: r.file, label: r.label, opacity: r.opacity, transform: r.transform,
@@ -352,7 +353,7 @@ function restore(js) {
   S.selPt = null; S.hoverPt = null; S.magnet = null; closeTool(); if (AN) AN.reset();
   if (!photo()) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); } else renderPhotoSel();
   renderAll();
-  annotPanelSync();
+  annotPanelSync(); syncSchema();
 }
 
 function pushHistory() {
@@ -383,7 +384,7 @@ function initState() {
     site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', foot: '', footOk: '', near: [], warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file, choiceZone: null,
     photoId: null, sel: null, selPts: [], hoverPt: null,
     magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, chain: false, chainDone: null, startDraw: null,
-    // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | annot (Annoter) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
+    // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | annot (Annoter) | schema (Schéma) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
     mode: 'select', belayPick: '', adv: false, more: false, insHover: null, extendEnd: null, lastAdd: null, sending: false, seq: 0,
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)

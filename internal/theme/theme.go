@@ -107,8 +107,10 @@ type Belay struct {
 
 // Routes : présentation de la liste des voies d'un secteur, dans le PDF et sur le site. Layout : une de
 // RouteLayouts (vide : classic).
+// Font : police de la liste (vide : celle des textes), une de celles du thème.
 type Routes struct {
 	Layout string `yaml:"layout" json:"layout"`
+	Font   string `yaml:"font,omitempty" json:"-"`
 }
 
 // RouteLayouts : dispositions de la liste des voies.
@@ -117,7 +119,9 @@ type Routes struct {
 //   - legend : légende de carte, pavé numéroté, points de conduite jusqu'à la cotation ; profil de la
 //     paroi sous la photo (Relief)
 //   - poster : grande pastille ronde portant la cotation (Affiche)
-var RouteLayouts = []string{"classic", "trail", "legend", "poster"}
+//   - typed : tapée à la machine, chaque voie en un paragraphe : numéro, nom souligné, cotation, description, ouvreurs
+//     entre parenthèses (Old school)
+var RouteLayouts = []string{"classic", "trail", "legend", "poster", "typed"}
 
 // Look : traits propres à un style, dans le PDF et sur le site.
 //   - Badge : forme des pastilles numérotées sur la photo (BadgeShapes ; vide : square)
@@ -127,6 +131,8 @@ type Look struct {
 	Badge   string   `yaml:"badge" json:"badge"`
 	Duotone []string `yaml:"duotone,omitempty" json:"duotone,omitempty"`
 	Pattern string   `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+	// Schema : une photo dont la falaise est dessinée (schema: dans son secteur) est remplacée par son dessin.
+	Schema bool `yaml:"schema,omitempty" json:"schema,omitempty"`
 }
 
 // BadgeShapes : square (carré arrondi, liseré de couleur), blaze (marque peinte), ring (anneau),
@@ -215,9 +221,9 @@ const (
 
 // PDFTitleStyles : rule (filets de part et d'autre), plain (texte seul), band (bandeau de la
 // couleur d'accent), trail (marque blanche et rouge des sentiers, titre à gauche), map (titre à gauche
-// sur un filet, comme une carte), poster (grand bandeau foncé, disque de l'accent). PDFFooters : pages (« 6 / 37 »), number (« 6 »), none.
+// sur un filet, comme une carte), poster (grand bandeau foncé, disque de l'accent), frame (cadre noir et son ombre, à gauche). PDFFooters : pages (« 6 / 37 »), number (« 6 »), none.
 var (
-	PDFTitleStyles = []string{"rule", "plain", "band", "trail", "map", "poster"}
+	PDFTitleStyles = []string{"rule", "plain", "band", "trail", "map", "poster", "frame"}
 	PDFFooters     = []string{"pages", "number", "none"}
 )
 
@@ -435,6 +441,9 @@ func (t *Theme) validate() error {
 		if !model.ValidTextScale(v) { // NaN refusé aussi
 			return i18n.Errorf("thème : text.%s = %v hors de [%v, %v]", n, v, model.MinTextScale, model.MaxTextScale)
 		}
+	}
+	if f := t.Routes.Font; f != "" && (len(f) > 80 || strings.ContainsAny(f, "\"\\;{}<>\n")) {
+		return i18n.Errorf("thème : routes.font %q invalide", f)
 	}
 	if t.Routes.Layout != "" && !slices.Contains(RouteLayouts, t.Routes.Layout) {
 		return i18n.Errorf("thème : routes.layout %q inconnu (%s)", t.Routes.Layout, strings.Join(RouteLayouts, "|"))

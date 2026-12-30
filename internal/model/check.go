@@ -288,6 +288,8 @@ func (t *Topo) checkTopoMeta(c *checker) {
 		if need > max(t.Format, 1) {
 			// une phrase entière par cas : chacune se traduit d'un bloc
 			switch {
+			case need >= FormatSchema:
+				warnf("topo.yaml", "le schéma d'une photo (schema) demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatAccess:
 				warnf("topo.yaml", "le sentier d'approche (trail), le départ d'un secteur (foot) et l'identifiant d'une voie (id) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatAnnot:
@@ -683,6 +685,9 @@ func checkPhoto(c *checker, where string, p *Photo, ids map[string]bool, aspects
 		errf(where, "photo %q : overlay %q inconnu (full|lines|badges|none)", p.ID, p.Overlay)
 	}
 	if err := ValidateAnnotations(p.Annotations); err != nil {
+		errf(where, "photo %q : %v", p.ID, err)
+	}
+	if err := ValidateSchema(p.Schema); err != nil {
 		errf(where, "photo %q : %v", p.ID, err)
 	}
 	if ts := p.TextScale; ts != nil {

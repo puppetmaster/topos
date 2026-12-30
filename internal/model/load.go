@@ -164,6 +164,7 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 	if err := t.loadTranslations(); err != nil {
 		return nil, err
 	}
+	t.shareSchemas()
 	return t, nil
 }
 

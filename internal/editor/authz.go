@@ -157,7 +157,7 @@ func (s *Server) expectedOrigin(r *http.Request, preview bool) string {
 }
 
 // readOnlyPOST : routes en POST qui ne font que calculer (aucune écriture).
-var readOnlyPOST = []string{"/smooth", "/simplify", "/preview", "/photo-widths", "/pdf", "/markdown"}
+var readOnlyPOST = []string{"/smooth", "/simplify", "/preview", "/photo-widths", "/pdf", "/markdown", "/schema", "/schema/propose"}
 
 // manageRoutes : routes de structure (préfixe ou suffixe du motif).
 func isManage(pattern string) bool {

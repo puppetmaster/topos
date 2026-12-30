@@ -285,6 +285,7 @@ function updateHint() {
     if (S.chain && S.chainDone && !n) t = S.chainDone + ' · ' + (r ? t : tr('cliquez le pied d\'une nouvelle voie.'));
   }
   else if (S.mode === 'belay') { t = !r ? tr('Cliquez une voie, puis un point.') : tr('Cliquez un point : relais oui/non.'); long = tr('Clic sur un point : relais ou non (type choisi dans la barre) · clic sur le tracé : nouveau point relais.'); }
+  else if (S.mode === 'schema') [t, long] = schemaHint();
   else if (S.mode === 'annot') {
     const C = annotC(), n = C.sels.length, kd = ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0];
     t = C.draft != null ? tr('Cliquez les points suivants · Entrée : terminer.') : n > 1 ? n + tr(' annotations : glissez-les ensemble.') : n ? tr('Glissez l\'annotation ou ses points.') : kd.tip[0].toUpperCase() + kd.tip.slice(1) + '.';
@@ -301,7 +302,7 @@ function updateHint() {
 
 
 // ----- outils de la photo -----
-const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', annot: 'm-annot' };
+const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', annot: 'm-annot', schema: 'm-schema' };
 
 // ----- vue d'ensemble assemblée : un secteur à sous-secteurs sans photo d'ensemble reçoit les photos des zones côte à côte -----
 // Le serveur pose les photos à la même hauteur avec une petite marge, ajoute la vue en tête du secteur et fait de chaque photo

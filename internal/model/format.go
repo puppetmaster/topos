@@ -41,7 +41,11 @@ import (
 // et départ d'un secteur (`foot:`), voir trail.go.
 // Format 10 : forme de la pointe d'un tracé fléché (`head:` d'une annotation et d'un style enregistré), voir AnnotHeads.
 // Format 11 : météo du jour sur le site (`weather:` de topo.yaml, voir weather.go).
-const FormatVersion = 11
+// Format 12 : schéma d'une photo (`schema:`, dessin au trait de la falaise, voir schema.go) et style `schema`.
+const FormatVersion = 12
+
+// FormatSchema : premier format qui connaît `schema:` (photos).
+const FormatSchema = 12
 
 // FormatHead : premier format qui connaît `head:` (annotations).
 const FormatHead = 10
@@ -87,6 +91,11 @@ const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
+	for i := range s.Photos {
+		if len(s.Photos[i].Schema) > 0 {
+			return FormatSchema
+		}
+	}
 	for i := range s.Photos {
 		if AnnotFormat(s.Photos[i].Annotations) >= FormatHead {
 			return FormatHead

@@ -59,6 +59,8 @@ type photoSaveJSON struct {
 	References []refSaveJSON    `json:"references"`
 	// Annotations : liste complète ; absent = inchangé.
 	Annotations *[]model.Annotation `json:"annotations"`
+	// Schema : schéma complet ; absent = inchangé.
+	Schema *[]model.SchemaItem `json:"schema"`
 }
 
 type saveRequest struct {
@@ -182,6 +184,12 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 				return nil, i18n.Errorf("photo %q : %w", pj.ID, err)
 			}
 			pe.Annotations = pj.Annotations
+		}
+		if pj.Schema != nil {
+			if err := model.ValidateSchema(*pj.Schema); err != nil {
+				return nil, i18n.Errorf("photo %q : %w", pj.ID, err)
+			}
+			pe.Schema = pj.Schema
 		}
 		for i, rj := range pj.References {
 			where := fmt.Sprintf("photo %q, référence %d", pj.ID, i+1)

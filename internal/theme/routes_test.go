@@ -12,7 +12,7 @@ import (
 func TestRouteLayout(t *testing.T) {
 	for name, want := range map[string][3]string{"default": {"classic", "square", "plain"}, "sobre": {"classic", "square", ""},
 		"compact": {"classic", "square", ""}, "balisage": {"trail", "blaze", "trail"}, "relief": {"legend", "ring", "map"},
-		"affiche": {"poster", "disc", "poster"}} {
+		"affiche": {"poster", "disc", "poster"}, "schema": {"typed", "ring", "frame"}} {
 		th, err := Load(t.TempDir(), name, false)
 		if err != nil {
 			t.Fatalf("%s : %v", name, err)
@@ -60,7 +60,7 @@ func TestVariantsOrderAndLook(t *testing.T) {
 			t.Errorf("%s : vignette incomplète %+v", v.Name, v.Look)
 		}
 	}
-	if got := strings.Join(names, " "); got != "default sobre compact balisage relief affiche" {
+	if got := strings.Join(names, " "); got != "default sobre compact balisage relief affiche schema" {
 		t.Errorf("ordre : %q", got)
 	}
 	for _, v := range Variants() {

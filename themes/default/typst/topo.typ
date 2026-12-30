@@ -90,7 +90,7 @@
 #import "vendor/meander/src/lib.typ" as meander
 
 // mark : repère de position (voir el-mark), posé au début du texte du titre.
-// Style (pdf.titles) : rule, filets de part et d'autre ; plain, texte seul ; band, bandeau d'accent.
+// Style (pdf.titles) : rule, filets de part et d'autre ; plain, texte seul ; band, bandeau d'accent ; frame, cadre noir et son ombre.
 // Le titre est un vrai titre (balisé H1 dans le PDF, signet) ; son aspect reste celui du thème.
 #let title-text(title, size, fill: none) = {
   show heading: it => it.body
@@ -114,6 +114,11 @@
     place(top + right, dx: 5mm * k + 6mm * k, dy: -3.6mm * k - 12mm * k, circle(radius: 15mm * k, fill: c-badge))
     align(left, { mark; title-text(title, size * 1.2, fill: white) })
   })
+} else if st-titles == "frame" {
+  // cadre noir et son ombre portée, à gauche, comme le cartouche d'un vieux topo
+  align(left, box(inset: (left: 1.3mm * k, top: 1.3mm * k), box(fill: c-text, move(dx: -1.3mm * k, dy: -1.3mm * k,
+    box(fill: rgb(data.colors.background), stroke: 1.5pt * k + c-text, inset: (x: 4mm * k, top: 2.2mm * k, bottom: 2mm * k),
+      { mark; title-text(upper(title), size * 0.95) })))))
 } else if st-titles == "band" {
   block(width: 100%, fill: c-accent, radius: calc.min(st-corners, 2mm), inset: (x: 4mm * k, y: 1.6mm * k),
     align(center, { mark; title-text(title, size, fill: white) }))
@@ -204,7 +209,7 @@
 // Une ligne sobre, sous la photo du secteur ou, sans photo sur la page, sous le titre : le sens interdit dessiné et le texte en rouge gras (le symbole porte le sens,
 // pas la couleur seule), dans un fin cadre rouge à la mesure du texte. `items` : lignes de data.json.
 // Côté des titres : à gauche pour les styles qui les y alignent, sinon centrés.
-#let title-side = if st-titles in ("trail", "map", "poster") { left } else { center }
+#let title-side = if st-titles in ("trail", "map", "poster", "frame") { left } else { center }
 #let warn-size = 9.5pt * (if a5 { 0.9 } else { 1.0 })
 // full : à toute la largeur w (sous une photo, à la sienne), sinon à la mesure du texte.
 #let warn-banner(items, w, full: false) = if items.len() == 0 { none } else {
@@ -261,10 +266,10 @@
   text(font: f-title, style: "normal", weight: "bold", size: 6.2pt * k * s, fill: white, upper(L.closed)))
 
 // ---- liste des voies : dispositions (thème, routes.layout) -----------------------
-// classic | trail | legend | poster ; voir theme.RouteLayouts.
+// classic | trail | legend | poster | typed ; voir theme.RouteLayouts.
 #let route-layout = data.at("route_layout", default: "classic")
 // Espace entre deux voies de la liste, selon la disposition.
-#let route-gap-of(lay) = (if lay == "trail" { 3mm } else if lay == "legend" { 2.6mm } else if lay == "poster" { 2.2mm } else { 2.4mm }) * k
+#let route-gap-of(lay) = (if lay == "trail" { 3mm } else if lay == "legend" { 2.6mm } else if lay == "poster" { 2.2mm } else if lay == "typed" { 0.8mm } else { 2.4mm }) * k
 #let route-gap = route-gap-of(route-layout)
 // Nom de la voie : sens interdit, « numéro - nom » (barré si fermée), étiquette « Fermée ».
 // num: false : sans le numéro (dispositions qui le mettent dans sa marque).
@@ -436,6 +441,32 @@
       }))
   })
 })
+// typed (Old school) : tapée à la machine ; chaque voie en un paragraphe, comme dans les topos ronéotypés : numéro en gras,
+// nom souligné, cotation (celle de la voie : le dessin porte celles des longueurs), description, ouvreurs entre parenthèses.
+#let f-list = (data.at("list_font", default: f-body), f-body)
+#let route-entry-typed(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1.1mm * k * s), {
+  set par(spacing: 0pt, leading: 0.58em, justify: false)
+  set block(spacing: 0pt)
+  let u = k * s
+  let sz = 7.6pt * u
+  // les descriptions finissent rarement par un point ; la parenthèse des ouvreurs suit alors une phrase close
+  let desc = r.desc.trim()
+  let stop = if desc == "" or desc.ends-with(regex("[.!?…»)]")) { "" } else { "." }
+  text(font: f-list, size: sz, {
+    if r.at("warn", default: false) { inline-no-entry(3mm * u); h(1mm * u) }
+    text(weight: "bold")[#r.num.]
+    [ ]
+    let name = underline(offset: 0.16em, stroke: 0.5pt * u, r.name)
+    if r.status == "closed" { strike(name); h(1mm * u); closed-tag(s) } else { name }
+    if r.grade != "" [, #r.grade]
+    if r.meta != "" [, #r.meta]
+    [.]
+    if desc != "" [ #md(desc)#stop]
+    if r.openers != "" [ (#r.openers)]
+  })
+  route-warn(r, s)
+  if r.at("pitches", default: ()).any(pitch-detailed) { text(font: f-list, pitch-table(r, s * 0.95)) }
+})
 // Profil de la paroi (legend) : sous chaque pied, une barre d'autant plus haute que la voie est dure,
 // de la couleur de son niveau ; bars : Photo.profile (render.Profile).
 #let wall-profile(bars, w, s) = {
@@ -480,6 +511,7 @@
   if route-layout == "trail" { route-entry-trail(r, s, last) }
   else if route-layout == "legend" { route-entry-legend(r, s) }
   else if route-layout == "poster" { route-entry-poster(r, s) }
+  else if route-layout == "typed" { route-entry-typed(r, s) }
   else { route-entry-classic(r, s) }
 }
 // Entrées d'une liste de voies ; profile : barres du profil de la paroi (legend), posé en tête de la
@@ -848,7 +880,7 @@
         }
       }
       // relais : symbole du type, à l'échelle des pastilles (text_scale.badge)
-      let rd = 4.4mm * k * tsc.at("badge", default: 1.0)
+      let rd = 4.4mm * k * tsc.at("badge", default: 1.0) * (if data.at("look", default: (:)).at("schema", default: false) { 0.62 } else { 1.0 })
       for ln in ph.lines {
         for p in ln.relays {
           place(top + left, dx: p.x * w - rd / 2, dy: p.y * h - rd / 2, relay-symbol(p.at("type", default: "relais"), rd))
@@ -1709,7 +1741,8 @@
   let desc-h = if desc == none { 0pt } else { measure(desc).height + 3mm }
   // titre et ses 3 mm : mesurés quand le style en dessine un plus haut (bandeau d'Affiche), sinon la liste, calculée
   // au plus juste, débordait sur une page de plus
-  let head-h = calc.max(14mm * k, measure(block(width: cw, { title-rule(sec-name, size: 17pt); v(3mm) })).height)
+  // cadre (frame) : plus haut que les 14 mm des autres, il n'y reste rien pour l'espace qui suit le titre
+  let head-h = calc.max(14mm * k, measure(block(width: cw, { title-rule(sec-name, size: 17pt); v(3mm) })).height) + if st-titles == "frame" { 4.5mm * k } else { 0mm }
   let cap-h = 9mm
   // titre d'une page de photo seule : le nom, sans filet ni bandeau, la photo reste la vedette ; à gauche pour les styles
   // qui alignent leurs titres à gauche. Le signet reste celui de la page de la liste.

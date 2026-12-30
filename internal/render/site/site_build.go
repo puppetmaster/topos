@@ -261,7 +261,7 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 	if !model.ValidID(ph.ID) {
 		return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
 	}
-	img, err := b.photoImages(ph.Abs, imgPrefix+"-"+ph.ID)
+	img, err := b.photoImages(ph, imgPrefix+"-"+ph.ID)
 	if err != nil {
 		return err
 	}
@@ -273,13 +273,16 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 	sc := render.PhotoScales(rc.Theme, ph)
 	pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
 	pv.VBH = int(1000/ph.Aspect() + 0.5)
-	pv.Annots = annotSet(ph.Annotations, ph.Aspect(), t.Lang)
+	pv.Annots = annotSet(render.PhotoAnnots(rc, s, ph), ph.Aspect(), t.Lang)
 	photoByID[ph.ID] = pv
 	sv.Photos = append(sv.Photos, pv)
 	if sv.Thumb == nil {
-		th, err := b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img)
-		if err != nil {
-			return err
+		cp := *img
+		th := &cp // un schéma se suffit à toutes les tailles
+		if !render.HasDrawing(rc, ph) {
+			if th, err = b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img); err != nil {
+				return err
+			}
 		}
 		th.Alt = s.Name
 		sv.Thumb = th
@@ -393,6 +396,9 @@ func (b *builder) themeCSS() (template.CSS, error) {
 		fmt.Fprintf(&css, "--band-%s:%s;--band-%s-text:%s;", cssKey(k), rc.Theme.BandColor(k), cssKey(k), rc.Theme.BandText(k))
 	}
 	fmt.Fprintf(&css, "--accent:%s;--warning:%s;--font-title:%q;--font-body:%q;", rc.Theme.Colors.Accent, rc.Theme.WarningColor(), rc.Theme.Fonts.Title, rc.Theme.Fonts.Body)
+	if f := rc.Theme.Routes.Font; f != "" {
+		fmt.Fprintf(&css, "--font-list:%q;", f)
+	}
 	if h := rc.Theme.Pitches.Halo; h.Visible() { // halo des grandes voies (couleur, largeur en multiple du trait, opacité)
 		fmt.Fprintf(&css, "--pitch-halo:%s;--pitch-halo-w:%s;--pitch-halo-o:%s;", h.Color, strconv.FormatFloat(h.Width, 'f', -1, 64), strconv.FormatFloat(h.Opacity, 'f', -1, 64))
 	}

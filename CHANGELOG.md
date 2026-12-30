@@ -9,6 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Style **Old school** (Apparence), en plus des autres : il montre la falaise dessinée au trait, comme dans un topo
+  des années 80, dans le PDF et sur le site. Voies en tirets, relais R1, R2…, numéros à la lisière des arbres, titres
+  dans un cadre noir, liste des voies tapée à la machine. Une photo pas encore dessinée se montre telle quelle. Les autres styles ne changent pas et ne
+  montrent que les photos.
+- Éditeur : outil **Schéma** (`K`) pour dessiner la falaise sur la photo, au doigt, au stylet ou à la souris : crête, forêt,
+  clairière, trait, vire, dièdre, surplomb, grotte, fissure, bloc et mots. « Proposer la forêt et la crête » pose une ébauche
+  d'après la photo ; repasser sur un trait le corrige. Deux secteurs qui montrent la même photo partagent son dessin. Clé
+  `schema:` d'une photo, format 12 : un topo dessiné ne s'ouvre plus avec une version plus ancienne de croquis.
+
 ## [0.33.1] - 2026-12-30
 
 ### Modifié

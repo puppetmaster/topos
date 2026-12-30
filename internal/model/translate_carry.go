@@ -39,6 +39,11 @@ func (st *Site) TextSlots() map[string]string {
 		for _, p := range s.Photos {
 			m[k+"photo/"+p.ID] = p.Caption
 			annotationSlots(m, k+"photo/"+p.ID+"/", p.Annotations)
+			for i, it := range p.Schema {
+				if it.Text != "" {
+					m[k+"photo/"+p.ID+"/schema/"+strconv.Itoa(i)] = it.Text
+				}
+			}
 		}
 		for i, il := range s.Illustrations {
 			m[k+"ill/"+strconv.Itoa(i)] = il.Caption

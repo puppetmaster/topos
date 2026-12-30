@@ -26,12 +26,14 @@ belay:
 # Liste des voies d'un secteur, dans le PDF et sur le site :
 # classic (nom et cotation sur une ligne, description dessous) | trail (marques peintes reliées
 # par un pointillé, comme un sentier) | legend (légende de carte, profil de la paroi sous la photo) |
-# poster (cotation en grand dans la couleur du niveau).
+# poster (cotation en grand dans la couleur du niveau) | typed (un paragraphe tapé à la machine ;
+# font : police de la liste, une de celles du thème).
 routes:
   layout: classic
 # Traits du style : numéros sur la photo, square (carré blanc) | blaze (marque peinte) | ring
 # (anneau de la couleur du niveau) | disc (disque plein) ; pattern: contours (courbes de niveau en
-# fond du PDF) ; duotone: ["#foncé", "#clair"] (photos des secteurs en deux tons).
+# fond du PDF) ; duotone: ["#foncé", "#clair"] (photos des secteurs en deux tons) ; schema: true (une photo
+# dont la falaise est dessinée est remplacée par son dessin, outil Schéma de l'éditeur).
 look:
   badge: square
 # Grandes voies : étiquettes « L1 », « L2 »… sur la photo, au milieu de chaque

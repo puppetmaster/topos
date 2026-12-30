@@ -70,7 +70,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer', 'portrait'];
   const PDF_PORTRAITS = { cover: tr('Couverture'), intro: tr('Présentation et crédits'), site: tr('Ouverture des sites'), pages: tr('Pages des sites (histoire…)'), stats: tr('Table des secteurs'), index: tr('Index des voies') };
   const PDF_TITLES = { rule: tr('Filets de part et d\'autre'), plain: tr('Texte seul'), band: tr('Bandeau de couleur'),
-    trail: tr('Marque de sentier'), map: tr('Titre de carte'), poster: tr('Bandeau et soleil') };
+    trail: tr('Marque de sentier'), map: tr('Titre de carte'), poster: tr('Bandeau et soleil'), frame: tr('Cadre noir et son ombre') };
   const PDF_FOOTERS = { pages: tr('Numéro et total (6 / 37)'), number: tr('Numéro seul (6)'), none: tr('Aucun') };
   const SAMPLE_TEXT = tr('Le grimpeur vise la dalle 6a+');
 
@@ -431,7 +431,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   }
 
   // ----- vignettes : une page de secteur en miniature (titre, photo et ses numéros, liste des voies) -----
-  // o : { bg, text, muted, accent, badge, bands: [[fond, texte]…], layout, badgeShape, titles, corners, duotone, pattern }
+  // o : { bg, text, muted, accent, badge, bands: [[fond, texte]…], layout, badgeShape, titles, corners, duotone, pattern, schema }
   function miniPage(o) {
     const W = 160, H = 100;
     const s = sv('svg', { class: 'mini', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', focusable: 'false' });
@@ -461,6 +461,9 @@ PAGES['topo-theme'] = async function themePage(key) {
       case 'map':
         s.append(bar(6, 7, tw, 3.6, o.text), sv('rect', { x: 6, y: 14, width: W - 12, height: .7, fill: o.text }));
         break;
+      case 'frame':
+        s.append(sv('rect', { x: 7.2, y: 5.2, width: tw + 8, height: 11, fill: o.text }), sv('rect', { x: 6, y: 4, width: tw + 8, height: 11, fill: o.bg, stroke: o.text, 'stroke-width': 1 }), bar(10, 7.8, tw, 3.4, o.text));
+        break;
       case 'plain':
         s.append(bar(6, 7.5, tw, 3.6, o.text));
         break;
@@ -472,13 +475,22 @@ PAGES['topo-theme'] = async function themePage(key) {
     const px = 6, py = 22, pw = 82, ph = 70;
     const rx = o.corners > 0 ? 3 : 0;
     const rock = o.duotone ? ['#33465f', '#9aa3ad', '#d9d6cc'] : ['#8f877a', '#b1a998', '#6f685d'];
-    s.append(sv('rect', { x: px, y: py, width: pw, height: ph, rx, fill: rock[0] }),
+    if (o.schema) { // la falaise au trait : crête, dièdre, surplomb, forêt au pied
+      const star = [];
+      for (let i = 0; i < 26; i++) { const x = px + 3 + (i % 13) * 6.2 + (i > 12 ? 3 : 0), y = py + ph - (i > 12 ? 4 : 9); star.push(`M${x - 1.3} ${y}h2.6M${x - .7} ${y - 1.1}l1.4 2.2M${x + .7} ${y - 1.1}l-1.4 2.2`); }
+      const pen = (d, w) => sv('path', { d, fill: 'none', stroke: '#111111', 'stroke-width': w || .7, 'stroke-linecap': 'round' });
+      s.append(sv('rect', { x: px, y: py, width: pw, height: ph, fill: '#ffffff', stroke: '#111111', 'stroke-width': .8 }),
+        pen(`M ${px} ${py + 16} C ${px + 14} ${py + 4} ${px + 24} ${py + 4} ${px + 34} ${py + 9} S ${px + 62} ${py + 2} ${px + pw} ${py + 12}`),
+        pen(`M ${px} ${py + ph - 14} q 6 -4 12 0 t 12 1 t 14 -2 t 14 2 t 14 -1 t 16 0`), pen(star.join(''), .45),
+        pen(`M ${px + 41} ${py + 12} l 1.5 16 l -1 14 M ${px + 41.6} ${py + 18} l -3 1 M ${px + 42} ${py + 22} l -3 1 M ${px + 42.3} ${py + 26} l -3 1 M ${px + 42} ${py + 30} l -3 1 M ${px + 41.8} ${py + 34} l -3 1`, .6),
+        pen(`M ${px + 58} ${py + 30} l -1 4 M ${px + 61} ${py + 29.5} l -1 4 M ${px + 64} ${py + 29.5} l -1 4 M ${px + 67} ${py + 30} l -1 4`, .6));
+    } else s.append(sv('rect', { x: px, y: py, width: pw, height: ph, rx, fill: rock[0] }),
       sv('path', { d: `M ${px} ${py + 18} L ${px + 30} ${py + 8} L ${px + 52} ${py + 22} L ${px + pw} ${py + 6} L ${px + pw} ${py + 46} L ${px} ${py + 52} Z`, fill: rock[1] }),
       sv('path', { d: `M ${px + 40} ${py} L ${px + 58} ${py} L ${px + 62} ${py + ph} L ${px + 44} ${py + ph} Z`, fill: rock[2], opacity: .5 }));
     for (let i = 0; i < 4; i++) {
       const x = px + 14 + i * 18, [c] = B(i);
       const d = `M ${x} ${py + ph - 12} C ${x + 5} ${py + 44} ${x - 5} ${py + 26} ${x + 2} ${py + 8}`;
-      s.append(sv('path', { d, fill: 'none', stroke: '#ffffff', 'stroke-width': 2.6, 'stroke-linecap': 'round' }), sv('path', { d, fill: 'none', stroke: c, 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
+      s.append(sv('path', { d, fill: 'none', stroke: '#ffffff', 'stroke-width': 2.6, 'stroke-linecap': 'round' }), sv('path', { d, fill: 'none', stroke: c, 'stroke-width': o.schema ? .9 : 1.4, 'stroke-linecap': 'round', 'stroke-dasharray': o.schema ? '2.4 1.8' : null }));
       const by = py + ph - 8, n = String(i + 1);
       let mark;
       switch (o.badgeShape) {
@@ -516,6 +528,12 @@ PAGES['topo-theme'] = async function themePage(key) {
           s.append(sv('circle', { cx: lx + 6, cy: y + 4, r: 6, fill: c }), bar(lx + 2.6, y + 3, 6.8, 2.2, t),
             bar(lx + 16, y, 26, 3, o.text), bar(lx + 16, y + 5, lw - 18, 1.6, o.muted), bar(lx + 16, y + 8, lw - 30, 1.6, o.muted));
           break;
+        case 'typed': { // un paragraphe : numéro, nom souligné, texte à la suite
+          const g = y - 2;
+          s.append(sv('rect', { x: lx, y: g, width: 4, height: 2.4, fill: o.text }), sv('rect', { x: lx + 6, y: g + .6, width: 20, height: 1.3, fill: o.text }), sv('rect', { x: lx + 6, y: g + 2.6, width: 20, height: .5, fill: o.text }),
+            ...[[28, lw - 28, 0], [0, lw - 3, 4.2], [0, lw - 9, 8.4], [0, lw - 24, 12.6]].map(([x, w, d]) => sv('rect', { x: lx + x, y: g + .6 + d, width: w, height: 1.2, fill: o.muted, opacity: .8 })));
+          break;
+        }
         default: // classic
           s.append(bar(lx, y, 30, 2.8, o.text), sv('rect', { x: lx + lw - 10, y: y - 1, width: 10, height: 5, rx: 1.4, fill: c }),
             bar(lx, y + 5, lw - 14, 1.6, o.muted), bar(lx, y + 8, lw - 24, 1.6, o.muted), sv('rect', { x: lx, y: y + 12, width: lw, height: .7, fill: c }));
@@ -529,7 +547,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     const base = (meta.variants.find(v => v.name === (F.base || 'default')) || {}).look || {};
     const bands = meta.bands.filter(b => /^[3-8]$/.test(b.key)).map(b => { const e = bandEff(b.key); return [e.bg, e.text]; });
     return { bg: C('background'), text: C('text'), muted: C('muted'), accent: C('accent'), badge: C('badge'), bands, layout,
-      badgeShape: base.badge_shape || 'square', titles: F.pdf.titles, corners: F.pdf.corners, duotone: base.duotone, pattern: base.pattern };
+      badgeShape: base.badge_shape || 'square', titles: F.pdf.titles, corners: F.pdf.corners, duotone: base.duotone, pattern: base.pattern, schema: base.schema };
   }
 
   // liste des voies d'un secteur, dans le PDF et sur la page web (thème : routes.layout)
@@ -538,6 +556,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     trail: [tr('Sentier balisé'), tr('Chaque voie a sa marque peinte, reliée à la suivante par un pointillé.')],
     legend: [tr('Légende de carte'), tr('Pavé de couleur, points jusqu\'à la cotation, profil de la paroi sous la photo.')],
     poster: [tr('Affiche'), tr('La cotation en grand, dans la couleur du niveau.')],
+    typed: [tr('Machine à écrire'), tr('Chaque voie en un paragraphe : numéro, nom souligné, cotation, description, ouvreurs entre parenthèses.')],
   };
   function routesCard() {
     const btns = (meta.route_layouts || Object.keys(ROUTE_LAYOUTS)).map(k => {
@@ -602,6 +621,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     balisage: [tr('Balisage'), tr('Numéros peints comme des marques de sentier, liste des voies en parcours balisé.')],
     relief: [tr('Relief'), tr('Courbes de niveau, couleurs adoucies, profil de la paroi et liste en légende de carte.')],
     affiche: [tr('Affiche'), tr('Photos en deux tons, grand bandeau de titre et son soleil, cotations en grand dans leur couleur.')],
+    schema: [tr('Old school'), tr('La falaise dessinée au trait, comme un topo des années 80 ; voies en tirets, tout à l\'encre noire. Le dessin se fait avec l\'outil Schéma d\'un secteur ; une photo sans dessin reste une photo.')],
   };
   function styleCard() {
     const btns = meta.variants.map(v => {

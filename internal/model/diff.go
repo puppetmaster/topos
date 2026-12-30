@@ -145,9 +145,12 @@ func DiffSector(old, new []byte) (SectorDiff, error) {
 			d.Photos = append(d.Photos, "− "+id)
 			continue
 		}
-		// fichier, légende, crédit, sous-secteur, zoom… : tout sauf les annotations, comptées à part
+		// fichier, légende, crédit, sous-secteur, zoom… : tout sauf les annotations et le schéma, comptés à part
 		x, y := a.Photos[i], *p2
-		x.Annotations, y.Annotations = nil, nil
+		if yamlOf(cleanSchema(x.Schema)) != yamlOf(cleanSchema(y.Schema)) && !slices.Contains(d.Fields, "schéma") {
+			d.Fields = append(d.Fields, "schéma")
+		}
+		x.Annotations, y.Annotations, x.Schema, y.Schema = nil, nil, nil, nil
 		if yamlOf(x) != yamlOf(y) {
 			d.Photos = append(d.Photos, "≠ "+id)
 		}

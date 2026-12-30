@@ -130,7 +130,7 @@ function renderSvg() {
   if (!photo()) { el.ov.replaceChildren(); return; }
   if (S.hideLines) { // H : seuls les tracés, pastilles et cotations disparaissent ; les annotations restent
     const k = 1 / S.view.s, annots = annotsLayer(k);
-    el.ov.replaceChildren(...(annots ? [annots] : []), ...calibMarkers(k));
+    el.ov.replaceChildren(...(annots ? [annots] : []), ...(schemaOn() ? [schemaLayer(k)] : []), ...calibMarkers(k));
     return;
   }
   syncFrom();
@@ -413,6 +413,7 @@ function renderSvg() {
   if (S.startDraw) top.push(...startDrawMarks(k));
   const annots = annotsLayer(k);
   if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
+  if (S.mode === 'schema') { el.ov.replaceChildren(sv('g', { class: 'schroutes' }, ...(annots ? [annots] : []), ...leaders, ...out, ...tags), schemaLayer(k)); return; }
   refreshChoiceThumb();
   const cf = choiceFrameSvg(k); // cadre du zoom de la fiche (voie choisie sélectionnée)
   setKids(el.ov, [...(annots ? [annots] : []), ...ghosts, ...(cf ? [cf] : []), ...leaders, ...out, ...tags, ...top, ...calibMarkers(k)]);

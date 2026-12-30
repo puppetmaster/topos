@@ -65,9 +65,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 	// fichier PDF-prêt : plus grand côté ≤ pdfMaxSide, JPEG pdfQuality. name ne contient
 	// que des identifiants validés (slug de secteur, id de photo).
 	side, quality := imageSize(rc)
-	// name + photoMark : photo de secteur, en deux tons si le style le demande (theme.Look.Duotone)
-	prep := func(src, name string) (string, int, int, error) {
-		name, photo := strings.CutSuffix(name, photoMark)
+	prepAs := func(src, name string, photo bool) (string, int, int, error) {
 		v, err := rc.Cache.Resize(src, pdfWidth(src, side), quality)
 		if err != nil {
 			return "", 0, 0, err
@@ -83,6 +81,21 @@ func BuildData(rc *render.Context) (*Data, error) {
 		written["img/"+name+".jpg"] = true
 		return "img/" + name + ".jpg", v.Width, v.Height, nil
 	}
+	prep := func(src, name string) (string, int, int, error) { return prepAs(src, name, false) }
+	// photo de secteur : en deux tons si le style le demande (theme.Look.Duotone) ; son schéma avec le style « Old school »,
+	// si la falaise est dessinée (render.HasDrawing)
+	photo := func(p *model.Photo, name string) (string, int, int, error) {
+		if !render.HasDrawing(rc, p) {
+			return prepAs(p.Abs, name, true)
+		}
+		svg, w, h := render.Drawing(rc, p)
+		file := "img/" + name + ".svg"
+		if err := safefs.WriteFile(root, file, []byte(svg), 0o644); err != nil {
+			return "", 0, 0, err
+		}
+		written[file] = true
+		return file, w, h, nil
+	}
 
 	haloOn := rc.Theme.Pitches.Halo.Visible()
 	d := &Data{
@@ -91,7 +104,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL, Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
-		RouteLayout: rc.Theme.RouteLayout(), Look: rc.Theme.Look,
+		RouteLayout: rc.Theme.RouteLayout(), ListFont: rc.Theme.Routes.Font, Look: rc.Theme.Look,
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, OpenerStats: []OpenerStat{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
@@ -213,7 +226,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 					key = st.Slug + "-" + s.Slug
 					imgPrefix = key
 				}
-				sh, err := choiceSheets(rc, st, s, key, imgPrefix, prep)
+				sh, err := choiceSheets(rc, st, s, key, imgPrefix, photo)
 				if err != nil {
 					return nil, err
 				}
@@ -233,7 +246,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 			d.Sites = append(d.Sites, *ds0)
 		}
 		for _, s := range st.Sectors {
-			if err := d.sectorData(rc, st, s, kind, chosen, prep); err != nil {
+			if err := d.sectorData(rc, st, s, kind, chosen, photo, prep); err != nil {
 				return nil, err
 			}
 		}
@@ -270,8 +283,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 
 // sectorData : un secteur dans la forme de data.json, ajouté à d.Sectors (et ses voies à d.Index) : présentation,
 // avertissements, histogramme ; photos, illustrations et voies sauf pour la table des secteurs seule (front) ou un
-// autre secteur que celui choisi (chosen). Les polices de ses annotations s'ajoutent à d.annotFonts.
-func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, kind string, chosen *model.Sector, prep func(src, name string) (string, int, int, error)) error {
+// autre secteur que celui choisi (chosen). photo prépare l'image d'une photo, prep celle d'une illustration. Les polices de ses annotations s'ajoutent à d.annotFonts.
+func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, kind string, chosen *model.Sector, photo photoFunc, prep func(src, name string) (string, int, int, error)) error {
 	t := rc.Topo
 	multi := t.MultiSite()
 	if !model.ValidSlug(s.Slug) {
@@ -308,7 +321,8 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 		if !model.ValidID(p.ID) {
 			return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
 		}
-		f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID)+photoMark)
+		name := fmt.Sprintf("%s-%s", imgPrefix, p.ID)
+		f, w, h, err := photo(p, name)
 		if err != nil {
 			return err
 		}
@@ -318,7 +332,7 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 				dp.Zones = append(dp.Zones, PhotoZone{z.Part, z.Rect})
 			}
 		}
-		d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
+		d.annotFonts = append(d.annotFonts, render.AnnotFonts(render.PhotoAnnots(rc, s, p))...)
 		ds.Photos = append(ds.Photos, dp)
 	}
 	for i, il := range s.Illustrations {
@@ -383,15 +397,15 @@ func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, 
 	return ds0, nil
 }
 
-// photoMark : ajouté au nom passé à prep, signale une photo de secteur (traitée selon theme.Look).
-const photoMark = "#photo"
+// photoFunc prépare l'image d'une photo de secteur, sous le nom donné : fichier relatif au PDF et dimensions.
+type photoFunc = func(p *model.Photo, name string) (string, int, int, error)
 
 // pdfPhoto : une photo de secteur dans la forme de data.json : image préparée (f, w × h), annotations et leur
 // légende, tailles de texte, tracés des voies, légende des relais.
 func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
 	t := rc.Topo
 	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: s.EffOverlay(p), Side: p.PDFSide, Lines: []Line{}}
-	dp.Annots = annots(p.Annotations, p.Aspect())
+	dp.Annots = annots(render.PhotoAnnots(rc, s, p), p.Aspect())
 	sc := render.PhotoScales(rc.Theme, p)
 	dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
 	lvs := render.Lines(rc, s, p)

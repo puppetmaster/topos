@@ -2268,7 +2268,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .toolbar > .sharedgrp { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 }
 /* écran de portable : les outils d'une voie choisie passent en icônes (infobulle et nom accessible gardés) */
-@media (min-width: 601px) and (max-width: 1440px) {
+@media (min-width: 601px) and (max-width: 1900px) {
   .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb, .toolbar:has(> .tracegrp:not([hidden])) .btn.tool .lb { display: none; }
 }
 /* Aucun bouton rogné ou poussé hors de vue : la consigne ne prend que la place qui reste, puis les libellés « Aimant »,
@@ -2279,7 +2279,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .toolbar:has(> .ctxacts:not([hidden])):has(> .sharedgrp:not([hidden])) .toolhelp { display: none; }
   .toolbar > .sharedgrp .btn { flex: none; }
 }
-@container stagecol (min-width: 561px) and (max-width: 1240px) {
+@container stagecol (min-width: 561px) and (max-width: 1500px) {
   .toolbar > .ctxacts .magnetbtn .lb, .toolbar > .ctxacts #f-removept .lb, .toolbar > .tracegrp #f-relaymenu .lb, .toolbar > .sharedgrp .btn .lb { display: none; }
   /* point partagé : « Partagé avec … » est dans l'infobulle du bouton, le nom de la voie dans le panneau */
   .toolbar > .ctxacts:not([hidden]) ~ .sharedgrp .sharedtxt, .toolbar:has(> .sharedgrp:not([hidden])) > .ctxroute .ctxname { display: none; }
@@ -2408,4 +2408,54 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
 @media (max-width: 360px) {
   .toolbar .toolgrp .btn.tool, .toolbar .ctxacts .btn, .toolbar .tracegrp .btn { min-width: 34px; }
   .toolbar:has(> .ctxacts:not([hidden])) .ctxroute { display: none; }
+}
+
+/* ----- outil Schéma : le dessin au trait de la falaise (sector-schema.js) ----- */
+#stage.m-schema { cursor: crosshair; }
+.schdraw { position: absolute; inset: 0; pointer-events: none; }
+.schdraw svg { display: block; width: 100%; height: 100%; }
+#stage.sch-trace #world { background: #fff; }
+#stage.sch-trace #world > img:not(.ref) { opacity: .42; }
+#stage.sch-draw #world { background: #fff; }
+#stage.sch-draw #world > img { visibility: hidden; }
+#ov .schroutes, #ov .schroutes * { pointer-events: none !important; }
+#stage.sch-photo #ov .schroutes, #stage.sch-trace #ov .schroutes { opacity: .5; }
+/* dessin seul : les voies à l'encre, en tirets, comme dans le PDF */
+#stage.sch-draw #ov .schroutes :is(path[data-line], .pitchseg, .startline) { stroke: #111 !important; stroke-dasharray: 9 7; vector-effect: non-scaling-stroke; stroke-width: 2.2px; }
+#stage.sch-draw #ov .schroutes path[data-line][stroke="none"] { stroke: none !important; }
+#stage.sch-draw #ov .schroutes :is(.gtag text, .pltag text, .ntag text, .badge text) { fill: #111 !important; stroke: #fff !important; }
+#stage.sch-draw #ov .schroutes .badge rect { stroke: #111 !important; }
+#ov .schhit { fill: none; stroke: transparent; pointer-events: stroke; stroke-linecap: round; cursor: pointer; }
+#ov .schword { fill: #111; stroke: #fff; paint-order: stroke; stroke-linejoin: round; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: all; cursor: pointer; }
+#ov .schsel { fill: none; stroke: #1f7ae0; stroke-opacity: .4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#ov .schselbox { fill: none; stroke: #1f7ae0; pointer-events: none; }
+#ov .schpt { fill: #fff; stroke: #1f7ae0; pointer-events: all; cursor: move; }
+#ov .schlive { fill: none; stroke: #1f7ae0; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#ov .schlayer.ro * { pointer-events: none; }
+/* symboles : une colonne à gauche de la photo ; petit écran : une rangée qui défile, sous la photo */
+.stagewrap.sch { grid-template-columns: auto minmax(0, 1fr); }
+.stagewrap.sch > #stage { grid-column: 2; grid-row: 1; }
+.schbox { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(2, 4.6rem); gap: 2px; align-content: start; padding: var(--s2); overflow-y: auto; background: var(--surface); border-right: 1px solid var(--border); }
+.schtool { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border: 1.5px solid transparent; border-radius: var(--r); background: none; color: var(--fg); font: inherit; font-size: 12px; cursor: pointer; }
+.schtool span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.schico { width: 40px; height: 40px; border-radius: 6px; background: #efece2; }
+.schtool:hover:not(:disabled) { background: var(--surface2); }
+.schtool[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.schtool:disabled { opacity: .45; cursor: default; }
+.schbox[hidden], .schacts[hidden], .schcard[hidden], .schdraw[hidden] { display: none; }
+.schseg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: calc(var(--r) + 2px); background: var(--bg); }
+.toolbar .schseg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.stagewrap > .schacts { position: absolute; z-index: 5; top: var(--s2); right: 56px; display: flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s1); background: var(--surface); border: 1px solid var(--input-border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.stagewrap > .schcard { position: absolute; z-index: 5; bottom: var(--s3); right: var(--s3); max-width: 24rem; padding: var(--s3); background: var(--surface); border: 1px solid var(--input-border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.schcard p { margin: 0 0 var(--s2); font-size: 13px; line-height: 1.45; }
+.schcard .row { display: flex; gap: var(--s2); }
+@media (pointer: coarse) { .stagewrap > .schacts .btn, .toolbar .schseg .btn { min-height: 40px; } }
+@media (max-width: 700px) {
+  .stagewrap.sch { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .stagewrap.sch > #stage { grid-column: 1; }
+  .schbox { grid-row: 2; display: flex; overflow: auto hidden; border-right: 0; border-top: 1px solid var(--border); scrollbar-width: none; }
+  .schtool { flex: 0 0 4.4rem; }
+  .toolbar .toolextra:has(> .schseg) { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .toolbar .toolextra:has(> .schseg) .btn { flex: none; padding: 0 .5rem; }
+  .stagewrap > .schcard { left: var(--s2); right: var(--s2); bottom: auto; top: 52px; max-width: none; }
 }

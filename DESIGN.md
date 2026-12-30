@@ -1149,25 +1149,26 @@ description ; ouvreurs alignés à droite en italique. Les autres dispositions :
 
 ## Styles (variantes embarquées)
 
-Six styles, tous des couches sur le thème par défaut (`themes/<nom>/theme.yaml`, plus `fonts/` et
+Sept styles, tous des couches sur le thème par défaut (`themes/<nom>/theme.yaml`, plus `fonts/` et
 `web/assets/variant.css`), embarqués par `themes/embed.go` : `default` (Classique), `sobre`, `compact`, `balisage`,
-`relief`, `affiche`. Ils changent couleurs, polices et marges comme tout thème, et trois groupes de clés propres :
+`relief`, `affiche`, `schema` (Old school). Ils changent couleurs, polices et marges comme tout thème, et trois groupes de clés propres :
 
 - **`routes.layout`** (`theme.RouteLayouts`, `Theme.RouteLayout()`, `classic` par défaut) : disposition de la liste des
   voies d'un secteur, la même dans le PDF (`route-entry` de `topo.typ`, d'après `data.route_layout`) et sur le site
   (`data-layout` sur `<body>`, règles `[data-layout=…]` de `style.css`) :
   `classic` (ci-dessus) ; `trail` (marque peinte de la couleur du niveau, reliée à la suivante par un pointillé ;
   cotation en étiquette au bout d'un pointillé, ouvreurs en gras à droite) ; `legend` (pavé numéroté, points de conduite jusqu'à la cotation, dans un pavé de même couleur, et **profil de la paroi** sous
-  la photo) ; `poster` (filet entre les voies, cotation en grand dans la couleur du niveau, ouvreurs au bout de la ligne du nom). Les entrées gardent l'ordre de
+  la photo) ; `poster` (filet entre les voies, cotation en grand dans la couleur du niveau, ouvreurs au bout de la ligne du nom) ; `typed` (un paragraphe tapé à la machine : numéro, nom souligné, cotation de la voie,
+  description, ouvreurs entre parenthèses ; police `routes.font`, `data.list_font` et `--font-list`). Les entrées gardent l'ordre de
   `sec.routes` (les illustrations du PDF s'y repèrent) ; le profil est posé dans la première entrée. Classique, Sobre et
-  Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster` ; l'onglet Apparence la change pour tout le topo.
+  Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster`, Old school `typed` ; l'onglet Apparence la change pour tout le topo.
 - **`look`** (`theme.Look`, validé par `Look.validate`) : `badge` (`theme.BadgeShapes` : `square` par défaut, `blaze`
   marque peinte, `ring` anneau, `disc` disque plein ; `Theme.BadgeShape()`) pour les numéros sur les photos (`photo-badge`
   de `topo.typ`, `data-badge` sur `<body>` côté site ; voisines et fermées gardent le carré) ; `pattern: contours`
   (courbes de niveau en fond des pages du PDF, `page-pattern` ; fond SVG de `variant.css` côté site) ; `duotone:
-  [foncé, clair]` (photos des secteurs en deux tons).
+  [foncé, clair]` (photos des secteurs en deux tons) ; `schema: true` (la photo est remplacée par son dessin, voir plus bas).
 - **`pdf.titles`** (`theme.PDFTitleStyles`) : en plus de `rule`, `plain`, `band`, `trail` (marque blanc et rouge des GR
-  avant le titre), `map` (titre à gauche sur un filet), `poster` (bandeau d'accent et son soleil). Côté site, l'équivalent
+  avant le titre), `map` (titre à gauche sur un filet), `poster` (bandeau d'accent et son soleil), `frame` (cadre noir et son ombre). Côté site, l'équivalent
   est dans le `variant.css` de chaque style.
 
 **Profil de la paroi** (`render.Profile`) : une barre par voie tracée de la photo (ni voisine, ni fermée, cotation
@@ -1180,6 +1181,17 @@ décale d'un cran les cotations de deux barres trop proches.
 thème (table de 256 entrées) ; résultat en cache sous une clé sha256 (`duo`, version de l'algorithme, variante source,
 couleurs, qualité), `singleflight` comme les autres variantes. Seules les photos de secteur le prennent : suffixe
 `photoMark` dans la préparation des images du PDF, `builder.photoImages` sur le site ; mêmes couleurs, même rendu.
+
+**Schéma** (`model.SchemaItem`, clé `schema:` d'une photo) : le dessin au trait de la falaise. `internal/schema` le rend
+en SVG aux proportions de la photo (`SVG`), sans hasard : le tremblé de la plume vient des points de chaque trait, et les
+étoiles de la végétation d'un semis commun à tout le dessin, si bien qu'une retouche ne dérange pas le reste. Avec
+`look.schema`, `render.HasDrawing` dit si la photo est dessinée ; `render.Drawing` la remplace alors dans la préparation
+des images du PDF (`photo` de `BuildData`) et sur le site (`builder.photoImages`) : les tracés se posent dessus avec les
+mêmes coordonnées. `render.PhotoAnnots` y ajoute les mots (textes d'annotation, donc aux polices du thème) et le rang des
+relais ; `trimFeet` fait partir les voies de la lisière sans changer le nombre de leurs points. Deux secteurs sur la même
+image partagent le dessin (`Topo.shareSchemas`, `Photo.EffSchema`). `schema.Propose` ébauche la végétation et la crête :
+couleurs réparties en groupes, rocher reconnu à sa clarté et aux voies qui y passent. Éditeur : `sector-schema.js`,
+dessin par `POST /api/schema`, ébauche par `POST …/sector/{slug}/schema/propose` (rien n'est écrit).
 
 **Polices** des styles : instances statiques (Typst ne lit pas les axes variables), familles renommées quand Typst
 retirerait un mot de graisse ou de largeur (« Overpass Balise », « Barlow Relief », « Jost Affiche » ; licences OFL sans

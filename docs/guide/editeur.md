@@ -274,9 +274,30 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   style, le pictogramme ou le type de relais choisi dans la barre s'applique aussi à elle ;
   l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas) ; quitter cet onglet rend l'outil
   Sélection.
+- **Schéma** (`K`) : dessiner la falaise au trait, pour le style Old school (voir plus bas).
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
 deux points ; effacer tout le tracé : menu ⋯ de la barre au-dessus de la photo › Effacer le tracé.
+
+### Dessiner la falaise
+
+L'outil **Schéma** fait de la photo un dessin de vieux topo. Il ne se voit que dans le style
+[Old school](contenu.md#sept-styles) ; les autres styles gardent la photo.
+
+1. **« Proposer la forêt et la crête »** pose une ébauche d'après la photo. Elle est bonne quand les arbres sont verts,
+   moins quand ils sont nus : à corriger.
+2. **Choisissez un symbole, suivez la forme** sur la photo, au doigt, au stylet ou à la souris : crête, forêt, clairière (du
+   rocher entouré d'arbres), trait, vire, dièdre, surplomb, grotte, fissure, bloc. Les zones se referment toutes seules.
+   Deux doigts zooment et déplacent la photo.
+3. **Corrigez** : touchez un élément pour le choisir, puis repassez dessus. Un trait qui en part et y revient remplace la
+   partie longée ; parti d'un bout, il le prolonge. On peut aussi tirer ses points, le **Retourner** (barbes d'un dièdre,
+   bande d'une vire) ou le supprimer.
+4. **Mot** : touchez l'endroit où écrire « vire », « dalle » ou « grande arche ».
+
+Le fond se choisit dans la barre : **Photo**, **Calque** (la photo pâlie) ou **Dessin seul**. Les voies, les relais, les
+cotations et les numéros viennent du topo et n'ont pas à être redessinés ; une voie dont le pied est caché par les arbres
+part de leur lisière. Quand deux secteurs montrent la même photo, elle ne se dessine qu'une fois : l'autre secteur montre
+le dessin et un bouton pour aller le modifier.
 
 ### L'onglet Annotations
 
@@ -574,7 +595,7 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 
 | Raccourci | Action |
 |---|---|
-| `S`, `T`, `R`, `D` | outils Sélection, Tracer, Relais, Annoter |
+| `S`, `T`, `R`, `D`, `K` | outils Sélection, Tracer, Relais, Annoter, Schéma |
 | clic (outil Tracer) | ajouter un point, du pied au sommet |
 | `Maj`+clic (outil Sélection) | insérer un point sur la courbe, sans la déformer |
 | clic droit, `Suppr` | retirer le point survolé ou sélectionné |

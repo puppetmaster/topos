@@ -242,6 +242,7 @@ function zoomBy(f) { const r = el.stage.getBoundingClientRect(); zoomAt(f, r.wid
 
 function setPhoto(id) {
   closeTool(); S.magnet = null; if (AN) { AN.finish(); AN.reset(); }
+  SCH.sel = null; schemaCancel(); el.schDraw.replaceChildren(); SCH.key = '';
   S.photoId = id;
   S.refSel = null; S.align = false; S.calib = null;
   // la voie choisie le reste : sur cette photo, r.line est son tracé ici (null si elle n'y est pas encore tracée) ;
@@ -249,7 +250,7 @@ function setPhoto(id) {
   S.selPt = null; S.hoverPt = null; S.extendEnd = null;
   loadPhoto();
   renderAll();
-  annotPanelSync();
+  annotPanelSync(); syncSchema();
 }
 
 function renderPhotoSel() {
