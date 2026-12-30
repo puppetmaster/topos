@@ -32,6 +32,7 @@ func TestPDFStyles(t *testing.T) {
 		{"default", "", ""},
 		{"sobre", "sobre", ""},
 		{"compact", "compact", ""},
+		{"schema", "schema", ""},
 		{"plain-none", "theme", "pdf: { titles: plain, footer: none, corners: 0, margin: 20 }\n"},
 		{"band-number", "theme", "base: sobre\npdf: { titles: band, footer: number, scale: 1.25 }\n"},
 	} {

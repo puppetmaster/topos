@@ -59,12 +59,12 @@ func newCanvas(aspect float64) *canvas {
 // SVG dessine les éléments (sauf les mots, écrits avec les autres textes de la photo, voir Words) et les sentiers.
 func SVG(items []model.SchemaItem, trails [][][2]float64, aspect float64, o Options) string {
 	c := newCanvas(aspect)
-	fmt.Fprintf(c, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%s" height="%s"><defs><clipPath id="c"><rect width="%s" height="%s"/></clipPath></defs>`,
+	fmt.Fprintf(c, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%s" height="%s"><defs><clipPath id="schclip"><rect width="%s" height="%s"/></clipPath></defs>`,
 		num(c.w), num(c.h), num(c.w), num(c.h), num(c.w), num(c.h))
 	if o.Paper != "" {
 		fmt.Fprintf(c, `<rect width="%s" height="%s" fill="%s"/>`, num(c.w), num(c.h), o.Paper)
 	}
-	fmt.Fprintf(c, `<g clip-path="url(#c)" fill="none" stroke="%s" stroke-linecap="round" stroke-linejoin="round">`, ink)
+	fmt.Fprintf(c, `<g clip-path="url(#schclip)" fill="none" stroke="%s" stroke-linecap="round" stroke-linejoin="round">`, ink)
 	c.forests(items, o)
 	for _, t := range trails {
 		c.trail(t)

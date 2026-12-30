@@ -517,8 +517,8 @@ func crests(sky, veg *grid, w, h int) []model.SchemaItem {
 		start := -1
 		for i, q := range l.p {
 			nn := normal(l.p, i)
-			rock := q.X > 2 && q.Y > 2 && q.X < float64(w-3) && q.Y < float64(h-3)
-			for _, k := range []float64{-3.5, 3.5} { // de l'autre côté du ciel : pas d'arbre
+			rock := q.X > 4 && q.Y > 4 && q.X < float64(w-5) && q.Y < float64(h-5) // le cadre de la photo n'est pas une crête
+			for _, k := range []float64{-3.5, 3.5} {                               // de l'autre côté du ciel : pas d'arbre
 				x, y := int(q.X+nn.X*k), int(q.Y+nn.Y*k)
 				rock = rock && !(sky.at(x, y) == 0 && veg.at(x, y) > 0.4)
 			}

@@ -15,8 +15,8 @@ function syncMode() {
   if (S.mode !== 'draw') el.magnetSlot.replaceChildren(el.magnetBtn);
   el.magnetBtn.setAttribute('aria-pressed', String(!!S.magnetOn));
   el.chainBtn.setAttribute('aria-pressed', String(!!S.chain));
-  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : []).filter(Boolean));
-  syncAnnotBox();
+  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : schemaOn() ? schemaExtra() : []).filter(Boolean));
+  syncAnnotBox(); syncSchema();
   updateHint(); syncField(); syncMini();
 }
 
@@ -102,6 +102,7 @@ function setMode(m, keep) {
   dropLonePoint();
   if (S.mode === 'draw') squashDraw();
   if (S.mode === 'annot' && AN) { AN.finish(); AN.reset(); }
+  SCH.sel = null; schemaCancel();
   S.drawnNew = null; S.chainDone = null; S.startDraw = null;
   const r = selRoute();
   if (m === 'draw' && !keep && r && r.line && r.line.points.length >= 2) { S.sel = null; S.selPt = null; S.selPts = []; renderList(); }
@@ -110,7 +111,7 @@ function setMode(m, keep) {
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();
   // téléphone : tracer demande toute la photo ; sans voie choisie, l'outil Sélection revient à la liste
-  if (phone() && (m === 'draw' || m === 'belay')) setSheet('ferme'); else if (m === 'select') phoneHome();
+  if (phone() && (m === 'draw' || m === 'belay' || m === 'schema')) setSheet('ferme'); else if (m === 'select') phoneHome();
   if (m === 'annot') showTab('annots'); else if (S.tab === 'annots') showTab('routes'); // après S.mode : showTab('annots') choisit l'outil
 }
 

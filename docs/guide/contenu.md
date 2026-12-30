@@ -340,7 +340,7 @@ Codeberg Pages).
 Un thème décide de l'allure du PDF et de la page web : polices, couleurs, marges, coins des photos. Le plus simple est
 de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md#apparence)).
 
-### Six styles
+### Sept styles
 
 | Style | Nom | Allure |
 |---|---|---|
@@ -350,11 +350,16 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 | Balisage | `balisage` | pierre claire et rouge des marques de sentier, titres Overpass précédés de la marque blanc et rouge des GR ; chaque voie a sa marque peinte, sur la photo comme dans la liste |
 | Relief | `relief` | papier de carte et courbes de niveau en fond, couleurs adoucies, titres Barlow et texte Source Serif ; voies en légende de carte et profil de la paroi sous la photo |
 | Affiche | `affiche` | bleu nuit, crème et soleil d'une affiche de voyage des années 30, titres Jost ; titre en grand bandeau, photo en deux tons, cotations en grand dans la couleur du niveau |
+| Old school | `schema` | topo des années 80 : la falaise dessinée au trait à la place de la photo, voies en tirets, tout à l'encre noire, titres dans un cadre |
 
 Chaque style vaut pour le PDF et pour la page web (polices, couleurs ; Balisage, Relief et Affiche changent aussi le
 fond et le texte du site, en clair comme en sombre, la forme des numéros sur la photo et la liste des voies).
 
-Un niveau garde la même couleur dans tous les styles : 5 vert, 6 bleu, 7 orange, 8 bordeaux, 9 violet ; seul le ton change
+**Old school** montre vos dessins : on dessine chaque falaise une fois, avec l'outil [Schéma](editeur.md#dessiner-la-falaise) de
+l'éditeur. Une photo pas encore dessinée reste une photo, et les dessins ne se voient dans aucun autre style : on peut
+donc les préparer sans rien changer au topo publié.
+
+Un niveau garde la même couleur dans tous les styles (Old school, tout en noir, à part) : 5 vert, 6 bleu, 7 orange, 8 bordeaux, 9 violet ; seul le ton change
 (vif, peinture, adouci, passé). Pour d'autres couleurs, voir l'onglet Apparence.
 
 ### Liste des voies
@@ -369,7 +374,7 @@ routes:
 
 | Disposition | Nom | Allure | Style qui la prend |
 |---|---|---|---|
-| Classique | `classic` | nom et cotation sur une ligne, description dessous, filet de la couleur du niveau | Classique, Sobre, Compact |
+| Classique | `classic` | nom et cotation sur une ligne, description dessous, filet de la couleur du niveau | Classique, Sobre, Compact, Old school |
 | Sentier balisé | `trail` | chaque voie a sa marque peinte de la couleur de son niveau, reliée à la suivante par un pointillé, comme un sentier | Balisage |
 | Légende de carte | `legend` | pavé numéroté de la couleur du niveau, points de conduite jusqu'à la cotation ; sous la photo, le profil de la paroi (une barre au pied de chaque voie, plus haute quand la voie est plus dure) | Relief |
 | Affiche | `poster` | un filet entre les voies, la cotation en grand dans la couleur du niveau | Affiche |
@@ -417,7 +422,7 @@ pdf:
   scale: 0.9         # échelle des textes et des espacements (0,8 à 1,25)
   margin: 10         # marges, en mm (6 à 25)
   corners: 0         # coins des photos, en mm (0 : carrés ; 8 au plus)
-  titles: band       # rule (filets) | plain (texte seul) | band (bandeau) | trail (marque GR) | map (filet de carte) | poster (bandeau et soleil)
+  titles: band       # rule (filets) | plain (texte seul) | band (bandeau) | trail (marque GR) | map (filet de carte) | poster (bandeau et soleil) | frame (cadre noir)
   footer: number     # pages (« 6 / 37 ») | number (« 6 ») | none
 look:
   badge: ring        # numéros sur la photo : square (carré) | blaze (marque peinte) | ring (anneau) | disc (disque plein)

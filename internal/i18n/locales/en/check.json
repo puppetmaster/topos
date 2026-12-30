@@ -558,5 +558,15 @@
   "thème : look.duotone : couleur %q invalide (#rrggbb)": "theme: look.duotone: invalid colour %q (#rrggbb)",
   "pointe %q invalide (tracé fléché : %s)": "invalid arrowhead %q (arrow path: %s)",
   "weather demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "weather requires “format: %d” (add the line at the top of the file; the editor writes it for you)",
-  "weather : aucun site n'a de position, la météo ne s'affichera nulle part": "weather: no site has a location, the weather will not show anywhere"
+  "weather : aucun site n'a de position, la météo ne s'affichera nulle part": "weather: no site has a location, the weather will not show anywhere",
+  "le schéma d'une photo (schema) demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "a photo drawing (schema) requires “format: %d” (add the line at the top of the file; the editor writes it by itself)",
+  "mot sans position (at)": "word without a position (at)",
+  "%s : %d points au moins": "%s: at least %d points",
+  "type %q inconnu (%s)": "unknown type %q (%s)",
+  "un mot n'a ni points ni côté": "a word has neither points nor a side",
+  "mot vide ou trop long (%d caractères au plus)": "word empty or too long (at most %d characters)",
+  "%s : pas de côté (flip)": "%s: no side (flip)",
+  "schéma, élément %d : %w": "drawing, item %d: %w",
+  "schéma : trop d'éléments (%d au plus)": "drawing: too many items (at most %d)",
+  "position, texte, taille et rotation : mot seulement": "position, text, size and rotation: words only"
 }

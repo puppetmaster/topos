@@ -88,7 +88,7 @@ func TestDefaultThemeBands(t *testing.T) {
 }
 
 // Un niveau a la même couleur dans tous les styles embarqués : seul le ton change (même teinte à 25° près), et le texte
-// reste lisible (WCAG AA).
+// reste lisible (WCAG AA). « Old school » est à l'encre noire : ses niveaux n'ont pas de couleur.
 func TestVariantBandsStandard(t *testing.T) {
 	hue := func(h string) float64 {
 		r, g, b := parseHex(h)
@@ -105,7 +105,7 @@ func TestVariantBandsStandard(t *testing.T) {
 		}
 		for _, b := range []string{"2", "3", "4", "5", "6", "7", "8", "9"} {
 			c := th.BandColor(b)
-			if d := math.Abs(hue(c) - hue(def.BandColor(b))); min(d, 360-d) > 25 {
+			if d := math.Abs(hue(c) - hue(def.BandColor(b))); min(d, 360-d) > 25 && !th.Look.Schema {
 				t.Errorf("%s, bande %s : %s n'est pas la couleur standard %s (%.0f° d'écart)", v.Name, b, c, def.BandColor(b), min(d, 360-d))
 			}
 			if r := contrastRatio(c, th.BandText(b)); r < 4.5 {

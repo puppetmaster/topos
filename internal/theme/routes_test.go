@@ -60,7 +60,7 @@ func TestVariantsOrderAndLook(t *testing.T) {
 			t.Errorf("%s : vignette incomplète %+v", v.Name, v.Look)
 		}
 	}
-	if got := strings.Join(names, " "); got != "default sobre compact balisage relief affiche" {
+	if got := strings.Join(names, " "); got != "default sobre compact balisage relief affiche schema" {
 		t.Errorf("ordre : %q", got)
 	}
 	for _, v := range Variants() {

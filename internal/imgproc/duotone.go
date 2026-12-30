@@ -89,3 +89,12 @@ func parseHex(s string) (color.RGBA, error) {
 	}
 	return color.RGBA{R: uint8(n >> 16), G: uint8(n >> 8), B: uint8(n), A: 255}, nil //nolint:gosec // octets d'un nombre sur 24 bits
 }
+
+// Image lit la variante v dans le cache.
+func (c *Cache) Image(v Variant) (image.Image, error) {
+	root, err := c.open()
+	if err != nil {
+		return nil, err
+	}
+	return readJPEG(root, filepath.Base(v.Path))
+}
