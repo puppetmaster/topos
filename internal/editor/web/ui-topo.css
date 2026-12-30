@@ -6,7 +6,7 @@
   --bg: #f0e6ce; --surface: #f0e6ce; --surface2: #e4d8bb; --fg: #201c18; --muted: #5e5344; --border: #b9ab8c; --input-border: #201c18;
   --link: #201c18; --accent: #201c18; --accent-fg: #f0e6ce; --accent-soft: transparent; --focus: #b52d1a; --err: #b52d1a;
   --danger: #b52d1a; --ok: #201c18; --warn: #b52d1a; --on-danger: #f0e6ce; --on-warn: #f0e6ce;
-  --stage: #201c18; --halo: #f0e6ce;
+  --stage: #e4d8bb; --halo: #f0e6ce;
   --lv-topo: #2c5876; --lv-site: #525d24; --lv-sector: #7d4f0c;
   --shadow: none; --radius: 0; --r: 0; --r-sm: 0;
   --font-title: "Besley", Georgia, serif; --font-body: "Besley", Georgia, serif;
