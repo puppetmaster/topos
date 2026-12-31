@@ -59,7 +59,7 @@ function setField(on) {
   el.fieldHead.hidden = el.fieldCard.hidden = !on;
   fieldKey = '';
   if (on) { el.fieldTitle.textContent = S.name; if (S.sel != null) deselect(); renderField(); }
-  placeTitle();
+  placeTitle(); placeToolbar(); applySheet();
   if (!on) phoneHome();
 }
 

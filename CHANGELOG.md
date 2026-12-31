@@ -9,6 +9,19 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur de secteur, simplifié : deux boutons au-dessus de la photo, **Nouvelle voie** et **+ Ajouter** (sentier, flèche,
+  texte, zone interdite, symboles, photo, voie sans tracé, voie voisine), au lieu des cinq outils. Les réglages d'une voie ou
+  d'un point n'apparaissent que lorsqu'ils sont choisis ; Aimant, Simplifier et les départs sont dans le menu ⋯ de la voie.
+  Sur téléphone, ces boutons sont sous le pouce, en tête de la liste.
+- Éditeur de secteur : plus d'onglets à droite, la liste des voies seule. Infos, photos, mise en page du PDF, saisie rapide,
+  renumérotation et zones sont dans le menu ⋯ de l'en-tête. Le champ de recherche n'apparaît qu'à partir de neuf voies.
+- Éditeur de secteur : cliquer une annotation l'ouvre directement ; « ✓ Terminé » revient aux voies. Les raccourcis clavier
+  ne changent pas.
+
+### Corrigé
+- Éditeur, dessin de la falaise au doigt : la fenêtre « Écrire un mot » pouvait perdre le curseur ou se refermer aussitôt.
+
 ## [0.34.4] - 2026-12-31
 
 ### Corrigé

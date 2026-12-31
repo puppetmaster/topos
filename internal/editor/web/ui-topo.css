@@ -41,7 +41,7 @@ h1:is(:root[data-ui="topo"] *) { font-weight: 800; letter-spacing: -.01em; }
 /* en-tête : le double filet du pied de la falaise */
 :root[data-ui="topo"] .appbar { border-bottom: 3px double var(--fg); }
 :root[data-ui="topo"] .apphead .brand { font-weight: 800; }
-:root[data-ui="topo"] :is(.zt.on, .tab[aria-selected="true"]) { border-bottom-width: 2px; }
+:root[data-ui="topo"] .zt.on { border-bottom-width: 2px; }
 
 /* cartes : des planches légendées, sans cadre ; un filet fin sous la légende */
 :root[data-ui="topo"] .cardwrap { border: 0; border-bottom: 1px solid var(--input-border); }

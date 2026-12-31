@@ -55,31 +55,26 @@ function relayMenuItems() {
     '-', { label: tr('Poser ou retirer un relais…'), note: tr('outil Relais, puis clic sur un point'), onclick: () => setMode('belay') }];
 }
 
-// barre des outils du tracé (el.traceGrp) : visible quand la voie choisie est tracée sur la photo affichée, hors
-// panneau d'outil, calage et alignement. Le menu « Relais de la voie » (icône et texte, pour ne pas le confondre avec l'outil
-// Relais) prend le type du relais du point choisi ; son infobulle le nomme, à défaut leur nombre. Masqué avec l'outil Relais.
+// relais et menu ⋯ du tracé (el.traceGrp) : sans outil en cours, quand la voie choisie est tracée sur la photo affichée,
+// hors panneau d'outil, calage et alignement. Le menu Relais prend le type du relais du point choisi ; son infobulle le
+// nomme, à défaut leur nombre.
 function syncBelayBox() {
   const g = el.traceGrp;
   if (!g) return;
   const r = selRoute(), l = r && r.line;
-  const on = !!(r && !r.ext && l && l.photo === S.photoId && l.points.length >= 2 && photo() && !S.hideLines && !S.tool && !S.align && !S.calib);
+  const on = !!(r && !r.ext && l && l.photo === S.photoId && l.points.length >= 2 && photo() && !S.hideLines && !S.tool && !S.align && !S.calib && !S.startDraw && S.mode === 'select');
+  syncToolbar();
   g.hidden = !on;
   if (!on) return;
-  // outil Relais actif : son menu « Type » règle déjà le relais du point choisi ; pas deux menus de type côte à côte
-  el.relayMenu.hidden = S.mode === 'belay';
   const rel = relayList(l), cur = rel.find(b => b.at === S.selPt);
   const key = [r.id, S.selPt, rel.map(b => b.at + '=' + b.t).join(','), S.belayDefault].join(':');
   if (el.relayMenu.dataset.key !== key) {
     el.relayMenu.dataset.key = key;
     const lab = cur ? cur.name + ' : ' + (cur.t ? belayLabel(cur.t) : tr('par défaut')) : rel.length > 1 ? tr('{0} relais', rel.length) : tr('1 relais');
-    el.relayMenu.replaceChildren(belayIco(cur ? cur.t : ''), h('span', { class: 'lb' }, tr('Relais de la voie')), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+    el.relayMenu.replaceChildren(belayIco(cur ? cur.t : ''), h('span', { class: 'lb' }, tr('Relais')), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
     el.relayMenu.setAttribute('aria-label', tr('Relais de la voie — ') + lab);
     el.relayMenu.title = tr('Relais de la voie (') + lab + tr(') : type de chaque relais. Point choisi : B relais oui/non, Maj+B type suivant');
     el.relayMenu.classList.toggle('cur', !!cur);
-  }
-  for (const it of traceItems(r)) {
-    const b = { [tr('Simplifier…')]: el.simplifyBtn, [tr('Départ commun…')]: el.commonBtn, [tr('+ Autre départ')]: el.startBtn }[it.label];
-    if (b) { b.title = it.label.replace('…', '').replace('+ ', '') + (it.note ? ' : ' + it.note : ''); b.classList.toggle('soft', !!it.disabled); }
   }
 }
 

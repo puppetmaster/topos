@@ -6,18 +6,80 @@
 
 function syncMode() {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
-  for (const t of TOOLS) { const b = el.toolBtns[t.id]; b.setAttribute('aria-pressed', String(S.mode === t.id)); b.disabled = !photo(); }
   for (const [m, c] of Object.entries(cursorOf)) el.stage.classList.toggle(c, S.mode === m || (m === 'draw' && !!S.startDraw));
   el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? tr('Posez au moins 2 points (pied, puis sommet)') : tr('Terminer le tracé (Entrée)');
   const t = S.belayPick || S.belayDefault;
   el.belayMenu.replaceChildren(belayIco(t), h('span', null, tr('Type : ') + belayLabel(t) + ' ▾'));
-  // Aimant : avec Tracer (après Terminer), sinon avec les actions du tracé de la voie choisie
-  if (S.mode !== 'draw') el.magnetSlot.replaceChildren(el.magnetBtn);
-  el.magnetBtn.setAttribute('aria-pressed', String(!!S.magnetOn));
-  el.chainBtn.setAttribute('aria-pressed', String(!!S.chain));
-  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : schemaOn() ? schemaExtra() : []).filter(Boolean));
-  syncAnnotBox(); syncSchema();
+  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.dropPtBtn : null, n >= 2 ? el.finishBtn : null, el.drawMoreBox] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : schemaOn() ? schemaExtra() : []).filter(Boolean));
+  syncNarrow(); syncAnnotBox(); syncSchema();
   updateHint(); syncField(); syncMini();
+}
+
+// La barre de la photo suit le moment : « Nouvelle voie » et « Ajouter » quand aucun outil n'est en cours ; « Terminé »
+// (ou « Annuler », tant que rien n'est tracé) dans un outil. La voie choisie : syncCtxBar et syncBelayBox.
+let barKey = '';
+function syncToolbar() {
+  const r = selRoute(), n = r && r.line ? r.line.points.length : 0, busy = !!(S.tool || S.align || S.calib);
+  const idle = S.mode === 'select' && !S.startDraw && !busy, again = !!r && n < 2;
+  const exit = busy ? '' : S.startDraw || (S.mode === 'draw' && n < 2 && !S.chain) ? tr('Annuler') : S.mode === 'draw' ? (n < 2 ? tr('Arrêter') : '') : S.mode === 'select' ? '' : tr('✓ Terminé');
+  const key = [idle, r ? r.id : '', again, exit, !!photo()].join('|');
+  if (key === barKey) return;
+  barKey = key;
+  el.newBtn.hidden = !idle; el.newBtn.disabled = !photo();
+  el.newBtn.classList.toggle('primary', !r || again);
+  el.newBtn.textContent = again ? tr('Tracer cette voie') : tr('Nouvelle voie');
+  el.newBtn.title = again ? tr('Tracer la voie choisie, du pied au sommet (T)') : tr('Tracer une nouvelle voie, du pied au sommet (T)');
+  el.addBox.hidden = !idle || !!r; el.toListBtn.hidden = !idle || !r;
+  el.exitBtn.hidden = !exit; el.exitBtn.textContent = exit;
+  el.exitBtn.classList.toggle('primary', exit === tr('✓ Terminé'));
+  el.exitBtn.title = exit === tr('✓ Terminé') ? tr('Quitter l\'outil et revenir aux voies (Échap)') : tr('Abandonner (Échap)');
+}
+// « Terminé » / « Annuler » : la même sortie qu'Échap, au doigt
+function exitMode() {
+  if (S.startDraw) cancelStart(); else if (S.mode === 'draw') finishDraw(true); else setMode('select');
+}
+
+// Menu « + Ajouter » : tout ce qui n'est pas une voie à tracer. Une annotation choisie ici ouvre l'outil Annoter, prêt à
+// la poser, sans ses autres choix (S.annotLean) : la boîte à outils complète reste à un clic.
+function addItems() {
+  const has = !!photo(), n = has ? annotList().length : 0;
+  const an = (label, icon, kind, key, v) => ({ label, icon: annotIcon(icon), disabled: !has, onclick: () => addAnnot(kind, key, v) });
+  return [
+    { row: [an(tr('Sentier'), { kind: 'path', style: 'sentier' }, 'path', 'style', 'sentier'), an(tr('Flèche'), { kind: 'path', style: 'fleche' }, 'path', 'style', 'fleche'), an(tr('Texte'), { kind: 'text' }, 'text')] },
+    { row: [an(tr('Zone interdite'), { kind: 'zone' }, 'zone', 'fill', 'hachures'), an(tr('Danger'), { kind: 'picto', picto: 'danger' }, 'picto', 'picto', 'danger'), an(tr('Arbre'), { kind: 'picto', picto: 'feuillu' }, 'picto', 'picto', 'feuillu')] },
+    { label: tr('Tous les symboles…'), disabled: !has, onclick: () => openAnnot(true) },
+    ...(n ? [{ label: tr('Annotations de la photo ({0})', n), note: tr('les choisir, les ranger, les modifier'), onclick: () => { openAnnot(false); if (phone() && !S.fs) setSheet('apercu'); } }] : []),
+    '-',
+    { label: tr('Photo…'), onclick: () => el.upload.click() },
+    { label: tr('Voie sans tracé'), note: tr('à tracer plus tard'), onclick: () => addRoute() },
+    ...((S.neighbors || []).some(x => x.routes.length) ? [{ label: tr('Voie d\'un secteur voisin…'), onclick: () => pickBorder() }] : []),
+    { label: tr('Dessin de la falaise…'), note: tr('au trait, pour le style « 1955 »'), disabled: !has, onclick: () => setMode('schema') },
+  ];
+}
+function openAnnot(box) {
+  S.annotLean = true; S.annotBox = box;
+  if (S.mode === 'annot') syncMode(); else setMode('annot');
+}
+function addAnnot(kind, key, v) {
+  openAnnot(false);
+  const C = annotC();
+  if (key) C[key] = v;
+  delete C.preset[kind]; C.setKind(kind);
+}
+// annotation touchée sur la photo, sans outil : l'outil Annoter s'ouvre sur elle, ses réglages dans le panneau
+function editAnnot(i) {
+  openAnnot(false); annotC().select(i);
+  if (phone() && !S.fs) setSheet('apercu');
+}
+
+// menu ⋯ de l'outil Tracer : ses réglages, retenus d'une visite à l'autre
+function drawItems() {
+  const r = selRoute();
+  return [
+    { label: tr('Aimant'), note: tr('un point posé près d\'un nœud voisin s\'y accroche'), checked: !!S.magnetOn, onclick: () => toggleMagnet() },
+    { label: tr('À la chaîne'), note: tr('après chaque tracé, passer à la voie suivante'), checked: !!S.chain, onclick: () => toggleChain() },
+    ...(r && r.line ? ['-', { label: tr('Recommencer le tracé'), note: tr('efface celui de cette voie'), onclick: () => restartLine() }] : []),
+  ];
 }
 
 // ----- boîte à outils flottante de l'outil Annoter (contenu : C.palette, annot.js) -----
@@ -45,6 +107,8 @@ function syncAnnotBox() {
   if (el.annotBox.ctl !== C) { el.annotBox.ctl = C; el.annotBox.pal = C.palette(); el.annotBox.lastElementChild.replaceWith(el.annotBox.pal.node); } else el.annotBox.pal.sync();
   placeAnnotBox();
 }
+// la rangée des choix d'Annoter ne tient pas, ou l'annotation est déjà choisie dans « Ajouter » (edit.css)
+const syncNarrow = () => el.toolbar.classList.toggle('narrow', !!S.annotLean || el.stage.clientWidth < 640);
 // place (pixels, dans le cadre de la photo) : toujours entière à l'écran, quelle que soit la taille de la fenêtre
 function placeAnnotBox(p) {
   const b = el.annotBox, w = b.parentElement;
@@ -77,7 +141,7 @@ function initAnnotBox() {
   // reprend l'état de cette taille, au lieu de rester ouverte sur une photo qu'elle cache
   let small = annotBoxSmall();
   new ResizeObserver(() => {
-    el.toolbar.classList.toggle('narrow', el.stage.clientWidth < 640); // la rangée des choix d'Annoter ne tient pas (edit.css)
+    syncNarrow();
     if (small !== annotBoxSmall()) { small = !small; S.annotBox = null; if (S.mode === 'annot') syncMode(); }
     placeAnnotBox();
   }).observe(el.annotBox.parentElement);
@@ -102,6 +166,7 @@ function setMode(m, keep) {
   dropLonePoint();
   if (S.mode === 'draw') squashDraw();
   if (S.mode === 'annot' && AN) { AN.finish(); AN.reset(); }
+  if (S.mode === 'annot' && S.annotLean) { S.annotLean = false; S.annotBox = null; }
   SCH.sel = null; schemaCancel();
   S.drawnNew = null; S.chainDone = null; S.startDraw = null;
   const r = selRoute();
@@ -111,7 +176,7 @@ function setMode(m, keep) {
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();
   // téléphone : tracer demande toute la photo ; sans voie choisie, l'outil Sélection revient à la liste
-  if (phone() && (m === 'draw' || m === 'belay' || m === 'schema')) setSheet('ferme'); else if (m === 'select') phoneHome();
+  if (phone() && m !== 'select') setSheet('ferme'); else if (m === 'select') phoneHome();
   if (m === 'annot') showTab('annots'); else if (S.tab === 'annots') showTab('routes'); // après S.mode : showTab('annots') choisit l'outil
 }
 
@@ -204,6 +269,7 @@ function finishDraw(force) {
   if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
   setMode('select');
   const joined = n >= 2 && !r.line.join && autoJoin(r, ptKey(r.line.points[n - 1])); // fini sur un point d'une autre voie : il la rejoint
+  if (phone() && !S.fs) { S.selPts = []; renderSvg(); } // le sommet n'est plus choisi : la barre propose la voie suivante
   if (!fresh) { if (n >= 2 && !joined) toast(tr('Tracé terminé (Ctrl+Z pour le défaire)')); return; }
   focusField($('#f-name'));
   const sug = placeNum(r);
@@ -269,7 +335,7 @@ function belayClick(i) {
 function removeSelPts() {
   const r = selRoute(), l = r && r.line, idx = l ? S.selPts.filter(i => l.points[i]) : [];
   if (!idx.length) return;
-  if (l.points.length - idx.length < 2) return toast(tr('Une voie garde au moins 2 points. Pour effacer tout le tracé : barre au-dessus de la photo, menu ⋯ › Effacer le tracé.'), 'warn');
+  if (l.points.length - idx.length < 2) return toast(tr('Une voie garde au moins 2 points. Pour effacer tout le tracé : menu ⋯ de la voie, à côté de Relais › Effacer le tracé.'), 'warn');
   if (idx.length > 1) deleteSelection(); else deletePoint(idx[0]);
 }
 
@@ -291,23 +357,13 @@ function traceItems(r) {
   ];
 }
 
-// téléphone : la barre tient sur l'écran sans défiler ; ce qui n'y a pas sa place est en tête du menu ⋯
-function phoneTraceItems() {
-  if (!phone()) return [];
+// en tête du menu ⋯ du tracé : l'aimant et, sur téléphone, ce qui n'a pas sa place dans la barre
+function barItems() {
   return [
-    ...(!el.ctxActs.hidden && !el.extendBtn.hidden ? [{ label: el.extendBtn.textContent, onclick: () => startExtend(el.extendBtn.dataset.end) }] : []),
-    ...(!el.sharedGrp.hidden ? [{ label: tr('Déplacer ensemble'), note: el.sharedTxt.textContent, checked: el.togetherBtn.getAttribute('aria-pressed') === 'true', onclick: () => toggleTogether() }] : []),
+    ...(phone() && !el.ctxActs.hidden && !el.extendBtn.hidden ? [{ label: el.extendBtn.textContent, onclick: () => startExtend(el.extendBtn.dataset.end) }] : []),
+    ...(phone() && !el.sharedGrp.hidden ? [{ label: tr('Déplacer ensemble'), note: el.sharedTxt.textContent, checked: el.togetherBtn.getAttribute('aria-pressed') === 'true', onclick: () => toggleTogether() }] : []),
     { label: tr('Aimant'), note: tr('un point posé près d\'un nœud voisin s\'y accroche'), checked: !!S.magnetOn, onclick: () => toggleMagnet() },
   ];
-}
-
-// actions du tracé en icônes dans la barre (les autres : son menu ⋯) ; une action indisponible dit pourquoi
-const TRACE_ICONS = [tr('Simplifier…'), tr('Départ commun…'), tr('+ Autre départ')];
-function runTraceItem(label) {
-  const it = traceItems(selRoute()).find(x => x.label === label);
-  if (!it) return;
-  if (it.disabled) return toast(label.replace('…', '').replace('+ ', '') + ' : ' + (it.note || 'indisponible'));
-  it.onclick();
 }
 
 // Le menu ⋯ de la voie, en tête de sa fiche (ordinateur, tablette, téléphone) : la voie dans la liste (ajouter après,

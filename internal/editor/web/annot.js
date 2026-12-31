@@ -203,6 +203,7 @@ function annotTextBox(a, W, H, k) {
 // annotation masquée, _hid, n'est pas dessinée).
 function annotLayer(list, W, H, k, opt) {
   opt = opt || {};
+  const pick = opt.edit || opt.pick; // pick : les annotations reçoivent les clics, sans les poignées de l'édition
   const g = sv('g', { class: 'annots' }), marks = [];
   const lw = Math.max(2, 0.0035 * W);
   // un motif hachuré par couleur de zone
@@ -219,14 +220,14 @@ function annotLayer(list, W, H, k, opt) {
   const sels = opt.sels || (opt.sel != null ? [opt.sel] : []);
   (list || []).forEach((a, i) => {
     if (opt.edit && a._hid) return;
-    const isSel = sels.includes(i), data = opt.edit && !a.locked ? { 'data-an': i } : {};
+    const isSel = sels.includes(i), data = pick && !a.locked ? { 'data-an': i } : {};
     const px = p => [p[0] * W, p[1] * H];
     if (a.kind === 'path' && a.points && a.points.length) {
       const segs = annotSmooth(a.points.map(px)), st = a.style || 'sentier', col = annotColor(a);
       const d = segs.length ? annotD(segs) : `M${px(a.points[0]).join(' ')}`;
       const w = (st === 'sentier' ? lw : st === 'linkup' ? lw * 1.5 : lw * 1.15) * (a.size || 1);
       const dash = st === 'sentier' ? `${w * 2.6} ${w * 2}` : st === 'limite' ? `${w * 3.6} ${w * 2}` : st === 'rappel' ? `${w * 4} ${w * 1.6} ${w * 0.6} ${w * 1.6}` : st === 'linkup' ? `0.1 ${w * 2.1}` : null;
-      if (opt.edit && !a.locked) g.append(sv('path', { ...data, d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * k, 'stroke-linecap': 'round', class: 'an-hit' }));
+      if (pick && !a.locked) g.append(sv('path', { ...data, d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * k, 'stroke-linecap': 'round', class: 'an-hit' }));
       if (isSel) g.append(sv('path', { d, fill: 'none', stroke: '#2b7cff', 'stroke-opacity': 0.45, 'stroke-width': w * 2.1 + 8 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
       // tracé fléché : le trait finit sous la pointe ; liserés blancs des pointes sous le trait
       const hd = ANNOT_HEADS.includes(st) && segs.length ? annotHeads(segs, st, a.head || 'effilee', w) : null, ld = hd ? annotD(hd.segs) : d;
@@ -251,7 +252,7 @@ function annotLayer(list, W, H, k, opt) {
         sv('path', { ...data, d, fill: a.points.length < 3 || a.fill === 'contour' ? 'none' : a.fill === 'teinte' ? annotColor(a) : hatch(annotColor(a)), 'fill-opacity': a.fill === 'teinte' ? 0.28 : 1,
           stroke: annotColor(a), 'stroke-width': lw * 0.9, 'stroke-dasharray': `${lw * 3} ${lw * 1.8}`, 'stroke-linejoin': 'round' }));
       // une zone sans remplissage se choisit aussi par son intérieur
-      if (opt.edit && !a.locked && a.fill === 'contour' && a.points.length >= 3) g.append(sv('path', { ...data, d, fill: 'transparent', stroke: 'none', class: 'an-hit' }));
+      if (pick && !a.locked && a.fill === 'contour' && a.points.length >= 3) g.append(sv('path', { ...data, d, fill: 'transparent', stroke: 'none', class: 'an-hit' }));
     } else if (a.kind === 'picto' && a.at) {
       const d = Math.max(0.045 * W, 12 * k) * (a.size || 1), [x, y] = px(a.at);
       if (isSel) marks.push(sv('circle', { cx: x, cy: y, r: d * 0.62, fill: 'none', stroke: '#2b7cff', 'stroke-width': 3 * k, 'pointer-events': 'none' }));
@@ -705,7 +706,7 @@ function annotController(o) {
     }
     box.append(head);
     if (!L.length) {
-      box.append(h('p', { class: 'note' }, tr('Choisissez ce que vous voulez poser (boîte à outils ou barre au-dessus de la photo), puis cliquez sur la photo.')));
+      box.append(h('p', { class: 'note' }, tr('Choisissez ce que vous voulez poser (bouton au-dessus de la photo), puis cliquez sur la photo.')));
       return box;
     }
     const ol = h('ol', { class: 'anlist', 'aria-label': tr('Annotations, de la plus haute à la plus basse') });

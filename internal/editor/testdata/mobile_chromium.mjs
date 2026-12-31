@@ -83,13 +83,13 @@ try {
   ok('fiche : le nom et le numéro une seule fois, dans l\'en-tête de la feuille', await P.ev(`(()=>{const n=document.querySelector('#f-name'), g=document.querySelector('#f-grade').getBoundingClientRect(); return n.closest('.sheethead') && n.offsetWidth>60 && document.querySelector('#f-sheet-title').offsetWidth===0 && document.querySelector('.detailhead').offsetWidth===0 && document.querySelector('#f-routemenu').offsetWidth>0 && g.bottom<innerHeight-100;})()`));
   await P.ev(`toast('Essai')`);
   ok('message : sur la photo, pas sur la fiche', await P.ev(`(()=>{const t=document.querySelector('#toasts .toast:last-child').getBoundingClientRect(), s=document.querySelector('#stage').getBoundingClientRect(), f=document.querySelector('#f-side').getBoundingClientRect(); return t.top>=s.top && t.bottom<=f.top;})()`));
-  await P.tap(...await mid('#tab-routes')); await sleep(600);
+  await P.tap(...await mid('#f-tolist')); await sleep(600);
   lk = await look();
-  ok('onglet Voies : retour à la liste et à la photo entière', lk.sel === null && lk.w <= 1 && await sheetAt() === 'apercu', JSON.stringify(lk));
+  ok('« ‹ Voies » : retour à la liste et à la photo entière', lk.sel === null && lk.w <= 1 && await sheetAt() === 'apercu', JSON.stringify(lk));
   ok('photo : touch-action none (le doigt trace, ne fait pas défiler)', await P.ev(`getComputedStyle(document.querySelector('#stage')).touchAction`) === 'none');
   const n0 = await P.ev(`${E}.S.routes.length`);
-  const tool = await P.ev(`(()=>{const b=document.querySelectorAll('.toolbar button')[1].getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`);
-  await P.tap(...tool); await sleep(300);
+  ok('barre de la photo dans la feuille : « Nouvelle voie » et « Ajouter » seulement', await P.ev(`[...document.querySelectorAll('.sidegrip .toolbar button')].filter(b=>b.offsetWidth).map(b=>b.id).join()`) === 'f-new,f-add');
+  await P.tap(...await mid('#f-new')); await sleep(300);
   ok('outil Tracer au doigt', await P.ev(`${E}.S.mode`) === 'draw');
   ok('Tracer : la feuille laisse toute la photo', await sheetAt() === 'ferme');
   const img = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x,b.y,b.width,b.height];})()`);

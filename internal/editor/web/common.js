@@ -623,11 +623,11 @@ function hgroup(cls, ...kids) {
   return kids.length ? h('span', { class: 'hgroup ' + cls }, ...kids) : null;
 }
 // Bouton « Publier » de l'en-tête (pages d'un topo) : données et site sur GitHub, ou site en ligne (service hébergé).
-function publishButton() {
+function publishButton(quiet) { // quiet : pas l'action principale de la page (secteur : « Nouvelle voie »)
   if (!CTX.topo) return null;
   const hosted = !!(WS && WS.hosted);
   if (!hosted) setTimeout(pubBadgeRefresh, 0); // pastille : modifications pas encore publiées
-  return h('button', { class: 'btn primary pubbtn', type: 'button', title: hosted ? tr('Publier le site en ligne') : tr('Publier le site et sauvegarder les données'), onclick: () => publishDialog() }, tr('Publier'));
+  return h('button', { class: 'btn pubbtn' + (quiet ? '' : ' primary'), type: 'button', title: hosted ? tr('Publier le site en ligne') : tr('Publier le site et sauvegarder les données'), onclick: () => publishDialog() }, tr('Publier'));
 }
 // Erreur de construction de la page web, en clair : « topo invalide : erreur: 01-x.yaml: image introuvable: sites/a/images/p.jpg »
 // devient « Image introuvable dans le secteur 01-x : sites/a/images/p.jpg », avec un lien vers le secteur. Le texte brut
@@ -894,9 +894,9 @@ function appHeader(o) {
     // annuler / rétablir à la même place sur toutes les pages : grisés là où rien ne s'annule (la barre ne bouge pas)
     hgroup('hg-edit', o.status, o.undo || idleUndo(undoBtn), o.redo || idleUndo(redoBtn)),
     hgroup('hg-view hseg', o.pv || null, previewMenu(o, web)), // pv : bouton à bascule de l'aperçu PDF (PV.attach)
-    publishButton(),
-    accountButton(o.guard),
-    moreMenu()),
+    publishButton(!!o.sector),
+    o.sector && !(WS && WS.hosted) ? (ACCOUNT || accountRefresh(), null) : accountButton(o.guard), // secteur : « Compte… » dans le menu ⋯
+    moreMenu(o.menu)),
     o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null),
     CTX.topo && !(WS && WS.hosted) && typeof syncBar === 'function' ? syncBar() : null));
 }
@@ -927,10 +927,11 @@ function idleUndo(make) {
   return b;
 }
 // Menu ⋯ de l'en-tête : historique des versions (ou, service hébergé, membres et espaces) et aide.
-function moreMenu() {
+function moreMenu(own) { // own : lignes propres à la page, en tête (() => items)
   const hosted = WS && WS.hosted;
   if (!hosted) histStart();
   const items = () => [
+    ...(own ? own() : []),
     hosted ? null : { label: tr('Historique'), note: histNote(), onclick: () => histDialog() },
     hosted && hosted.members ? { label: tr('Membres'), onclick: () => { location.href = hosted.members; } } : null,
     hosted && hosted.home ? { label: tr('Vos espaces'), note: tr('compte, déconnexion'), onclick: () => { location.href = hosted.home; } } : null,
@@ -939,7 +940,7 @@ function moreMenu() {
     { label: tr('Thème de l\'interface'), cls: 'flat', group: { trail: true, items: uiThemes().map(([v, name]) => ({ mrow: true, ic: v === uiTheme() ? '✓' : '', label: name, radio: v === uiTheme(), onclick: () => setUI(v) })) } },
     { label: tr('Aide et raccourcis'), note: 'touche ?', onclick: () => toggleHelp() },
   ].filter(Boolean);
-  return kebab(tr('Historique et aide'), items, { cls: 'btn icon morebtn', title: hosted ? tr('Membres, espaces, aide et raccourcis') : tr('Historique, aide et raccourcis') });
+  return kebab(own ? tr('Secteur, historique et aide') : tr('Historique et aide'), items, { cls: 'btn icon morebtn', title: own ? tr('Infos, photos et mise en page du secteur ; historique, aide') : hosted ? tr('Membres, espaces, aide et raccourcis') : tr('Historique, aide et raccourcis') });
 }
 
 // Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),
@@ -1089,7 +1090,7 @@ const HELP_SITES = [tr('Topos, sites et secteurs'), [
 // Les 8 lignes essentielles (aide du secteur) ; le reste est replié sous « Tous les raccourcis ».
 const HELP_ESSENTIAL_SECTOR = [
   [tr('T · Tracer'), tr('cliquer du pied au sommet (le premier clic crée la voie), puis « Terminer » (Entrée ou double-clic) ; sur une voie déjà tracée, un clic au-delà d\'un bout la prolonge (pied ou sommet)')],
-  [tr('S · Sélection'), tr('cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer')],
+  [tr('S · Choisir'), tr('cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer')],
   [tr('R · Relais'), tr('cliquer un point du tracé : relais oui ou non (le type se choisit dans la barre)')],
   [tr('Suppr · clic droit'), tr('retirer le point sélectionné (au doigt : « Retirer » dans la barre de la voie)')],
   [tr('Molette · glisser le fond'), tr('zoomer · déplacer la photo ; F : tout voir')],
@@ -1105,15 +1106,15 @@ const HELP_ESSENTIAL_PAGE = [
 ];
 const HELP_SECTOR = [
   [tr('Outils'), [
-    [tr('S · T · R · D'), tr('outil Sélection (par défaut) · Tracer · Relais · Annoter ; la photo ne reçoit un point que dans l\'outil Tracer')],
+    [tr('S · T · R · D'), tr('raccourcis : revenir aux voies · tracer (« Nouvelle voie ») · poser des relais · annoter ; la photo ne reçoit un point que pendant un tracé')],
     [tr('Tracer'), tr('sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur), Retour arrière retire le dernier point ; Entrée, Échap, double-clic ou « Terminer » (un Ctrl+Z juste après retire tout le tracé) ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)')],
-    [tr('Prolonger depuis le pied / le sommet'), tr('sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : « Au pied » dans la carte Départ de la fiche')],
+    [tr('Prolonger depuis le pied / le sommet'), tr('choisir la voie, puis son premier ou son dernier nœud : le bouton de la barre reprend le tracé à ce bout. Une voie à départ commun ne se prolonge pas par le pied : « Au pied » dans la carte Départ de la fiche')],
     [tr('Relais'), tr('clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais')],
     [tr('Retirer un point'), tr('clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : menu ⋯ de la barre › Effacer le tracé)')],
   ]],
   [tr('Tracé'), [
-    [tr('Barre de la voie'), tr('dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; interrupteur Aimant ; puis les outils du tracé : menu Relais (type de chaque relais), Simplifier, Départ commun, Autre départ, et un menu ⋯ (positions automatiques, effacer le tracé) ; au bout, la consigne de l\'outil')],
-    [tr('Maj + clic'), tr('outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche')],
+    [tr('Barre de la voie'), tr('une voie choisie : menu Relais (type de chaque relais) et menu ⋯ (aimant, simplifier, départ commun, autre départ, positions automatiques, effacer le tracé) ; un nœud choisi : son type, prolonger un bout, retirer ; au bout, la consigne')],
+    [tr('Maj + clic'), tr('voie choisie : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche')],
     [tr('Glisser un point'), tr('le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)')],
     [tr('Glisser une poignée'), tr('courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante')],
     [tr('Alt + glisser une poignée'), tr('poignée indépendante : le nœud devient un angle')],
@@ -1140,14 +1141,14 @@ const HELP_SECTOR = [
     [tr('Nœud partagé'), tr('nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris')],
     [tr('Déplacer ensemble (bouton, actif par défaut)'), tr('glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation')],
     [tr('Alt + glisser un nœud'), tr('ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)')],
-    [tr('Départ commun avec…'), tr('barre au-dessus de la photo, icône : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point')],
-    [tr('Simplifier…'), tr('barre au-dessus de la photo, icône : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique')],
+    [tr('Départ commun avec…'), tr('menu ⋯ du tracé : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point')],
+    [tr('Simplifier…'), tr('menu ⋯ du tracé : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique')],
   ]],
   [tr('Voies'), [
     [tr('Numéro puis Entrée'), tr('sélectionner une voie (ex. 12 ↵)')],
     [tr('+ Voie · numéro saisi · ⋯'), tr('⋯ › « + Voie après celle-ci » prend le numéro suivant la voie choisie et décale les suivantes s\'il est pris (« Plutôt 10b » : sans décalage) ; « + Variante de cette voie » ajoute 10b, 10c… sans rien décaler (une variante ne compte pas, même renommée « 10bis ») ; supprimer une voie referme le trou (« Garder les numéros ») ; saisir un numéro déjà pris déplace la voie (« Annuler ») ; monter ou descendre une voie dans la liste lui donne le numéro de celle qu\'elle dépasse (« Garder les numéros ») ; ⋯ › Renuméroter dans l\'ordre de la liste')],
     ['/', tr('filtrer la liste des voies (par numéro, nom ou cotation)')],
-    [tr('✎ Saisie rapide'), tr('nom et cotation dans chaque ligne de la liste ; Tab : champ suivant ; Entrée : même champ de la voie suivante (Maj : précédente) ; sur la dernière voie : nouvelle voie')],
+    [tr('✎ Saisie rapide'), tr('menu ⋯ de l\'en-tête : nom et cotation dans chaque ligne de la liste ; Tab : champ suivant ; Entrée : même champ de la voie suivante (Maj : précédente) ; sur la dernière voie : nouvelle voie')],
     ['↑ / ↓', tr('voie précédente / suivante')],
     [tr('Alt + clic sur un tracé'), tr('sélectionner cette voie')],
     [tr('Échap'), tr('refermer un cran à la fois : panneau d\'outil ou Infos, tracé (terminé), outil, nœuds, voie, puis plein écran')],
@@ -1158,7 +1159,7 @@ const HELP_SECTOR = [
     [tr('F · + · −'), tr('ajuster · zoomer · dézoomer')],
     ['E', tr('plein écran : la photo et ses outils seuls, zoom gardé ; barre du bas : ‹ voie ›, Infos (la fiche à côté de la photo), Annuler, Rétablir (stylet : il édite, les doigts déplacent et zooment)')],
     [tr('Stylet · Tracer'), tr('glisser le stylet trace la voie à main levée (simplifiée en points au lever) ; un toucher pose un point')],
-    [tr('Multi (écran tactile)'), tr('outil Sélection : bouton Multi enfoncé, toucher un nœud l\'ajoute à la sélection ou l\'en retire, glisser sur la photo encadre plusieurs nœuds ; relâcher Multi pour déplacer le groupe')],
+    [tr('Multi (écran tactile)'), tr('voie choisie : bouton Multi enfoncé, toucher un nœud l\'ajoute à la sélection ou l\'en retire, glisser sur la photo encadre plusieurs nœuds ; relâcher Multi pour déplacer le groupe')],
     [tr('Cotation (écran tactile)'), tr('sous le champ, des pastilles composent la cotation dans l\'échelle du topo (chiffre, lettre, signe) et rappellent celles du secteur')],
     [tr('Retour (application Android)'), tr('ferme d\'abord ce qui est ouvert (menu, boîte, panneau Infos), puis termine l\'outil, désélectionne et quitte le plein écran ; ensuite seulement, la page précédente')],
     ['H', tr('masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)')],

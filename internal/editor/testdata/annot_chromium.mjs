@@ -163,7 +163,7 @@ try {
   await at(0.1, 0.9); await at(0.3, 0.85); await at(0.45, 0.92); await P.press('Enter', 0, 'Enter');
   ok('trois annotations posées', await P.ev(`${AL}.length`) === 3, String(await P.ev(`${AL}.length`)));
   ok('liste : trois lignes, la dernière posée en tête', await P.ev(`document.querySelectorAll('#f-annots .anitem').length`) === 3 && (await P.ev(`document.querySelector('#f-annots .anitem .anlabel').textContent`)).startsWith('Sentier'));
-  ok('badge de l\'onglet : 3', await P.ev(`document.querySelector('.tabs [data-tab="annots"] .badge, #tab-annots .badge')?.textContent || [...document.querySelectorAll('[role=tab]')].find(t=>t.textContent.startsWith('Annotations'))?.textContent`) !== null);
+  ok('menu Ajouter : annotations de la photo comptées', await P.ev(`addItems().some(i => i.label === 'Annotations de la photo (3)')`));
   // Maj+clic : les deux pictos
   await desel();
   await at(0.15, 0.2); await at(0.25, 0.2, 8);
@@ -340,6 +340,16 @@ try {
   await at(0.8, 0.5); await sleep(300);
   await P.send('Input.insertText', { text: 'Casque !' }); await P.press('Enter', 0, 'Enter'); await sleep(300);
   ok('Texte : on tape dès l\'ouverture de la fenêtre, Entrée pose', await P.ev(`${AL}[${nText}]?.text`) === 'Casque !', await P.ev(`document.activeElement.tagName + ' ' + ${AL}.length`));
+  // sans outil : « Ajouter » ouvre l'outil prêt à poser ; toucher une annotation l'ouvre ; « Terminé » en sort
+  await P.ev(`${E}.setMode('select'); ${E}.deselect()`); await sleep(200);
+  await P.ev(`addItems()[1].row[1].onclick()`); await sleep(200);
+  ok('Ajouter › Danger : outil prêt, sans la boîte à outils', await P.ev(`S.mode==='annot' && AN.kind==='picto' && AN.picto==='danger' && document.querySelector('.annotbox').hidden && !document.querySelector('#f-exit').hidden`));
+  await P.click('#f-exit'); await sleep(200);
+  ok('Terminé : retour aux voies', await P.ev(`S.mode==='select' && S.tab==='routes' && !document.querySelector('#f-new').hidden`));
+  const freeAn = await P.ev(`(()=>{ for (const e of document.querySelectorAll('#ov .annots [data-an]')) { const b=e.getBoundingClientRect(), x=b.x+b.width/2, y=b.y+b.height/2, t=document.elementFromPoint(x,y); const h=t && t.closest('[data-an]'); if (h) return [x, y, +h.dataset.an]; } return null; })()`);
+  ok('annotations : une est touchable sans outil', !!freeAn);
+  if (freeAn) { await P.clickAt(freeAn[0], freeAn[1]); await sleep(300);
+    ok('annotation touchée : l\'outil s\'ouvre sur elle', await P.ev(`S.mode==='annot' && AN.sel===${freeAn[2]}`)); }
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

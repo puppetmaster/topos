@@ -100,7 +100,7 @@ let inflight = false, queued = false;
 let AN = null;
 const annotList = () => { const p = photo(); if (!p.annotations) p.annotations = []; return p.annotations; };
 const annotAsk = async (title, value) => { const r = await dialog({ title, confirm: tr('Poser'), fields: [{ label: tr('Texte'), value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }); return r ? r[0] : null; };
-const annotPanelSync = () => { if (el.annotPanel && AN) el.annotPanel.replaceChildren(AN.panel()); if (el.tabBadge && el.tabBadge.annots) { const n = photo() ? annotList().length : 0; el.tabBadge.annots.hidden = !n; el.tabBadge.annots.textContent = n; } };
+const annotPanelSync = () => { if (el.annotPanel && AN) el.annotPanel.replaceChildren(AN.panel()); };
 // police d'un texte d'annotation arrivée (annot.js) : redessiner, sans rien marquer comme modifié
 document.addEventListener('annot-font', () => { if (S && photo()) renderSvg(); });
 const annotC = () => AN || (AN = annotController({

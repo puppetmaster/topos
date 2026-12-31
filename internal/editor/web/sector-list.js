@@ -246,11 +246,23 @@ async function deleteZone(name) {
   toast(tr('Zone « {0} » supprimée', name));
 }
 
+// Au-dessus de la liste : le filtre quand elle est longue, « + Voie » en saisie rapide (ou sans photo à tracer), et de quoi
+// quitter la saisie rapide. Le reste est dans « + Ajouter » et dans le menu ⋯ de l'en-tête.
+const FILTER_MIN = 9;
+function syncListTools() {
+  el.filter.hidden = S.routes.length < FILTER_MIN && !S.filter && document.activeElement !== el.filter;
+  el.addRouteBtn.hidden = !S.quick && !!photo();
+  el.listTools.hidden = el.filter.hidden && el.addRouteBtn.hidden;
+  el.quickBtn.hidden = el.quickNote.hidden = !S.quick;
+  el.quickBar.hidden = !S.quick && el.todoBtn.hidden && el.chosenBtn.hidden;
+}
+
 function renderList() {
   syncFsBar(); // choix de la voie de la barre du bas
   syncTodo();
   syncChosen();
   syncZoneBar();
+  syncListTools();
   const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced || !!S.chosen || !!curPart();
   if (S.quick) renderQuick(vis);
   else {
@@ -396,7 +408,7 @@ function renderBorders() {
   const box = el.borderBox, nbs = S.neighbors || [];
   if (!box) return;
   const list = borders();
-  box.hidden = !list.length && !nbs.some(n => n.routes.length);
+  box.hidden = !list.length && !borderPick;
   if (box.hidden) { box.replaceChildren(); return; }
   const items = list.map(r => h('li', { class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-border': r.id,
     onclick: () => selectRoute(r.id), onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectRoute(r.id); } } },
@@ -422,6 +434,16 @@ function renderBorders() {
   box.replaceChildren(h('h3', { class: 'subhead', id: 'f-borders-title' }, tr('Secteurs voisins')),
     list.length ? h('ul', { class: 'borderlist', role: 'listbox', 'aria-labelledby': 'f-borders-title' }, items) : h('p', { class: 'note' }, tr('Une voie à la frontière, décrite dans un autre secteur, peut être tracée ici à titre indicatif (tirets, sans cotation).')),
     pick);
+}
+
+// « Voie d'un secteur voisin… » (menu « + Ajouter ») : le choix s'ouvre sous la liste
+function pickBorder() {
+  if (S.sel != null) deselect();
+  showTab('routes');
+  borderPick = { sector: '', route: '' }; renderBorders();
+  if (phone() && !S.fs) setSheet('complet');
+  const s = $('#f-border-sector');
+  if (s) { s.scrollIntoView({ block: 'nearest' }); s.focus({ preventScroll: true }); }
 }
 
 function addBorder(sec, num) {

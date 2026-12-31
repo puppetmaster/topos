@@ -159,7 +159,7 @@ function inheritRefs() {
   toast(refs.length > 1 ? tr('{0} références reprises de la vue d\'ensemble', refs.length) : tr('Référence reprise de la vue d\'ensemble'));
 }
 
-function needRef() { if (curRef()) return true; toast(tr('Choisissez ou importez d\'abord une image de référence (bouton Photos › Image de référence)'), 'warn'); return false; }
+function needRef() { if (curRef()) return true; toast(tr('Choisissez ou importez d\'abord une image de référence (menu ⋯ › Photos du secteur › Image de référence)'), 'warn'); return false; }
 
 function toggleAlign() {
   if (S.align) { S.align = false; refChanged(); return; }
@@ -196,7 +196,7 @@ function stepOpacity(d) {
 
 function toggleRefVisible() {
   const p = photo();
-  if (!p || !p.references.length) return toast(tr('Aucune référence pour cette photo : bouton Photos › Image de référence › « Importer une image »'), 'warn');
+  if (!p || !p.references.length) return toast(tr('Aucune référence pour cette photo : menu ⋯ › Photos du secteur › Image de référence › « Importer une image »'), 'warn');
   if (!curRef()) { S.refSel = p.references[0].rid; S.refVisible = true; } else S.refVisible = !S.refVisible;
   refChanged();
 }

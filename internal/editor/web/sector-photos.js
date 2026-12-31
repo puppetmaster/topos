@@ -294,10 +294,11 @@ function updateHint() {
   }
   else {
     t = !r ? tr('Cliquez une voie pour la choisir.') : S.selPts.length > 1 ? tr('{0} points : glissez-les ensemble.', S.selPts.length) : tr('Glissez un point pour le déplacer.');
-    long = !r ? tr('Clic sur un tracé, une pastille ou un nom · Tracer : nouvelle voie.') : S.selPts.length > 1 ? tr('Suppr : les retirer · Échap : vider la sélection.')
+    long = !r ? tr('Clic sur un tracé, une pastille ou un nom · clic sur une annotation : la modifier.') : S.selPts.length > 1 ? tr('Suppr : les retirer · Échap : vider la sélection.')
       : tr('Maj+clic sur le tracé : ajouter un point · premier ou dernier point choisi : « Prolonger » dans la barre de la voie · Échap : désélectionner.');
   }
   el.toolHelp.textContent = t; el.toolHelp.title = long ? t + ' ' + long : t;
+  syncToolbar(); syncSheetHead();
 }
 
 
