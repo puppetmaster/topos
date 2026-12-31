@@ -21,7 +21,7 @@ const chr = spawn(CHROMIUM, [...flags, 'about:blank'], { stdio: ['ignore', 'igno
 let chrErr = '';
 chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 let port = 0;
-for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+for (let i = 0; i < 300 && !port; i++) { try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
 if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 async function openTab(width, height) {
