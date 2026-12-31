@@ -168,8 +168,8 @@ try {
   await P.drag(gx, gy, gx, gy + (sh.h - sh.mh / 2) - 20); await settle();
   sh = await P.ev(sheet);
   ok(`téléphone ${width}px, poignée tirée puis relâchée : va au cran le plus proche (aperçu)`, sh.stop === 'apercu', JSON.stringify(sh));
-  await P.click('#f-sheet-next'); await sleep(300);
-  ok(`téléphone ${width}px, › de la feuille : voie suivante`, (await P.ev(sheet)).title.includes('Petit fil') && await P.ev(`location.hash`) === '#voie-2');
+  await P.click('#f-form-next'); await sleep(300);
+  ok(`téléphone ${width}px, « Suivante › » de la fiche : voie suivante`, (await P.ev(sheet)).title.includes('Petit fil') && await P.ev(`location.hash`) === '#voie-2');
   await P.ev(`document.activeElement.blur()`);
   await P.press('Escape'); await settle();
   sh = await P.ev(sheet);

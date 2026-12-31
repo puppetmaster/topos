@@ -100,13 +100,13 @@ let inflight = false, queued = false;
 let AN = null;
 const annotList = () => { const p = photo(); if (!p.annotations) p.annotations = []; return p.annotations; };
 const annotAsk = async (title, value) => { const r = await dialog({ title, confirm: tr('Poser'), fields: [{ label: tr('Texte'), value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }); return r ? r[0] : null; };
-const annotPanelSync = () => { if (el.annotPanel && AN) el.annotPanel.replaceChildren(AN.panel()); };
+const annotPanelSync = () => { if (el.annotPanel && AN) { const one = S.annotOne && AN.sels.length === 1; el.annotPanel.replaceChildren(one ? AN.card(() => { S.annotOne = false; syncMode(); annotPanelSync(); }) : AN.panel()); el.panelTitle.annots.previousElementSibling.hidden = one; el.panelTitle.annots.textContent = one ? AN.kindOf() : tr('Annotations'); } };
 // police d'un texte d'annotation arrivée (annot.js) : redessiner, sans rien marquer comme modifié
 document.addEventListener('annot-font', () => { if (S && photo()) renderSvg(); });
 const annotC = () => AN || (AN = annotController({
   list: annotList,
   commit: () => pushHistory(),
-  changed: full => { renderSvg(); if (full) { syncMode(); annotPanelSync(); } else updateHint(); AS.touch(); },
+  changed: full => { renderSvg(); if (full) { syncMode(); annotPanelSync(); annotAfter(); } else updateHint(); AS.touch(); },
   norm: ev => toNorm(ev),
   ask: annotAsk,
   // aimant : nœuds des voies de la photo (M maintenu : suspendu, comme pour les tracés)

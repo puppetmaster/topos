@@ -10,7 +10,7 @@ function syncMode() {
   el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? tr('Posez au moins 2 points (pied, puis sommet)') : tr('Terminer le tracé (Entrée)');
   const t = S.belayPick || S.belayDefault;
   el.belayMenu.replaceChildren(belayIco(t), h('span', null, tr('Type : ') + belayLabel(t) + ' ▾'));
-  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.dropPtBtn : null, n >= 2 ? el.finishBtn : null, el.drawMoreBox] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : schemaOn() ? schemaExtra() : []).filter(Boolean));
+  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.dropPtBtn : null, n >= 2 ? el.finishBtn : null, el.drawMoreBox] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? S.annotOne ? [] : [annotBoxOpen() ? null : annotC().toolbar(), el.annotBoxBtn] : schemaOn() ? schemaExtra() : []).filter(Boolean));
   syncNarrow(); syncAnnotBox(); syncSchema();
   updateHint(); syncField(); syncMini();
 }
@@ -29,7 +29,10 @@ function syncToolbar() {
   el.newBtn.classList.toggle('primary', !r || again);
   el.newBtn.textContent = again ? tr('Tracer cette voie') : tr('Nouvelle voie');
   el.newBtn.title = again ? tr('Tracer la voie choisie, du pied au sommet (T)') : tr('Tracer une nouvelle voie, du pied au sommet (T)');
-  el.addBox.hidden = !idle || !!r; el.toListBtn.hidden = !idle || !r;
+  el.addBox.hidden = !idle || !!r;
+  // téléphone : la fiche d'abord, « Nouvelle voie » est dans la liste (✕ y revient)
+  el.ficheBtn.hidden = !idle || !r; el.ficheBtn.classList.toggle('primary', !again);
+  el.newBtn.classList.toggle('late', !!r && !again);
   el.exitBtn.hidden = !exit; el.exitBtn.textContent = exit;
   el.exitBtn.classList.toggle('primary', exit === tr('✓ Terminé'));
   el.exitBtn.title = exit === tr('✓ Terminé') ? tr('Quitter l\'outil et revenir aux voies (Échap)') : tr('Abandonner (Échap)');
@@ -57,7 +60,7 @@ function addItems() {
   ];
 }
 function openAnnot(box) {
-  S.annotLean = true; S.annotBox = box;
+  S.annotLean = true; S.annotBox = box; S.annotOne = false; S.annotPlace = null;
   if (S.mode === 'annot') syncMode(); else setMode('annot');
 }
 function addAnnot(kind, key, v) {
@@ -65,11 +68,25 @@ function addAnnot(kind, key, v) {
   const C = annotC();
   if (key) C[key] = v;
   delete C.preset[kind]; C.setKind(kind);
+  S.annotPlace = annotList().length; // une seule : posée, on revient aux voies (annotAfter)
 }
 // annotation touchée sur la photo, sans outil : l'outil Annoter s'ouvre sur elle, ses réglages dans le panneau
 function editAnnot(i) {
-  openAnnot(false); annotC().select(i);
+  openAnnot(false); S.annotOne = true; annotC().select(i);
   if (phone() && !S.fs) setSheet('apercu');
+}
+
+// après un changement complet des annotations : celle demandée par « Ajouter » est posée, ou celle qu'on modifiait n'est
+// plus choisie (clic à côté, supprimée) : retour aux voies. Différé : le contrôleur finit d'abord ce qu'il fait.
+function annotAfter() {
+  if (S.mode !== 'annot' || !AN || AN.draft != null) return;
+  const placed = S.annotPlace != null && annotList().length > S.annotPlace, left = S.annotOne && !AN.sels.length;
+  if (!placed && !left) return;
+  S.annotPlace = null; S.annotOne = false;
+  setTimeout(() => {
+    if (S.mode === 'annot') setMode('select');
+    if (placed) toast(tr('Ajouté : touchez-le pour le modifier.'));
+  });
 }
 
 // menu ⋯ de l'outil Tracer : ses réglages, retenus d'une visite à l'autre
@@ -167,6 +184,7 @@ function setMode(m, keep) {
   if (S.mode === 'draw') squashDraw();
   if (S.mode === 'annot' && AN) { AN.finish(); AN.reset(); }
   if (S.mode === 'annot' && S.annotLean) { S.annotLean = false; S.annotBox = null; }
+  S.annotOne = false; S.annotPlace = null;
   SCH.sel = null; schemaCancel();
   S.drawnNew = null; S.chainDone = null; S.startDraw = null;
   const r = selRoute();
@@ -265,22 +283,25 @@ function finishDraw(force) {
     if (!r.line.join) autoJoin(r, ptKey(r.line.points[n - 1]));
     return;
   }
-  const fresh = n >= 2 && r.id === S.drawnNew;
+  const fresh = n >= 2 && r.id === S.drawnNew, ask = n >= 2 && phone() && !S.fs && !r.grade && !r.ext;
   if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
+  if (ask) S.ask = r.id; // téléphone : la cotation, sur de grosses touches (renderAsk)
   setMode('select');
   const joined = n >= 2 && !r.line.join && autoJoin(r, ptKey(r.line.points[n - 1])); // fini sur un point d'une autre voie : il la rejoint
   if (phone() && !S.fs) { S.selPts = []; renderSvg(); } // le sommet n'est plus choisi : la barre propose la voie suivante
+  if (ask) { setSheet('apercu'); return; }
   if (!fresh) { if (n >= 2 && !joined) toast(tr('Tracé terminé (Ctrl+Z pour le défaire)')); return; }
   focusField($('#f-name'));
   const sug = placeNum(r);
-  toast(tr('Voie {0} créée : donnez-lui un nom (Échap pour passer, Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => {
-    const v = liveRoute(r), s2 = v ? placeNum(v) : null;
-    if (!s2) return toast(tr('Le numéro de cette voie n\'est plus à changer.'), 'warn');
-    const avant = v.num;
-    pushHistory(); S.typing = false; // une étape à part : Ctrl+Z rend les numéros, le tracé reste
-    applyNums(s2.changes); v.num = s2.num; refreshNums();
-    toast(withCheck(tr('Voie {0} passée en {1} : {2} (Ctrl+Z pour revenir).', avant, v.num, Renum.describe(s2.changes)), s2.changes));
-  } });
+  toast(tr('Voie {0} créée : donnez-lui un nom (Échap pour passer, Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => takePlaceNum(r) });
+}
+function takePlaceNum(r) {
+  const v = liveRoute(r), s2 = v ? placeNum(v) : null;
+  if (!s2) return toast(tr('Le numéro de cette voie n\'est plus à changer.'), 'warn');
+  const avant = v.num;
+  pushHistory(); S.typing = false; // une étape à part : Ctrl+Z rend les numéros, le tracé reste
+  applyNums(s2.changes); v.num = s2.num; refreshNums();
+  toast(withCheck(tr('Voie {0} passée en {1} : {2} (Ctrl+Z pour revenir).', avant, v.num, Renum.describe(s2.changes)), s2.changes));
 }
 
 // Tracer à la chaîne (S.chain) : le tracé terminé, l'outil Tracer reste actif et passe à la voie suivante de la liste
@@ -954,7 +975,8 @@ function simplifyPts(pts, eps) {
 
 function freeFinish(d) {
   freeCancel();
-  if (S.field && !fieldStroke(d)) return;
+  const hand = S.field || d.ev.pointerType === 'touch';
+  if (hand && !fieldStroke(d)) return;
   const px = d.pts.map(p => [p[0] * S.W, p[1] * S.H]);
   const simp = simplifyPts(px, FREE_TOL / S.view.s).map(p => [r4(p[0] / S.W), r4(p[1] / S.H)]);
   if (simp.length < 2) return;
@@ -963,17 +985,19 @@ function freeFinish(d) {
   if (!r) r = newDrawnRoute();
   const line = ensureLine(r);
   line.photo = S.photoId;
-  const fresh = !line.points.length;
+  const fresh = !line.points.length, foot = !fresh && S.extendEnd === 'foot';
+  // au doigt, un trait qui continue le tracé peut être fait dans l'autre sens : il part du bout le plus proche de la voie
+  if (!fresh && hand) { const e = line.points[foot ? 0 : line.points.length - 1], far = p => Math.hypot((p[0] - e[0]) * S.W, (p[1] - e[1]) * S.H); if (far(simp[simp.length - 1]) < far(simp[0])) simp.reverse(); }
   let mkey = null, ekey = null;
   if (fresh && magnetActive()) { const m = magnetFind(simp[0]); if (m) { simp[0] = m.pos; mkey = m.key; } }
   if (magnetActive()) { const m = magnetFind(simp[simp.length - 1]); if (m) { simp[simp.length - 1] = m.pos; ekey = m.key; } } // fin du trait sur une autre voie
   // trait qui repart du sommet : son premier point est ce sommet, pas un doublon
-  const last = line.points[line.points.length - 1];
+  const last = line.points[foot ? 0 : line.points.length - 1];
   if (last && Math.hypot((last[0] - simp[0][0]) * S.W, (last[1] - simp[0][1]) * S.H) * S.view.s < 12) simp.shift();
-  for (const p of simp) insertPoint(line, line.points.length, p);
+  for (const p of simp) insertPoint(line, foot ? 0 : line.points.length, p);
   if (mkey) autoFrom(r, mkey); // trait commencé sur une autre voie : la variante en part
-  if (ekey && !line.join) autoJoin(r, ekey); // trait fini sur une autre voie : la variante la rejoint
-  S.selPt = line.points.length - 1; S.lastAdd = 0; S.magnet = null; S.insHover = null;
+  if (ekey && !foot && !line.join) autoJoin(r, ekey); // trait fini sur une autre voie : la variante la rejoint
+  S.selPt = foot ? 0 : line.points.length - 1; S.lastAdd = 0; S.magnet = null; S.insHover = null;
   renderForm(); renderList(); renderSvg(); updateStatus(); syncMode();
   if (S.field) finishDraw();
 }

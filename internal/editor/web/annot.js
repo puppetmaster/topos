@@ -776,6 +776,17 @@ function annotController(o) {
     ctl.append(h('button', { class: 'btn small', type: 'button', title: tr('Enregistrer ces réglages sous un nom, pour toutes les photos du topo'), onclick: save }, tr('Enregistrer…')));
     return h('div', { class: 'anfield' }, h('span', null, tr('Style enregistré')), ctl);
   };
+  // l'annotation touchée sur la photo : son réglage principal et « Supprimer », le reste replié ; all : ouvrir la liste
+  C.kindOf = () => { const a = list()[C.sel]; return a ? annotLabel({ ...a, text: '' }) : ''; };
+  C.card = all => {
+    const a = list()[C.sel], n = list().length, rows = [...C.props(a).children];
+    const main = rows.splice(1, a.kind === 'zone' || a.kind === 'picto' ? 2 : 1); // la première ligne : les styles enregistrés
+    return h('div', { class: 'annotpanel' }, h('div', { class: 'anprops' }, ...main,
+      h('details', { class: 'anmore', open: C.more || null, ontoggle: ev => { C.more = ev.target.open; } }, h('summary', null, tr('Autres réglages')), h('div', { class: 'anprops' }, ...rows))),
+    h('div', { class: 'anacts' }, h('button', { class: 'btn', type: 'button', onclick: () => C.duplicate() }, tr('Dupliquer')),
+      h('button', { class: 'btn danger', type: 'button', id: 'f-an-del', onclick: () => C.remove() }, tr('Supprimer'))),
+    n > 1 ? h('button', { class: 'linkbtn', type: 'button', id: 'f-an-all', onclick: all }, tr('Toutes les annotations ({0})', n)) : null);
+  };
   // réglages de l'annotation a
   C.props = a => {
     const box = h('div', { class: 'anprops' });

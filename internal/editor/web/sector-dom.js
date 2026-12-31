@@ -104,6 +104,9 @@ const sheetPx = () => {
     const st = el.stage.getBoundingClientRect();
     half = Math.min(mh * 0.7, Math.max(half, mb.bottom - st.top - st.width * S.H / S.W - 6));
   }
+  // question de la cotation : la feuille la montre en entier, boutons compris
+  const card = S.ask != null && el.form.querySelector('.askcard');
+  if (card) half = Math.min(mh * 0.85, card.offsetHeight + 60);
   return { ferme: peek, apercu: Math.max(peek + 80, Math.round(half)), complet: Math.max(peek + 120, Math.round(mh * 0.9)) };
 };
 // ce que la feuille ouverte couvre de la photo (au cran complet, qui la couvre presque toute : comme à l'aperçu) ; mesuré
@@ -119,6 +122,7 @@ function placeToasts() {
 // px : hauteur pendant qu'on tire la poignée ; sans : celle du cran
 function applySheet(px) {
   el.side.dataset.sheet = sheetStop; // avant de mesurer (sheetPx)
+  if (S.ask != null && sheetStop !== 'ferme') el.side.classList.remove('collapsed'); // repliée, la question ne se mesure pas
   const st = sheetPx(), hh = px == null ? st[sheetStop] : Math.round(Math.min(Math.max(px, st.ferme), st.complet));
   el.main.style.setProperty('--sheet-h', hh + 'px');
   el.main.style.setProperty('--peek-h', st.ferme + 'px');
@@ -143,7 +147,9 @@ function setSheet(stop) {
   const was = sheetStop;
   // Infos ou PDF refermés : retour aux voies, la photo retrouve sa barre
   if (stop === 'ferme' && phone() && (S.tab === 'infos' || S.tab === 'pdf')) showTab('routes');
-  sheetStop = stop; applySheet();
+  sheetStop = stop;
+  if (stop === 'ferme' && S.ask != null) { S.ask = null; renderForm(); syncToolbar(); } // question de la cotation passée
+  applySheet(); syncSheetHead();
   // la feuille couvre le bas de la photo : vue en entier ou en hauteur, elle se cale dans la partie visible ; sinon la voie
   // choisie y remonte (reframe)
   if (phone() && stop !== was && S.view && S.W > 0) { reframe(); syncMini(); }
@@ -190,7 +196,12 @@ function syncSheetHead() {
   const busy = phone() && (S.mode !== 'select' || !!S.startDraw);
   if (busy) el.sheetTitle.replaceChildren(...(r ? [el.sheetTitle.firstElementChild] : []), h('span', { class: 'shname shhint' }, S.chainDone ? el.toolHelp.textContent : el.toolHelp.textContent.split(' · ')[0]));
   el.sheetHead.classList.toggle('sel', !!r);
-  el.sheetPrev.hidden = el.sheetNext.hidden = !!other || busy;
+  const open = sheetStop !== 'ferme';
+  el.sheetPrev.hidden = el.sheetNext.hidden = !!other || busy || (open && !!r); // fiche ouverte : « Précédente » et « Suivante » sont à la fin
+  el.sheetBack.hidden = !r || busy;
+  el.sheetBack.textContent = open ? '‹' : '✕';
+  el.sheetBack.title = open ? tr('Fermer la fiche') : tr('Revenir à la liste des voies (Échap)');
+  el.sheetBack.setAttribute('aria-label', el.sheetBack.title);
   el.sheetPrev.disabled = el.sheetNext.disabled = !S.routes.length;
 }
 // Téléphone, feuille ouverte sur une voie : son numéro, son nom (modifiables) et son menu ⋯ sont dans l'en-tête de la
@@ -205,7 +216,7 @@ function placeTitle() {
     el.sheetSlot.replaceChildren();
   }
   const menu = el.routeMenu.parentElement, home = up ? el.sheetHead : el.detailHead;
-  if (menu.parentElement !== home) { if (up) el.sheetNext.before(menu); else home.append(menu); }
+  if (menu.parentElement !== home) { if (up) el.sheetPrev.before(menu); else home.append(menu); }
 }
 
 // Téléphone : la barre de la photo est en haut de la feuille, sous le pouce et jamais recouverte (elle compte dans la
@@ -425,7 +436,7 @@ function initDom() {
   el.sectorSel.replaceChildren(...sectorOptions());
 
   el.top = appHeader({
-    active: 'sites', guard: guardLeave, sector: true, web: previewSectorPath(site, slug),
+    active: 'sites', guard: guardLeave, sector: true, back: siteURL(site), web: previewSectorPath(site, slug),
     crumbs: [{ label: siteName(), href: siteURL(site), level: 'site', node: siteSelect(site, s => siteURL(s), guardLeave) }, { label: data.name, level: 'sector', node: el.sectorSel }],
     previewItems, menu: sectorItems,
     status: el.status, undo: el.undo, redo: el.redo,
@@ -469,8 +480,8 @@ function initDom() {
   el.newBtn = h('button', { class: 'btn ib newroute', type: 'button', id: 'f-new', 'aria-keyshortcuts': 'T', onclick: () => setMode('draw') });
   el.addMenu = kebab(tr('Ajouter au secteur'), () => addItems(), { id: 'f-add', cls: 'btn ib menubtn', text: tr('+ Ajouter'), title: tr('Ajouter une annotation, une photo ou une voie sans tracé') });
   el.addBox = h('span', { class: 'kebabbox' }, el.addMenu);
-  // téléphone : la fiche n'a pas son « ‹ Voies » (detailhead) ; il est ici
-  el.toListBtn = h('button', { class: 'btn tolist', type: 'button', id: 'f-tolist', title: tr('Revenir à la liste des voies (Échap)'), onclick: () => { deselect(); if (sheetStop !== 'ferme') setSheet('apercu'); } }, tr('‹ Voies'));
+  // téléphone : la fiche de la voie choisie (ordinateur : elle est dans la colonne)
+  el.ficheBtn = h('button', { class: 'btn fichebtn', type: 'button', id: 'f-fiche', title: tr('Nom, cotation, longueur, description'), onclick: () => setSheet('complet') }, tr('Fiche'));
   el.exitBtn = h('button', { class: 'btn sm primary', type: 'button', id: 'f-exit', onclick: () => exitMode() });
   el.dropPtBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-droppt', title: tr('Retirer le dernier point posé (Retour arrière)'), onclick: () => dropDrawPoint() }, tr('Retirer le point'));
   el.drawMore = kebab(tr('Réglages du tracé'), () => drawItems(), { id: 'f-drawmore', title: tr('Aimant, tracé à la chaîne, recommencer') });
@@ -520,7 +531,7 @@ function initDom() {
     el.extendBtn, el.nodeBar, el.removePtBtn);
   buildSchema();
   el.ov.before(el.schDraw);
-  el.toolbar.append(el.calBox, el.toListBtn, el.ctxRoute, el.toolExtra, el.ctxActs, el.traceGrp, el.newBtn, el.addBox, el.sharedGrp, el.toolHelp, el.exitBtn);
+  el.toolbar.append(el.calBox, el.ficheBtn, el.ctxRoute, el.toolExtra, el.ctxActs, el.traceGrp, el.newBtn, el.addBox, el.sharedGrp, el.toolHelp, el.exitBtn);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, tr('Photo '), el.photoSel);
@@ -746,7 +757,9 @@ function initDom() {
   el.sheetNext = h('button', { class: 'btn sm icon', type: 'button', id: 'f-sheet-next', title: tr('Voie suivante'), 'aria-label': tr('Voie suivante'), onclick: () => stepRoute(1) }, '›');
   el.sheetTitle = h('button', { class: 'sheettitle', type: 'button', id: 'f-sheet-title', 'aria-controls': 'f-side', 'aria-expanded': 'false', title: tr('Ouvrir ou fermer le panneau'),
     onclick: () => setSheet(sheetStop === 'ferme' ? 'apercu' : 'ferme') });
-  el.sheetHead = h('div', { class: 'sheethead' }, el.sheetPrev, el.sheetTitle, el.sheetSlot = h('div', { class: 'sheetslot' }), el.sheetNext);
+  // voie choisie : ✕ revient à la liste ; fiche ouverte : ‹ la referme (syncSheetHead)
+  el.sheetBack = h('button', { class: 'btn sm icon', type: 'button', id: 'f-sheet-back', onclick: () => { if (sheetStop === 'ferme') deselect(); else setSheet('ferme'); } });
+  el.sheetHead = h('div', { class: 'sheethead' }, el.sheetBack, el.sheetTitle, el.sheetSlot = h('div', { class: 'sheetslot' }), el.sheetPrev, el.sheetNext);
   el.sheetGrip = h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0,
     'aria-label': tr('Hauteur du panneau : glisser, toucher, ou flèches haut et bas'),
     onkeydown: ev => {
@@ -795,7 +808,7 @@ function initDom() {
   window.addEventListener('resize', () => { if (phone()) applySheet(); else setSideH(sideH, true); });
   // téléphone : la barre d'outils, dans la feuille, change parfois de hauteur (deux rangées) ; la photo s'arrête au-dessus
   new ResizeObserver(() => { if (phone() && !S.fs && sheetStop === 'ferme' && !el.side.classList.contains('sheetdrag') && el.sideGrip.offsetHeight !== peekPx) applySheet(); }).observe(el.sideGrip);
-  phoneMQ.addEventListener('change', () => { placeTitle(); placeToolbar(); applySheet(); });
+  phoneMQ.addEventListener('change', () => { renderForm(); placeTitle(); placeToolbar(); applySheet(); });
   placeToolbar();
   window.addEventListener('resize', keepFieldVisible);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', keepFieldVisible);

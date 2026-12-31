@@ -155,9 +155,15 @@ Un secteur s'ouvre sur sa photo entière, avec la liste des voies dessous. Touch
 liste se ferme et la photo prend toute la hauteur de l'écran, centrée sur la voie. Une **vignette** montre alors quelle partie
 de la photo est à l'écran ; touchez-la pour vous déplacer. **Ajuster** montre toute la photo.
 
-Touchez le nom de la voie, en bas, pour ouvrir sa fiche : son numéro, son nom et son menu ⋯ sont en haut, `‹` et `›` passent
-d'une voie à l'autre, et « **‹ Voies** » ramène à la liste. **Nouvelle voie** et **+ Ajouter** sont en tête de la liste, sous le
-pouce ; pendant un tracé, ils laissent la place à la consigne et à **Terminer**.
+En bas, `✕` ramène à la liste et `‹` `›` passent d'une voie à l'autre. **Fiche** ouvre l'essentiel : nom, cotation, longueur et
+description ; statut, ouvreurs, grande voie et interdiction sont repliés dessous, et `‹` referme la fiche.
+
+**Nouvelle voie** et **+ Ajouter** sont en tête de la liste, sous le pouce. Pour tracer, **glissez le doigt** du pied au
+sommet, ou touchez point par point ; un second trait continue la voie, deux doigts zooment. **Terminer** demande alors la
+cotation, sur de grosses touches, et le nom si vous le connaissez ; **Voie suivante** enchaîne.
+
+L'en-tête tient sur une ligne : `‹` vers tous les secteurs, le secteur affiché (touchez-le pour en changer), annuler et ⋯, où
+se trouvent aussi Rétablir, Aperçu et Publier.
 
 Sur la page d'un topo ou d'un site, un appui long sur une carte permet de la déplacer.
 
@@ -279,7 +285,8 @@ en dehors d'un tracé. Une phrase d'aide, au bout de la barre, dit quoi faire.
 - **+ Ajouter** : un sentier, une flèche, un texte, une zone interdite, un panneau de danger, un arbre ; « **Tous les
   symboles…** » ouvre la **boîte à outils**, avec tout ce qui se pose et vos styles enregistrés. Cliquez ensuite sur la photo.
   On déplace la boîte par son titre ; × la ferme. Le bouton de la barre montre ce que le prochain clic posera et en change ;
-  il s'applique aussi à l'annotation choisie. Pour en modifier une, cliquez-la. « **✓ Terminé** » (ou `Échap`) revient
+  il s'applique aussi à l'annotation choisie. Une fois l'élément posé depuis **+ Ajouter**, on revient aux voies. Pour en modifier un, cliquez-le : son réglage principal et
+  **Supprimer** s'affichent, le reste est sous « Autres réglages ». « **✓ Terminé** » (ou `Échap`) revient
   aux voies. `D` ouvre directement les annotations.
   Le même menu ajoute une **photo**, une **voie sans tracé** ou une **voie d'un secteur voisin**, et ouvre le **dessin de la
   falaise** au trait (`K`), pour le style 1955 (voir plus bas).
@@ -505,7 +512,7 @@ et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (mai
 
 ## Au doigt et au stylet
 
-- **Au doigt** : toucher pour choisir ou poser un point, glisser un point ou le fond, **pincer** pour zoomer, **deux
+- **Au doigt** : toucher pour choisir ou poser un point, glisser un point ou le fond (pendant un tracé, glisser trace la voie d'un trait), **pincer** pour zoomer, **deux
   doigts** pour déplacer la vue (ce geste ne modifie jamais rien).
 - **Au stylet** : dès le premier contact, la paume est ignorée et le doigt ne sert plus qu'à déplacer et zoomer (le
   bouton à main de la barre rend l'édition au doigt). Pendant un tracé, glisser le stylet trace la voie d'un trait :

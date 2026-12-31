@@ -269,6 +269,7 @@ function updateHint() {
   if (S.align) { el.calTitle.textContent = tr('Calage à la main'); el.calDone.textContent = tr('✓ Terminer'); el.calDone.title = tr('Garder ce calage et revenir à l\'édition (Échap ou A)'); }
   else if (S.calib) { el.calTitle.textContent = tr('Calage sur 2 points · ') + (S.calib.step + 1) + '/4'; el.calDone.textContent = tr('Annuler'); el.calDone.title = tr('Quitter sans caler (Échap)'); }
   let t, long = '';
+  const hand = phone(); // au doigt : un trait, ou point par point
   if (S.startDraw) {
     t = S.startDraw.pts.length ? tr('Cliquez le point suivant, ou un point de la voie pour la rejoindre.') : tr('Autre départ : cliquez son pied.');
     long = tr('Du pied de cet autre départ vers la voie ; un clic sur un point de la voie la rejoint · Entrée : rejoindre le point le plus proche · Échap : annuler.');
@@ -276,7 +277,8 @@ function updateHint() {
   else if (S.calib) t = CALIB_STEPS[S.calib.step] + tr(' — Échap : annuler');
   else if (S.align) t = tr('Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter');
   else if (S.mode === 'draw') {
-    t = !r ? tr('Cliquez le pied d\'une nouvelle voie.') : !n ? tr('Voie {0} : cliquez le pied.', r.num) : n === 1 ? tr('Cliquez le point suivant, vers le sommet.')
+    t = hand && !n ? tr('Glissez du pied au sommet, ou point par point.') : hand && !S.extendEnd ? tr('Continuez jusqu\'au sommet, puis Terminer.')
+      : !r ? tr('Cliquez le pied d\'une nouvelle voie.') : !n ? tr('Voie {0} : cliquez le pied.', r.num) : n === 1 ? tr('Cliquez le point suivant, vers le sommet.')
       : S.extendEnd === 'foot' ? tr('Cliquez plus bas pour prolonger le pied.') : S.extendEnd === 'top' ? tr('Cliquez plus haut pour prolonger le sommet.') : tr('Cliquez pour prolonger · Entrée : terminer.');
     long = !r ? tr('Le premier clic crée la voie (ou choisissez dans la liste une voie à tracer), puis montez vers le sommet ; Entrée, double-clic ou « Terminer ».')
       : n >= 2 && !S.extendEnd ? tr('Clic au-delà du sommet ou du pied : prolonger le bout le plus proche · clic sur le tracé : insérer un point · Entrée, Échap ou « Terminer ».')

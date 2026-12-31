@@ -593,7 +593,7 @@ const bookletLabel = (st, l) => l ? tr('Fascicule (site {0}) en {1}', st.name, l
 const pdf1955 = lang => builtPDF(lang ? { v1955: true, lang } : { v1955: true });
 const items1955 = () => (fullPDFAvailable() && topo.typst && topo.version1955 ? bookletLangs().map(l => ({ label: l ? tr('PDF version 1955 en {0}', langName(l)) : tr('PDF version 1955'), note: tr('falaises dessinées, construit à la demande'), onclick: () => pdf1955(l) })) : []);
 const bookletItems = () => bookletSites().flatMap(st => bookletLangs().map(l => ({ label: bookletLabel(st, l), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug, l) })));
-function previewMenu(o, web) {
+function previewMenu(o, web, asItems) { // asItems : les lignes seules, pour un autre menu
   if (noBuild()) web = null;
   const online = noBuild() && topo && CTX.topo ? topo.siteURL : '';
   const items = () => [
@@ -613,6 +613,7 @@ function previewMenu(o, web) {
     siteExportAvailable() ? { label: tr('Télécharger le site…'), note: tr('archive zip, sans compte'), onclick: () => siteExport() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
+  if (asItems) return items();
   if (!items().length) return null;
   return h('span', { class: 'kebabbox' }, kebab(tr('Aperçu'), items, { text: [sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
     sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })), h('span', { class: 'lb' }, tr('Aperçu')), h('span', { class: 'caret' }, ' ▾')], cls: 'btn ib previewbtn', title: tr('Voir le résultat : aperçu PDF, page web, PDF complet') }));
@@ -883,7 +884,14 @@ function appHeader(o) {
   helpSector = !!o.sector;
   const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
   const crumbs = o.crumbs ? headCrumbs(o.crumbs, o.tabs) : [];
-  return cliffBehind(h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
+  // secteur, sur téléphone : retour, nom du secteur, annuler et ⋯ ; le reste de la barre (.secbar, edit.css) est dans ⋯
+  const small = matchMedia('(max-width: 600px)');
+  const menu = !o.sector ? o.menu : () => [...o.menu(), ...(small.matches ? [
+    { label: tr('Rétablir'), disabled: o.redo.disabled, onclick: () => o.redo.click() },
+    { label: tr('Aperçu'), cls: 'flat', group: { trail: true, items: previewMenu(o, web, true) } },
+    CTX.topo ? { label: tr('Publier…'), onclick: () => publishDialog() } : null, '-'].filter(Boolean) : [])];
+  return cliffBehind(h('div', { class: 'appbar' + (o.sector ? ' secbar' : '') }, h('header', { class: 'apphead' },
+    o.sector ? h('a', { class: 'btn icon secback', href: o.back, title: tr('Tous les secteurs'), 'aria-label': tr('Tous les secteurs'), onclick: ev => { if (o.guard && !o.guard(o.back)) ev.preventDefault(); } }, '‹') : null,
     // hébergé : le logo ramène à « Vos espaces » (la liste des espaces du compte), comme sur les pages du service
     ((home, label) => h('a', { class: 'brand', href: home, title: label, 'aria-label': label, onclick: o.guard ? ev => { if (!o.guard(home)) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, tr('Croquis'))))(
       WS && WS.hosted && WS.hosted.home ? WS.hosted.home : '/edit', WS && WS.hosted && WS.hosted.home ? tr('Croquis : vos espaces') : tr('Croquis : accueil')),
@@ -896,7 +904,7 @@ function appHeader(o) {
     hgroup('hg-view hseg', o.pv || null, previewMenu(o, web)), // pv : bouton à bascule de l'aperçu PDF (PV.attach)
     publishButton(!!o.sector),
     o.sector && !(WS && WS.hosted) ? (ACCOUNT || accountRefresh(), null) : accountButton(o.guard), // secteur : « Compte… » dans le menu ⋯
-    moreMenu(o.menu)),
+    moreMenu(menu)),
     o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null),
     CTX.topo && !(WS && WS.hosted) && typeof syncBar === 'function' ? syncBar() : null));
 }

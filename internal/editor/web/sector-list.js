@@ -529,6 +529,9 @@ function renderForm() {
     if (!r && S.shownSel != null) panel.scrollTop = S.listScroll || 0;
   }
   S.shownSel = r && !S.quick ? S.sel : null;
+  if (S.ask != null && (!r || S.ask !== r.id || !phone() || S.fs)) S.ask = null;
+  el.side.classList.toggle('asking', S.ask != null);
+  if (S.ask != null) { renderAsk(r); return; }
   if (!r) { el.form.replaceChildren(); placeTitle(); return; }
   if (r.ext) { borderForm(r); placeTitle(); return; }
   const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
@@ -603,14 +606,25 @@ function renderForm() {
     onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } });
   nameIn.setAttribute('aria-label', tr('Nom')); nameIn.placeholder = tr('Nom de la voie');
   numColor = () => { numIn.style.background = routeBg(r); numIn.style.color = r.text; };
+  // téléphone : l'essentiel (nom, cotation, longueur, description), le reste replié sous une ligne qui dit ce qui est réglé
+  const small = phone() && !S.fs;
+  const status = () => h('label', null, tr('Statut'), h('select', { id: 'f-status', onchange: bind('status') },
+      [['', tr('normale')], ['project', tr('projet')], ['closed', tr('fermée')]].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t))));
+  const openers = () => h('label', null, tr('Ouvreur(s)'), h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: tr('séparés par des virgules'), oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) }));
+  const rest = () => [warnBox, startCard(r), bigwall(r), choiceCard(r), onphoto];
+  const foldBox = () => h('details', { class: 'card fold', id: 'f-more', open: S.ficheMore || !!r.warning || S.warnOpen === r.id || null, ontoggle: ev => { S.ficheMore = ev.target.open; } },
+    h('summary', null, h('span', { class: 'cardtitle' }, tr('Statut, ouvreurs, grande voie, interdiction')),
+      h('span', { class: 'cardsum' }, [r.status === 'project' ? tr('projet') : r.status === 'closed' ? tr('fermée') : '', (r.pitches || []).length > 1 ? tr('Grande voie') : '', r.choice ? tr('Voie choisie') : ''].filter(Boolean).join(' · '))),
+    h('div', { class: 'cardbody' }, status(), openers(), ...rest()));
+  const stepBox = h('div', { class: 'askbtns' }, h('button', { class: 'btn', type: 'button', id: 'f-form-prev', onclick: () => stepRoute(-1) }, tr('‹ Précédente')),
+    h('button', { class: 'btn', type: 'button', id: 'f-form-next', onclick: () => stepRoute(1) }, tr('Suivante ›')));
   // cotation, longueur et statut sur une ligne : la pastille de couleur dans le champ de la cotation, « m » dans celui de la longueur
   const metaRow = h('div', { class: 'metarow' },
     h('label', null, tr('Cotation'), h('span', { class: 'inbox gradein' }, gbadge, gradeIn)),
     h('label', null, tr('Longueur'), h('span', { class: 'inbox unitin' },
       h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }),
       h('span', { class: 'unit', 'aria-hidden': 'true' }, 'm'))),
-    h('label', null, tr('Statut'), h('select', { id: 'f-status', onchange: bind('status') },
-      [['', tr('normale')], ['project', tr('projet')], ['closed', tr('fermée')]].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))));
+    small ? null : status());
   const drawcall = n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? tr('Continuer le tracé de cette voie') : elsewhere ? tr('Tracer aussi sur cette photo') : tr('Tracer cette voie')),
     h('span', { class: 'note' }, n ? tr('Un seul point posé pour l\'instant.') : elsewhere ? tr('Elle est tracée sur {0} ; cliquez sur celle-ci, du pied au sommet.', elsewhere) : tr('Cliquez ensuite sur la photo, du pied au sommet.'))) : null;
   el.form.replaceChildren(...[
@@ -622,13 +636,9 @@ function renderForm() {
     gradeErr,
     gradePad(gradeIn),
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
-    h('label', null, tr('Ouvreur(s)'), h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: tr('séparés par des virgules'), oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
+    small ? null : openers(),
     descField(r),
-    warnBox,
-    startCard(r),
-    bigwall(r),
-    choiceCard(r),
-    onphoto].filter(Boolean));
+    ...(small ? [foldBox(), stepBox] : rest())].filter(Boolean));
   placeTitle();
   syncBelayBox(); syncCalc();
 }

@@ -2441,7 +2441,7 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
 .toolbar [hidden], .listtools[hidden], .quickbar[hidden] { display: none; }
 .toolbar .btn.newroute { padding: 0 var(--s4); font-weight: 700; }
 .toolbar .btn.newroute:not(.primary) { border-color: var(--input-border); margin-left: var(--s2); }
-.toolbar > .toolextra:empty, .toolbar > .tolist { display: none; }
+.toolbar > .toolextra:empty, .toolbar > .fichebtn { display: none; }
 .toolbar > .ctxroute { padding-left: 0; border-left: 0; }
 .toolbar > #f-exit { order: 100; }
 .toolbar > #f-exit:not(.primary) { border-color: var(--input-border); }
@@ -2467,8 +2467,11 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
   .sidegrip > .toolbar > #f-exit, .sidegrip > .toolbar #f-finish { margin-left: auto; padding: 0 var(--s4); font-size: 15px; }
   .sidegrip > .toolbar > .toolextra { flex: 1 1 auto; min-width: 0; }
   /* des points choisis : leurs commandes prennent la place de « Nouvelle voie » */
-  .sidegrip > .toolbar:has(> .ctxacts:not([hidden]) > .nodegrp:not([hidden])) > :is(.newroute, .tolist) { display: none; }
-  .sidegrip > .toolbar > .tolist:not([hidden]) { display: inline-flex; border-color: var(--input-border); }
+  .sidegrip > .toolbar:has(> .ctxacts:not([hidden]) > .nodegrp:not([hidden])) > :is(.newroute, .fichebtn) { display: none; }
+  .sidegrip > .toolbar > .fichebtn:not([hidden]) { display: inline-flex; flex: 1 1 auto; justify-content: center; order: -1; border-color: var(--input-border); font-size: 15px; font-weight: 700; }
+  .sidegrip > .toolbar > .fichebtn:not(.primary) { order: 1; flex: none; padding: 0 var(--s4); }
+  .sidegrip > .toolbar > .newroute.late { display: none; }
+  .sidegrip > .toolbar :is(#f-relaymenu, #f-tracemore) { border-color: var(--input-border); min-width: 48px; padding: 0 var(--s3); }
   .sidegrip > .toolbar .btn.newroute { padding: 0 var(--s2); white-space: nowrap; margin-left: 0; }
   /* Infos, PDF : rien à tracer, la barre laisse la place */
   #f-side:is([data-tab="infos"], [data-tab="pdf"]) .sidegrip > .toolbar { display: none; }
@@ -2477,3 +2480,26 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
 }
 @media (max-width: 359px) { .sidegrip > .toolbar #f-relaymenu .lb { display: none; } .sidegrip > .toolbar { gap: var(--s1); } }
 .toolbar #f-add { border-color: var(--input-border); }
+.secback { display: none; }
+@media (max-width: 600px) {
+  /* secteur : retour, nom, annuler, ⋯ ; rétablir, aperçu, publier dans ⋯ (appHeader) */
+  .secbar .secback { display: inline-flex; flex: none; justify-content: center; font-size: 1.5rem; line-height: 1; border-color: transparent; }
+  .secbar .apphead { flex-wrap: nowrap; }
+  .secbar .apphead > :is(.brand, .sp, .hg-view, .pubbtn), .secbar .apphead > .kebabbox:has(> .placesbtn), .secbar .placesbtn, .secbar .hg-edit > .btn ~ .btn { display: none; }
+  .secbar .apphead > .crumbs { order: 0; flex: 1 1 0; min-width: 0; padding: 0; }
+  .secbar .crumb:not(:last-child), .secbar .crumb:last-child::before, .secbar .crumb:last-child .lvico-wrap { display: none; }
+  .secbar .crumb:last-child { flex: 1 1 auto; }
+  .secbar .crumb:last-child > span { flex: 1 1 auto; max-width: none; padding: 0; }
+  .secbar .crumb select { width: auto; max-width: 100%; border-color: transparent; font-size: 1.05rem; font-weight: 700; text-overflow: ellipsis; }
+  /* la fiche ouverte et la question de la cotation ont leurs propres boutons */
+  #f-side:not([data-sheet="ferme"]) .sheethead.sel ~ .toolbar, #f-side.asking .sidegrip > :is(.toolbar, .sheethead) { display: none !important; }
+}
+.askcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.askcard h2 { margin: 0; font-size: 1.05rem; }
+.askcard label { margin: 0; }
+.askcard > #f-ask-grade { width: 100%; min-height: 44px; margin: 0; padding: 0 var(--s3); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; font-weight: 700; }
+.askcard > #f-ask-grade.bad { border-color: var(--danger); }
+.askcard .gradepad { display: flex; margin: 0; }
+.askbtns { display: flex; gap: var(--s2); margin-top: var(--s2); }
+.askbtns .btn { flex: 1 1 0; justify-content: center; min-height: 48px; font-size: 15px; }
+.anmore > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--link); }

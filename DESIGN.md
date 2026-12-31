@@ -750,6 +750,11 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   (`freeStart`) ; un second doigt posé avant 32 px de trait en fait un zoom (`fieldPinch`). Sur petit écran tactile
   (`fieldFit`), `toggleFullscreen` l'ouvre à la place du plein écran, sauf si « Tous les outils » a servi en dernier
   (`fieldPref`, localStorage).
+- **Téléphone, écran normal** : le doigt trace aussi par `freeStart` (l'outil Tracer seulement) ; un trait qui continue une voie
+  part du bout le plus proche, quel que soit son sens. `finishDraw` pose `S.ask` quand la voie n'a pas de cotation :
+  `renderForm` rend alors `renderAsk` à la place de la fiche, et fermer la feuille efface la question. L'en-tête du secteur
+  (`.secbar`, `appHeader`) cache ce que le menu ⋯ reprend. Annotations : `S.annotPlace` (une pose demandée par « Ajouter ») et
+  `S.annotOne` (une annotation touchée : `C.card` au lieu du panneau) ramènent aux voies par `annotAfter`.
 - **Photos couchées** (`imgproc.Upright`, à l'envoi) : une orientation EXIF est appliquée aux pixels, car ni le PDF ni les
   images réduites du site ne la lisent. Les photos déjà dans un topo ne sont pas touchées : leurs tracés suivent leurs pixels.
 - **Séance de tracé** (`S.drawMark`, `squashDraw`, `sector-tools.js`) : à la sortie de l'outil Tracer, les étapes
