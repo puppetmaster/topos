@@ -141,6 +141,18 @@ try {
   await P.goto(DRAWN);
   ok('1955 : choix gardé', await P.ev(views) === 'photo caché,dessin,photo' && await P.ev(`document.querySelector('[data-view=drawing]').getAttribute('aria-pressed')`) === 'true', await P.ev(views));
   await P.ev(`document.querySelector('[data-view=photo]').click()`);
+  // image à partager : la carte d'une voie, puis celle de toute la photo ; politique de sécurité du site respectée
+  const share = async sel => {
+    await P.ev(`document.querySelector('${sel}').click()`);
+    await P.waitFor(`!!document.querySelector('.share-dialog[open] .share-view canvas')`);
+    const c = await P.ev(`(() => { const c = document.querySelector('.share-view canvas'), x = c.getContext('2d'); return { w: c.width, h: c.height, label: c.getAttribute('aria-label'), foot: [...x.getImageData(4, c.height - 4, 1, 1).data].join(), save: [...document.querySelectorAll('.share-dialog .button:not([hidden])')].length }; })()`);
+    await P.ev(`document.querySelector('.share-dialog').close()`);
+    return c;
+  };
+  const one = await share('.route-share'), all = await share('.photo-share');
+  ok('partage : la carte d\'une voie', one.w === 1080 && one.h > 700 && one.h <= 1350 && one.foot === '32,28,24,255' && one.save >= 2, JSON.stringify(one));
+  ok('partage : la carte de la photo', all.w === 1080 && all.h > 700 && all.h <= 1350 && all.label !== one.label, JSON.stringify(all));
+  ok('partage : la fenêtre fermée ne garde pas l\'image', await P.ev(`!document.querySelector('.share-view canvas')`));
   ok('1955 : retour à la photo', await P.ev(views) === 'photo,dessin caché,photo', await P.ev(views));
   ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   await P.close();

@@ -100,7 +100,7 @@
     {{if $.Next}}<a class="next" rel="next" href="{{$.Next.Slug}}.html"><span>{{$.Labels.next}} →</span> {{$.Next.Name}}</a>{{end}}
   </nav>
 </main>
-{{template "logdialog" $}}
+{{template "logdialog" $}}{{template "sharecard" $}}
 {{end}}
 {{template "footer" .}}
 </body>
@@ -145,7 +145,7 @@
     </div>{{end}}
 
 {{define "sector-photo"}}{{$pg := .Page}}{{$p := .P}}{{$i := .I}}
-  <figure class="photo">
+  <figure class="photo"{{with $p.Credit}} data-credit="{{.}}"{{end}}>
     {{if $p.Drawing}}<div class="photo-switch" role="group" aria-label="{{$pg.Labels.photo_or_drawing}}" data-photo-switch hidden><button type="button" data-view="photo" aria-pressed="true">{{$pg.Labels.photo}}</button><button type="button" data-view="drawing" aria-pressed="false">{{$pg.Labels.drawing_1955}}</button></div>
     {{end}}{{template "photo-wrap" .}}{{if $p.Drawing}}
     {{template "photo-wrap" (photoctx $pg $p.Drawing 1)}}{{end}}

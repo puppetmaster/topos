@@ -809,3 +809,17 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .logbook .log-private { margin: .3rem 0 0; }
 .logbook .log-private:empty { display: none; }
 @media print { .route-log, .route-log-note, .logbook, .log-mark { display: none !important; } }
+
+/* ---- image à partager (partage.js) ---- */
+.route-share, .photo-share { border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.route-share { display: grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; padding: 0; }
+.route-foot > .route-share { flex: none; margin: -.5rem -.6rem -.45rem auto; }
+.photo-share { display: flex; align-items: center; gap: .4rem; min-height: 2.5rem; margin: 0; padding: 0 .3rem 0 0; font-size: .82rem; }
+.route-share svg, .photo-share svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.route-share:hover, .route-share:focus-visible, .photo-share:hover, .photo-share:focus-visible { color: var(--fg); }
+.route-tip .route-share { display: none; }
+.share-dialog { box-sizing: border-box; width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1rem; border: 0; border-radius: 14px; background: var(--surface); color: var(--fg); box-shadow: 0 10px 40px rgb(0 0 0 / .4); }
+.share-dialog::backdrop { background: rgb(0 0 0 / .6); }
+.share-view canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 8rem); margin: 0 auto; border-radius: 6px; }
+.share-dialog p[hidden], .share-dialog .button[hidden] { display: none; }
+@media print { .route-share, .photo-share { display: none !important; } }

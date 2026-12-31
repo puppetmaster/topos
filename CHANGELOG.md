@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Page web : **image à partager**. Sur la page d'un secteur, un bouton sur chaque voie et un autre sous chaque photo font une
+  image prête à envoyer : la photo avec le tracé (ou tous les tracés et la liste des voies), le nom, la cotation, l'adresse du
+  topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil, rien n'est envoyé.
+
 ## [0.34.4] - 2026-12-31
 
 ### Corrigé
