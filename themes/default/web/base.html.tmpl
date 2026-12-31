@@ -26,7 +26,8 @@
 <link rel="stylesheet" href="{{.Root}}assets/theme.css">
 <noscript><style>.js-only,[data-chips],[data-copy]{display:none!important}</style></noscript>
 <script src="{{.Root}}assets/topo.js" defer></script>
-{{if .Weather}}<script src="{{.Root}}assets/meteo.js" defer></script>
+{{if .Sector}}<script src="{{.Root}}assets/partage.js" defer></script>
+{{end}}{{if .Weather}}<script src="{{.Root}}assets/meteo.js" defer></script>
 {{end}}{{range .Alternates}}<link rel="alternate" hreflang="{{.Lang}}" href="{{.Href}}">
 {{end}}{{end}}
 
@@ -69,6 +70,9 @@
   {{if .Offline}}<p class="offline" role="status" hidden data-offline data-wait="{{.Labels.offline_wait}}" data-ready="{{.Labels.offline_ready}}"></p>{{end}}
 </footer>
 {{end}}
+
+{{/* Image à partager (partage.js) : noms et textes de la carte, dessinée par le navigateur sur la page d'un secteur. */}}
+{{define "sharecard"}}<div hidden data-share-image data-site="{{if .Multi}}{{.Site.Name}}{{else}}{{.Topo.Title}}{{end}}" data-route="{{.Labels.report_route}}" data-route-one="{{.Labels.routes_one}}" data-routes="{{.Labels.routes}}" data-photo="{{.Labels.photo}}" data-l-title="{{.Labels.share_image}}" data-l-share="{{.Labels.share}}" data-l-save="{{.Labels.save}}" data-l-close="{{.Labels.close}}" data-l-wait="{{.Labels.share_wait}}" data-l-error="{{.Labels.share_error}}"></div>{{end}}
 
 {{/* Carnet personnel (topo.js) : fenêtre d'une voie, sur la page d'un secteur ; bilan et filtre, dans l'index. */}}
 {{define "logdialog"}}<dialog class="log-dialog" data-log-dialog aria-labelledby="log-title" data-l-open="{{.Labels.log}}" data-l-done="{{.Labels.log_done}}" data-l-todo="{{.Labels.log_todo}}" data-l-error="{{.Labels.log_error}}">

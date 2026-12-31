@@ -315,6 +315,14 @@ longueur, et peut ne garder que les grandes voies, les voies sous avertissement,
 recherche de l'en-tête (la loupe, sur téléphone) y mène. Au clavier : `/` pour chercher. Les filtres sont dans
 l'adresse (`voies.html?q=dalle&gmin=6a&gv=1`) : une recherche se partage par un lien.
 
+### Image à partager
+
+Sur la page d'un secteur, le bouton de partage d'une voie fait une image à envoyer : la photo cadrée sur la voie, son tracé,
+son nom et sa cotation. « **Image à partager** », sous la photo, fait la même chose avec toutes ses voies et leur liste
+(jusqu'à 26 voies ; au-delà, la photo seule). L'image porte l'adresse du topo, le crédit de la photo et les interdictions du
+secteur. Sur téléphone, « Partager » ouvre les applications de l'appareil ; partout, « Enregistrer » garde le fichier.
+L'image est fabriquée par le navigateur : rien n'est envoyé ni ajouté au site.
+
 ### Carnet personnel
 
 Sur la page d'un secteur, chaque voie a une **case** : la cocher la note faite, à la date du jour. La date à côté (ou
