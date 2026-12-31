@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.34.4] - 2026-12-31
+
 ### Corrigé
 - Éditeur, téléphone et tablette : dans un secteur, les boutons de la barre du haut occupent toute la largeur au lieu de
   laisser un vide à droite ; le menu « ⋯ » reste sur la même ligne à partir de 360 points de large, et la pastille du bouton
@@ -1516,7 +1518,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.3...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.4...HEAD
+[0.34.4]: https://github.com/puppetmaster/topos/compare/v0.34.3...v0.34.4
 [0.34.3]: https://github.com/puppetmaster/topos/compare/v0.34.2...v0.34.3
 [0.34.2]: https://github.com/puppetmaster/topos/compare/v0.34.1...v0.34.2
 [0.34.1]: https://github.com/puppetmaster/topos/compare/v0.34.0...v0.34.1
