@@ -153,8 +153,8 @@ func TestBuildSiteBooklets(t *testing.T) {
 	dir := t.TempDir()
 	sector := "name: X\nroutes:\n  - { num: \"1\", name: Belle, grade: 6a, choice: { draws: 2 } }\n"
 	files := map[string]string{
-		"topo.yaml":                         "format: 6\ntitle: T\nlangs: [en]\npdf: { booklet: true }\n",
-		"sites/foo/site.yaml":               "name: Foo\n",
+		"topo.yaml":                         "format: 14\ntitle: T\nlangs: [en]\npdf: { booklet: true }\n",
+		"sites/foo/site.yaml":               "name: Foo\nposter: {}\n",
 		"sites/foo/sectors/01-x.yaml":       sector,
 		"sites/choix-foo/site.yaml":         "name: Choix\n",
 		"sites/choix-foo/sectors/01-x.yaml": sector,
@@ -187,10 +187,14 @@ func TestBuildSiteBooklets(t *testing.T) {
 		return nil
 	})
 	all := strings.Join(pdfs, " ")
-	for _, want := range []string{"foo/t-foo-voies-choisies.pdf", "foo/t-foo-selected-routes.en.pdf", "choix-foo/t-choix-foo-voies-choisies.pdf", "choix-foo/t-choix-foo-selected-routes.en.pdf"} {
+	for _, want := range []string{"foo/t-foo-voies-choisies.pdf", "foo/t-foo-selected-routes.en.pdf", "choix-foo/t-choix-foo-voies-choisies.pdf", "choix-foo/t-choix-foo-selected-routes.en.pdf",
+		"foo/t-foo-affiche.pdf", "foo/t-foo-poster.en.pdf"} {
 		if !slices.Contains(pdfs, want) {
 			t.Errorf("manque %s dans %s", want, all)
 		}
+	}
+	if page, _ := os.ReadFile(filepath.Join(out, "foo", "index.html")); !strings.Contains(string(page), `href="../foo/t-foo-affiche.pdf"`) || strings.Contains(all, "t-choix-foo-affiche") {
+		t.Errorf("lien de l'affiche absent de la page du site, ou affiche en trop : %s", all)
 	}
 	if strings.Contains(all, ".en.en.") {
 		t.Errorf("langue doublée : %s", all)

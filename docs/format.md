@@ -71,6 +71,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 11 | 0.32 | Météo du jour et conditions de grimpe sur le site (`weather:` de `topo.yaml`). L'éditeur écrit `format: 11` quand on l'active. |
 | 12 | 0.34 | [Schéma](#schéma) d'une photo (`schema:`), le dessin au trait que montre le style `1955`. L'éditeur écrit `format: 12` dès qu'un secteur enregistré en a un. |
 | 13 | 0.34.1 | Version 1955 proposée en plus du style du topo (`version_1955:` de `topo.yaml`). L'éditeur écrit `format: 13` quand on l'active. |
+| 14 | 0.35 | [Affiche](#affiche) d'un site (`poster:` de `site.yaml`). L'éditeur écrit `format: 14` quand on en prépare une. |
 
 ## Organisation des dossiers
 
@@ -206,6 +207,7 @@ machine.
 | `thumb` | chemin | première photo des secteurs | Vignette du site (accueil, en-tête). |
 | `cover` | chemin | | Couverture du site : ouvre le site dans le PDF du topo complet (une page pleine avant sa présentation) et fait la couverture du PDF du site seul. Sans elle ni `cover_design` : pas de page de couverture, et le PDF du site seul a une couverture générée. |
 | `cover_design` | [Couverture composée](#couverture-composée) | | Comme celle du topo. |
+| `poster` | [Affiche](#affiche) | | Affiche du site à imprimer (format 14). Sa présence la demande, même vide (`poster: {}`). |
 | `pages` | liste de [Page](#page-libre) | | Pages libres du site. |
 | `sectors` | liste de noms de fichiers | ordre alphabétique | Ordre des secteurs (`01-mur.yaml`). |
 
@@ -512,6 +514,27 @@ panorama:
 | `image` | chemin | **Obligatoire.** Relatif au dossier du topo (`topo.yaml`) ou du site (`site.yaml`). |
 | `caption` | Markdown en ligne | Légende. |
 | `annotations` | liste d'[Annotation](#annotation) | Éléments dessinés sur le panorama. |
+
+## Affiche
+
+Une page A3 en portrait par site : la falaise et ses secteurs numérotés, leurs voies et leurs cotations extrêmes, les
+interdictions, l'accès, les voies par niveau et le code QR du topo en ligne (si son adresse est connue).
+
+```yaml
+poster:
+  image: images/falaise.jpg
+  credit: Marie Dupont
+  sectors:
+    angelus: [0.24, 0.4]
+    metropolis: [0.37, 0.41]
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `image` | chemin | Vue de la falaise, relative au dossier du site. Sans elle, l'image du panorama. |
+| `credit` | texte | Auteur de l'image, écrit au bas de l'affiche. |
+| `style` | `"1955"` | Papier jauni, encre noire et rouge, pour un dessin. Absent : la photo, aux couleurs et avec les polices du topo. |
+| `sectors` | identifiant de secteur : `[x, y]` | Place de chaque secteur sur l'image, de 0 à 1 depuis le coin haut gauche. Un secteur sans place reste dans la liste. |
 
 ## Couverture composée
 

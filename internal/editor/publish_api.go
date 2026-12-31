@@ -482,8 +482,28 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 				set.Booklets[st.Slug] = filepath.Join(cb.OutDir, tb.FileBase()+".pdf")
 				set.Covers[site.BookletCoverKey(st.Slug)] = pdf.CoverPath(cb.OutDir, tb.FileBase())
 			}
+			// affiche de chaque site qui en demande une (lien sur la page du site)
+			for _, st := range tl.Sites {
+				tp := tl.PosterTopo(st.Slug)
+				if tp == nil {
+					continue
+				}
+				step("Affiche du site " + st.Name + langStep(t, l))
+				cp := rc(sub + "_affiche_" + st.Slug)
+				cp.Topo, cp.PDFScope = tp, pdf.ScopePoster
+				if err := safefs.Adopt(cp.OutDir); err != nil {
+					return fail(err)
+				}
+				if err := (pdf.Renderer{}).Render(ctx, cp); err != nil {
+					return fail(i18n.Errorf("affiche du site %s : %w", st.Name, err))
+				}
+				if set.Posters == nil {
+					set.Posters = map[string]string{}
+				}
+				set.Posters[st.Slug] = filepath.Join(cp.OutDir, tp.FileBase()+".pdf")
+			}
 			if l == t.Lang {
-				sr.PDF, sr.PDF1955, sr.SitePDFs, sr.Booklets, sr.Covers = set.PDF, set.PDF1955, set.SitePDFs, set.Booklets, set.Covers
+				sr.PDF, sr.PDF1955, sr.SitePDFs, sr.Booklets, sr.Posters, sr.Covers = set.PDF, set.PDF1955, set.SitePDFs, set.Booklets, set.Posters, set.Covers
 			} else {
 				sr.LangPDFs[l] = set
 			}

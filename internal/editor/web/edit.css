@@ -2473,3 +2473,16 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
   .toolbar .toolextra:has(> .schseg) .btn { flex: none; padding: 0 .5rem; }
   .stagewrap > .schcard { left: var(--s2); right: var(--s2); bottom: auto; top: 52px; max-width: none; }
 }
+/* affiche d'un site (site.js) : l'image et ses numéros, puis la fenêtre où on les place */
+.posterview { position: relative; border-radius: 8px; overflow: hidden; margin-bottom: var(--s2); }
+.posterview img { display: block; width: 100%; height: auto; }
+.posterpin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 1.35rem; height: 1.35rem; border-radius: 1rem; background: #201c18; color: #fff; border: 1.5px solid #fff; font: 700 .72rem/1 var(--font-ui, system-ui), sans-serif; pointer-events: none; }
+.posterpin.cur { background: var(--accent); color: var(--accent-fg); z-index: 1; }
+.posterdlg .posterpin { min-width: 1.8rem; height: 1.8rem; font-size: .9rem; }
+.posterscroll { overflow: auto; max-height: 60vh; margin: var(--s2) 0; border-radius: 8px; overscroll-behavior: contain; }
+.posterpic { position: relative; width: max-content; margin: 0 auto; cursor: crosshair; }
+.posterpic img { display: block; width: auto; max-width: none; height: max(42vh, 15rem); user-select: none; }
+.posterchips { display: flex; gap: .35rem; overflow-x: auto; padding: 2px 2px .4rem; }
+.posterchips .btn { flex: none; }
+.posterchips .btn.done { border-style: solid; background: var(--surface2); }
+.posterchips .btn[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }

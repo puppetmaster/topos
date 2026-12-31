@@ -429,6 +429,8 @@ let pdfRun = null;
 function langPDF(lang) { return builtPDF({ lang }); }
 // fascicule des voies choisies d'un site : construit à la demande (POST /api/pdf {booklet}), sans publication
 function bookletPDF(site, lang) { return builtPDF(lang ? { booklet: site, lang } : { booklet: site }); }
+// affiche d'un site : construite à la demande, comme le fascicule
+function posterPDF(site, lang) { return builtPDF(lang ? { poster: site, lang } : { poster: site }); }
 function builtPDF(req) {
   const tab = window.open('', '_blank');
   if (tab) { tab.opener = null; try { tab.document.title = 'PDF'; tab.document.body.textContent = tr('Construction du PDF…'); } catch (e) { /* onglet fermé */ } }
@@ -593,6 +595,8 @@ const bookletLabel = (st, l) => l ? tr('Fascicule (site {0}) en {1}', st.name, l
 const pdf1955 = lang => builtPDF(lang ? { v1955: true, lang } : { v1955: true });
 const items1955 = () => (fullPDFAvailable() && topo.typst && topo.version1955 ? bookletLangs().map(l => ({ label: l ? tr('PDF version 1955 en {0}', langName(l)) : tr('PDF version 1955'), note: tr('falaises dessinées, construit à la demande'), onclick: () => pdf1955(l) })) : []);
 const bookletItems = () => bookletSites().flatMap(st => bookletLangs().map(l => ({ label: bookletLabel(st, l), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug, l) })));
+const posterItems = () => (fullPDFAvailable() && topo.typst ? (topo.sites || []).filter(st => st.poster) : []).flatMap(st => bookletLangs().map(l => ({
+  label: l ? tr('Affiche (site {0}) en {1}', st.name, langName(l)) : tr('Affiche (site {0})', st.name), note: tr('à imprimer, construite à la demande'), onclick: () => posterPDF(st.slug, l) })));
 function previewMenu(o, web) {
   if (noBuild()) web = null;
   const online = noBuild() && topo && CTX.topo ? topo.siteURL : '';
@@ -608,6 +612,7 @@ function previewMenu(o, web) {
     ...(fullPDFAvailable() && topo.typst ? topoLangs().slice(1).map(l => ({ label: tr('PDF complet en ') + langName(l), note: tr('construit à la demande'), onclick: () => langPDF(l) })) : []),
     ...items1955(),
     ...bookletItems(),
+    ...posterItems(),
     (fullPDFAvailable() && topo.typst) || siteExportAvailable() ? '-' : null,
     fullPDFAvailable() && topo.typst ? { label: tr('Pour l\'imprimerie…'), note: tr('fichiers à télécharger'), onclick: () => printDialog() } : null,
     siteExportAvailable() ? { label: tr('Télécharger le site…'), note: tr('archive zip, sans compte'), onclick: () => siteExport() } : null,

@@ -185,6 +185,8 @@ type SiteView struct {
 	// BookletHref, BookletSize : fascicule des voies choisies du site (bouton de sa page), relatif à la
 	// racine du site ; vides sans fascicule.
 	BookletHref, BookletSize string
+	// PosterHref, PosterSize : affiche du site (bouton de sa page), relative à la racine ; vides sans affiche.
+	PosterHref, PosterSize string
 	// Hero : photo de l'en-tête de la page du site : sa vignette, sinon sa couverture,
 	// la première photo de ses secteurs ou son panorama ; nil : aplat.
 	Hero *Image

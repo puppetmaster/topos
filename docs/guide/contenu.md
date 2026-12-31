@@ -315,6 +315,19 @@ longueur, et peut ne garder que les grandes voies, les voies sous avertissement,
 recherche de l'en-tête (la loupe, sur téléphone) y mène. Au clavier : `/` pour chercher. Les filtres sont dans
 l'adresse (`voies.html?q=dalle&gmin=6a&gv=1`) : une recherche se partage par un lien.
 
+### Affiche d'un site
+
+Une page A3 à imprimer (elle passe aussi en A4) pour le parking, le gîte ou le club : la vue de la falaise avec ses secteurs
+numérotés, la liste des secteurs avec leur nombre de voies et leurs cotations extrêmes, les interdictions en rouge, l'accès et
+le code QR du topo.
+
+Dans l'onglet **Informations** du site, carte « Affiche » : « Préparer une affiche », puis choisissez une vue d'ensemble sans
+texte écrit dessus (sans choix, c'est l'image du panorama). « **Placer les secteurs…** » : touchez la falaise au milieu de chaque
+secteur, l'un après l'autre. Le style **1955** (papier jauni, encre noire et rouge) convient à un dessin.
+
+« Voir l'affiche » la construit tout de suite sur ordinateur. Elle est publiée avec les PDF du topo, en bouton sur la page du
+site ; `croquis build` l'écrit dans `build/pdf-posters/`.
+
 ### Image à partager
 
 Sur la page d'un secteur, le bouton de partage d'une voie fait une image à envoyer : la photo cadrée sur la voie, son tracé,

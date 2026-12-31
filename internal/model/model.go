@@ -144,6 +144,8 @@ type Site struct {
 	// CoverDesign : couverture composée (textes, cadrage, fond). Une couverture de site (image ou
 	// textes) ouvre aussi le site dans le PDF du topo complet.
 	CoverDesign *CoverDesign `yaml:"cover_design,omitempty"`
+	// Poster : affiche du site (format 14, voir poster.go) ; nil : aucune.
+	Poster *Poster `yaml:"poster,omitempty"`
 	// Pages : pages libres du site (histoire, anecdotes…), voir pages.go.
 	Pages []SitePage `yaml:"pages,omitempty"`
 	// Order : `sectors:` (fichiers, dans l'ordre) ; vide = ordre alphabétique des fichiers de sectors/.

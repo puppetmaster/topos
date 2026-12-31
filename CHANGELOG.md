@@ -10,6 +10,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- **Affiche d'un site** : une page A3 à imprimer pour le parking, le gîte ou le club, avec la falaise et ses secteurs
+  numérotés, leurs voies et cotations, les interdictions, l'accès et le code QR du topo. Informations du site, carte
+  « Affiche » : on choisit l'image, puis on pose chaque numéro en touchant la falaise. Deux styles, la photo aux couleurs du
+  topo ou 1955 pour un dessin à l'encre. Publiée avec les PDF, sur la page du site (`poster:`, format 14).
 - Page web : **image à partager**. Sur la page d'un secteur, un bouton sur chaque voie et un autre sous chaque photo font une
   image prête à envoyer : la photo avec le tracé (ou tous les tracés et la liste des voies), le nom, la cotation, l'adresse du
   topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil, rien n'est envoyé.
