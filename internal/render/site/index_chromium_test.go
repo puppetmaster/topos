@@ -41,7 +41,10 @@ func TestRouteIndexChromium(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServer(http.Dir(out)))
 	mux.Handle("/1955/", http.StripPrefix("/1955/", http.FileServer(http.Dir(drawn))))
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", CSP) // celle des sites servis par croquis
+		mux.ServeHTTP(w, r)
+	}))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
