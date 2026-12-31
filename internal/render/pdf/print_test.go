@@ -1,9 +1,12 @@
 package pdf_test
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -100,6 +103,9 @@ func TestPrintRender(t *testing.T) {
 	if n == 0 || n%2 != 0 {
 		t.Errorf("pages intérieures : %d, nombre pair attendu", n)
 	}
+	if bytes.Contains(in, []byte("/Link")) {
+		t.Error("lien cliquable dans les pages intérieures : interdit dans un PDF/X")
+	}
 	mw, mh := pdfBox(t, in, "MediaBox")
 	tw, th2 := pdfBox(t, in, "TrimBox")
 	if !near(mw-tw, 6) || !near(mh-th2, 6) {
@@ -119,5 +125,61 @@ func TestPrintRender(t *testing.T) {
 	spec, err := os.ReadFile(filepath.Join(out, slug+pdf.PrintSpecs))
 	if err != nil || !strings.Contains(string(spec), "Pages intérieures : "+strconv.Itoa(n)) {
 		t.Errorf("récapitulatif (%v) :\n%s", err, spec)
+	}
+}
+
+// Nombre de pages pair, que le contenu en compte un nombre pair ou impair : une seule page blanche, et seulement s'il
+// en manque une. PDF/X-4 (avec Ghostscript) : la marque de conformité est écrite dans les deux fichiers.
+func TestPrintEvenPages(t *testing.T) {
+	_, noGS := exec.LookPath("gs")
+	counts := map[int]bool{}
+	for _, sectors := range []int{1, 2, 3} {
+		files := map[string]string{"topo.yaml": "title: Imprimé\nlicense: CC BY 4.0\n", "intro.md": "Voir [le site](https://example.org).\n", "sites/a/site.yaml": "name: A\n"}
+		for i := range sectors {
+			files[fmt.Sprintf("sites/a/sectors/%02d-mur-%d.yaml", i+1, i+1)] = fmt.Sprintf("name: Mur %d\nroutes:\n  - { num: \"1\", name: Un, grade: 6a }\n", i+1)
+		}
+		topo, err := model.Load(writeSites(t, files))
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, err := theme.Load(topo.Dir, topo.Theme, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+		out := filepath.Join(t.TempDir(), "print")
+		var logs []string
+		rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, TypstTimeout: 60 * time.Second,
+			Logf:  func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) },
+			Print: &render.Print{Bleed: 3, Binding: 4, PDFX: noGS == nil && sectors == 1}}
+		err = (pdf.Renderer{}).Render(context.Background(), rc)
+		_ = th.Close()
+		_ = cache.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l := strings.Join(logs, "\n"); strings.Contains(l, "converge") || strings.Contains(l, "stabilize") {
+			t.Errorf("%d secteurs, mise en page instable :\n%s", sectors, l)
+		}
+		in, err := os.ReadFile(filepath.Join(out, topo.Slug+pdf.PrintInterior))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := len(regexp.MustCompile(`/Type\s*/Page\b`).FindAll(in, -1))
+		counts[n] = true
+		if n == 0 || n%2 != 0 {
+			t.Errorf("%d secteurs : %d pages intérieures, nombre pair attendu", sectors, n)
+		}
+		if rc.Print.PDFX {
+			for _, f := range []string{pdf.PrintInterior, pdf.PrintCover} {
+				b, err := os.ReadFile(filepath.Join(out, topo.Slug+strings.TrimSuffix(f, ".pdf")+pdf.PrintX4+".pdf"))
+				if err != nil || !bytes.Contains(b, []byte("pdfxid:GTS_PDFXVersion")) {
+					t.Errorf("%s : pas marqué PDF/X-4 (%v)", f, err)
+				}
+			}
+		}
+	}
+	if len(counts) < 2 {
+		t.Errorf("même nombre de pages pour 1, 2 et 3 secteurs (%v) : le test ne couvre pas les deux parités", counts)
 	}
 }

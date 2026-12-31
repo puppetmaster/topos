@@ -13,6 +13,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Éditeur, téléphone et tablette : dans un secteur, les boutons de la barre du haut occupent toute la largeur au lieu de
   laisser un vide à droite ; le menu « ⋯ » reste sur la même ligne à partir de 360 points de large, et la pastille du bouton
   Publier n'est plus coupée par le haut de l'écran.
+- Imprimerie, PDF/X-4 : les pages intérieures étaient annoncées PDF/X-4 sans l'être, à cause de leurs liens cliquables. Les
+  liens sont retirés à l'impression, et une conversion non conforme est maintenant signalée.
+- Imprimerie : une page blanche en trop donnait un nombre impair de pages (et un dos faux) quand le topo en avait un nombre pair.
+- Imprimerie : textes noirs et gris à la seule encre noire en CMJN, au lieu d'un mélange de quatre encres.
 
 ## [0.34.3] - 2026-12-30
 
