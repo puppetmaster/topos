@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Éditeur, téléphone et tablette : dans un secteur, les boutons de la barre du haut occupent toute la largeur au lieu de
+  laisser un vide à droite ; le menu « ⋯ » reste sur la même ligne à partir de 360 points de large, et la pastille du bouton
+  Publier n'est plus coupée par le haut de l'écran.
+
 ## [0.34.3] - 2026-12-30
 
 ### Modifié

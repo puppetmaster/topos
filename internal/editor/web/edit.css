@@ -617,6 +617,7 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 @container (max-width: 900px) {
   .apphead { flex-wrap: wrap; row-gap: 0; padding-top: var(--s1); padding-bottom: var(--s1); }
   .apphead > .crumbs { order: 10; flex: 1 0 100%; padding: 0 0 var(--s1); }
+  .apphead > .crumbs ~ .hg-edit { margin-left: auto; } /* le fil d'Ariane est à la ligne : rien d'autre ne pousse les boutons à droite */
   .apphead > .sp { flex: 1 1 0; }
   .apphead .brand .brandname, .apphead .placesbtn .placesname, .apphead .placesbtn .caret { display: none; }
 }
@@ -1135,6 +1136,7 @@ details.sect details.sect { border-top-style: dashed; }
   .apphead .btn.ib, .apphead .placesbtn, .apphead .morebtn, .apphead .hg-view > .btn, .apphead .kebabbox > .btn.icon { min-width: 36px; width: 36px; padding: 0; }
   .apphead .pubbtn { padding: 0 var(--s2); }
 }
+@media (max-width: 380px) { .apphead .btn.pubbtn { padding: 0 var(--s1); } } /* 360 px : le menu ⋯ tient sur la ligne */
 @media (max-width: 360px) { .apphead > .sp { display: none; } }
 @media (max-width: 900px) { .toolgrp { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
 /* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
@@ -1827,6 +1829,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 /* rien en attente : une coche discrète, sans fond */
 .apphead .pubbtn.uptodate::after { content: '✓'; position: absolute; top: -.35rem; right: -.35rem; width: 1.1rem; height: 1.1rem; border-radius: 50%;
   background: var(--surface); color: var(--ok); box-shadow: 0 0 0 1px var(--border); font: 700 .7rem/1.1rem system-ui, sans-serif; text-align: center; }
+@container (max-width: 900px) { .apphead .btn.pubbtn::after { top: -.15rem; } } /* la barre touche le haut de l'écran : la pastille y serait coupée */
 .publist { width: 100%; margin: .4rem 0; font: inherit; }
 .placesbtn { max-width: 16rem; font-weight: 600; }
 .placesbtn .placesname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; max-width: 13rem; vertical-align: bottom; }
