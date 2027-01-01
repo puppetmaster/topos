@@ -159,6 +159,11 @@ try {
   await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   ok('partage : la fenêtre fermée ne garde pas l\'image', await P.ev(`!document.querySelector('.share-view canvas')`));
   ok('1955 : retour à la photo', await P.ev(views) === 'photo,dessin caché,photo', await P.ev(views));
+  // vue d'ensemble : chaque sous-secteur nommé sous ses numéros, puis en tête de sa part de la liste
+  await P.goto(BASE + 'zones/secteurs/x.html');
+  await P.ev(`(() => { const x = CanvasRenderingContext2D.prototype, f = x.fillText; window.drawnText = []; x.fillText = function (s) { window.drawnText.push(s); return f.apply(this, arguments); }; })()`);
+  const over = await share('.sector-overview .photo-share'), said = await P.ev(`window.drawnText.filter(s => s === 'Gauche' || s === 'Droite').join()`);
+  ok('partage : vue d\'ensemble et ses sous-secteurs', over.w === 1080 && over.foot === paper && said === 'Gauche,Droite,Gauche,Droite', JSON.stringify([over, said]));
   ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   await P.close();
 

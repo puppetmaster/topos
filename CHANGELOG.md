@@ -17,8 +17,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Page web : **image à partager**. Sur la page d'un secteur, un bouton sur chaque voie et un autre sous chaque photo font une
   image prête à envoyer : la photo avec le tracé et, dessous, la fiche de la voie comme dans la liste du topo (numéro, nom,
   cotation, description, ouvreur), reliée au pied de la voie par un pointillé ; ou tous les tracés, leurs numéros
-  en rangée sous la falaise et la liste des voies. Elle porte l'adresse du topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil,
-  rien n'est envoyé.
+  en rangée sous la falaise et la liste des voies. Sur une vue d'ensemble, le nom de chaque sous-secteur vient sous ses
+  numéros et la liste suit les sous-secteurs. Elle porte l'adresse du topo, le crédit de la photo, et l'interdiction en
+  cours s'il y en a une. Elle est dessinée sur l'appareil, rien n'est envoyé.
 
 ### Modifié
 - Éditeur de secteur, simplifié : deux boutons au-dessus de la photo, **Nouvelle voie** et **+ Ajouter** (sentier, flèche,
