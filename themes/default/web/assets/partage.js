@@ -667,7 +667,7 @@
   }
 
   // ----- boutons -----
-  var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4M8 7.5 12 3.5l4 4M7 11H5v9.5h14V11h-2"/></svg>';
+  var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.7l7.4-4.3M8.3 13.3l7.4 4.3"/></svg>';
   function button(label, cls) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = cls; b.innerHTML = ICON; b.title = L.lTitle;
