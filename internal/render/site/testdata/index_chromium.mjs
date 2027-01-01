@@ -150,8 +150,13 @@ try {
     return c;
   };
   const one = await share('.route-share'), all = await share('.photo-share');
-  ok('partage : la carte d\'une voie', one.w === 1080 && one.h > 700 && one.h <= 1350 && one.foot === '32,28,24,255' && one.save >= 2, JSON.stringify(one));
+  const paper = await P.ev(`getComputedStyle(document.body).backgroundColor.match(/\\d+/g).join() + ',255'`);
+  ok('partage : la carte d\'une voie', one.w === 1080 && one.h > 700 && one.h <= 1350 && one.foot === paper && one.save >= 2, JSON.stringify(one));
   ok('partage : la carte de la photo', all.w === 1080 && all.h > 700 && all.h <= 1350 && all.label !== one.label, JSON.stringify(all));
+  await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  const night = await share('.route-share');
+  ok('partage : fiche sur papier clair, même en mode sombre', night.foot === paper && await P.ev(`getComputedStyle(document.body).backgroundColor.match(/\\d+/g).join() + ',255' !== '${paper}' && !document.documentElement.getAttribute('style')`), JSON.stringify([night, paper]));
+  await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   ok('partage : la fenêtre fermée ne garde pas l\'image', await P.ev(`!document.querySelector('.share-view canvas')`));
   ok('1955 : retour à la photo', await P.ev(views) === 'photo,dessin caché,photo', await P.ev(views));
   ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));

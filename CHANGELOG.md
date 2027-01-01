@@ -15,8 +15,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « Affiche » : on choisit l'image, puis on pose chaque numéro en touchant la falaise. Deux styles, la photo aux couleurs du
   topo ou 1955 pour un dessin à l'encre. Publiée avec les PDF, sur la page du site (`poster:`, format 14).
 - Page web : **image à partager**. Sur la page d'un secteur, un bouton sur chaque voie et un autre sous chaque photo font une
-  image prête à envoyer : la photo avec le tracé (ou tous les tracés et la liste des voies), le nom, la cotation, l'adresse du
-  topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil, rien n'est envoyé.
+  image prête à envoyer : la photo avec le tracé et, dessous, la fiche de la voie comme dans la liste du topo (numéro, nom,
+  cotation, description, ouvreur), reliée au pied de la voie par un pointillé ; ou tous les tracés et la liste des voies. Elle
+  porte l'adresse du topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil,
+  rien n'est envoyé.
 
 ### Modifié
 - Éditeur de secteur, simplifié : deux boutons au-dessus de la photo, **Nouvelle voie** et **+ Ajouter** (sentier, flèche,
