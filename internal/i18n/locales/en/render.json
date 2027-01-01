@@ -179,6 +179,7 @@
   "dég.": "bolts",
   "et": "and",
   "février": "February",
+  "photo trop petite pour le papier : %s, « %s » (%d points par pouce, %d pixels de large ; il en faudrait %d)": "photo too small for paper: %s, “%s” (%d dots per inch, %d pixels wide; %d would be needed)",
   "imprimerie : %d pages, dos de %.1f mm (%s)": "print shop: %d pages, %.1f mm spine (%s)",
   "janvier": "January",
   "juillet": "July",

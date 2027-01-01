@@ -44,6 +44,12 @@ func renderPrint(ctx context.Context, rc *render.Context, root *os.Root, data *D
 	if err != nil {
 		return err
 	}
+	if p.Low, err = lowPhotos(ctx, rc, data, typst); err != nil {
+		return err
+	}
+	for _, l := range p.Low {
+		rc.Logf("photo trop petite pour le papier : %s, « %s » (%d points par pouce, %d pixels de large ; il en faudrait %d)", l.Sector, l.Photo, l.DPI, l.Width, l.Want)
+	}
 	spine := SpineWidth(pages, p)
 	data.Scope = "cover"
 	data.Print = &PrintData{Part: "cover", Bleed: p.Bleed, Binding: p.Binding, Spine: spine}

@@ -732,7 +732,7 @@
   let lw = 2.9pt * k * (w / cw)       // épaisseur proportionnelle à la photo
   let lw = calc.max(1.8pt, calc.min(lw, 3.3pt))
   // largeur de la photo dans le document, lue par l'éditeur (typst query) pour dessiner aux mêmes tailles
-  if meta { [#metadata((id: ph.at("id", default: ""), w: w / 1pt)) <topo-photo-w>] }
+  if meta { [#metadata((id: ph.at("id", default: ""), file: ph.file, w: w / 1pt)) <topo-photo-w>] }
   box(width: w, height: h, radius: if corners { st-corners * k0 } else { 0pt }, clip: true, {
     image(ph.file, width: w, height: h, alt: alt)
     draw-annots(ph.at("annots", default: ()), w, h, "shapes")

@@ -14,6 +14,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   des pastilles empilées ; ceux des voies qui partent ensemble sont sur leur propre branche. Sous une vue d'ensemble, le nom des
   sous-secteurs ; trop serrés, les numéros leur laissent la place. Toucher un numéro ouvre la voie, comme avant. La vue agrandie et
   l'impression gardent les pastilles et la forme choisie dans l'apparence.
+- Fichiers pour l'imprimerie : l'éditeur et `croquis build --print` signalent les photos trop petites pour le papier (moins de
+  150 points par pouce à leur taille imprimée), avec la largeur qu'il faudrait.
+- PDF, vue d'ensemble d'un secteur : trop serrés, les numéros ne sont plus écrits les uns sur les autres ; restent le nom des
+  sous-secteurs et leurs premier et dernier numéros.
 - Page web, carnet : un crayon, au lieu de trois points, ouvre la date et la note d'une voie.
 - Éditeur, vue générale d'un secteur à zones : une seule rangée de numéros, ou les zones seules.
 

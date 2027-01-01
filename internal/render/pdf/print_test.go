@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"math"
 	"os"
 	"os/exec"
@@ -181,5 +183,47 @@ func TestPrintEvenPages(t *testing.T) {
 	}
 	if len(counts) < 2 {
 		t.Errorf("même nombre de pages pour 1, 2 et 3 secteurs (%v) : le test ne couvre pas les deux parités", counts)
+	}
+}
+
+// Photos trop petites pour le papier : signalées avec leur secteur et la largeur conseillée ; une photo assez grande, non.
+func TestPrintLowPhotos(t *testing.T) {
+	files := map[string]string{"topo.yaml": "title: Imprimé\n", "sites/a/site.yaml": "name: A\n"}
+	for i, n := range []string{"petite", "grande"} {
+		files[fmt.Sprintf("sites/a/sectors/%02d-%s.yaml", i+1, n)] = fmt.Sprintf("name: %s\nphotos:\n  - { id: p, file: ../images/%s.jpg }\nroutes:\n  - { num: \"1\", name: Un, grade: 6a, line: { photo: p, points: [[0.5, 0.9], [0.5, 0.1]] } }\n", n, n)
+	}
+	dir := writeSites(t, files)
+	if err := os.MkdirAll(filepath.Join(dir, "sites/a/images"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for n, w := range map[string]int{"petite": 600, "grande": 3600} {
+		f, err := os.Create(filepath.Join(dir, "sites/a/images", n+".jpg"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := jpeg.Encode(f, image.NewGray(image.Rect(0, 0, w, w*2/3)), nil); err != nil {
+			t.Fatal(err)
+		}
+		_ = f.Close()
+	}
+	topo, err := model.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: filepath.Join(t.TempDir(), "print"), Cache: cache, TypstTimeout: 60 * time.Second,
+		Logf: func(string, ...any) {}, Print: &render.Print{Bleed: 3, Binding: 4}}
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	low := rc.Print.Low
+	if len(low) != 1 || low[0].Sector != "petite" || low[0].Width != 600 || low[0].DPI >= pdf.MinPhotoDPI || low[0].Want <= 600 {
+		t.Errorf("photos signalées : %+v", low)
 	}
 }
