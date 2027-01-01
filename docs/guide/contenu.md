@@ -333,7 +333,7 @@ site ; `croquis build` l'écrit dans `build/pdf-posters/`.
 Sur la page d'un secteur, le bouton de partage d'une voie fait une image à envoyer : la photo cadrée sur la voie et,
 dessous, sa fiche comme dans la liste du topo (numéro, nom, cotation, description, ouvreur), reliée au pied de la voie par
 un pointillé ; le bas de la photo se fond dans le papier. « **Image à partager** », sous la photo, montre toutes ses
-voies, leurs numéros en rangée sous la falaise (et sur leur branche, quand plusieurs partent du même pied), et leur liste (jusqu'à 90 voies ; au-delà, la photo seule). Sous une vue
+voies, leurs numéros en rangée sous la falaise (et sur leur branche, quand plusieurs partent du même pied), et leur liste (jusqu'à 90 voies ; au-delà, la photo seule), sans couper aucun nom. Sous une vue
 d'ensemble, le nom de chaque sous-secteur vient sous ses numéros et la liste est rangée par sous-secteur ; un panorama très
 étiré est montré sur deux bandes. Couleurs et polices sont celles du thème, toujours sur fond clair. L'image porte l'adresse du topo, le crédit de la photo et les
 interdictions du secteur. Sur téléphone, « Partager » ouvre les applications de l'appareil ; partout, « Enregistrer »

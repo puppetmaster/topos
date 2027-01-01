@@ -165,6 +165,7 @@ try {
   await P.ev(`(() => { const x = CanvasRenderingContext2D.prototype, f = x.fillText; window.drawnText = []; x.fillText = function (s) { window.drawnText.push(s); return f.apply(this, arguments); }; })()`);
   const over = await share('.sector-overview .photo-share'), said = await P.ev(`window.drawnText.filter(s => s === 'Gauche' || s === 'Droite').join()`);
   ok('partage : vue d\'ensemble et ses sous-secteurs', over.w === 1080 && over.foot === paper && said === 'Gauche,Droite,Gauche,Droite', JSON.stringify([over, said]));
+  ok('partage : un nom de voie très long reste entier, sur une ligne', await P.ev(`window.drawnText.includes('Un nom de voie bien trop long pour tenir sur une seule ligne de la liste')`), await P.ev(`window.drawnText.join(' | ')`));
   // ouverte par l'éditeur : l'ancre montre aussitôt l'image demandée ; dans l'application Android, elle lui est remise
   await P.goto(BASE + 'secteurs/a.html');
   await P.goto(BASE + 'zones/secteurs/x.html#partager=voie:3');

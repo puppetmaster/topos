@@ -194,15 +194,41 @@
     ids.forEach(function (id) { ways[id] = p.ways[id].map(to); });
     var gap = function (q, way) { return way.reduce(function (m, o) { return Math.min(m, Math.hypot(o.x - q.x, o.y - q.y)); }, 1e9); };
     var tied = function (a, b) { return Math.min(gap(to(p.feet[a]), ways[b]), gap(to(p.feet[b]), ways[a])) < 12; };
+    var clear = function (id, q) { // place libre autour de q, sur la voie id ; 0 : sur un autre numéro
+      return gap(q, put) < apart[id] ? 0 : Math.min(34, ids.reduce(function (m, o) { return o === id ? m : Math.min(m, gap(q, ways[o])); }, 1e9));
+    };
+    // familles : voies liées de proche en proche
+    var families = [];
     ids.forEach(function (id) {
-      if (!ids.some(function (o) { return o !== id && tied(id, o); })) return;
-      var best = null, score = -1;
-      ways[id].forEach(function (q) {
-        if (gap(q, put) < apart[id]) return; // pas sur un autre numéro
-        var room = Math.min(34, ids.reduce(function (m, o) { return o === id ? m : Math.min(m, gap(q, ways[o])); }, 1e9));
-        if (room > score + .01 || (room > score - .01 && q.y > best.y)) { score = room; best = q; }
+      var near = families.filter(function (f) { return f.some(function (o) { return tied(id, o); }); });
+      families = families.filter(function (f) { return near.indexOf(f) < 0; }).concat([near.reduce(function (a, f) { return a.concat(f); }, [id])]);
+    });
+    families.forEach(function (f) {
+      if (f.length < 2) return;
+      // tous à la même hauteur, la plus basse où les voies sont bien écartées : d'une hauteur à l'autre, deux voies de même
+      // couleur qui se touchent ou se croisent se confondraient
+      var best = null, score = 0;
+      ways[f[0]].forEach(function (at) {
+        var row = f.map(function (id) { return ways[id].reduce(function (m, q) { return Math.abs(q.y - at.y) < Math.abs(m.y - at.y) ? q : m; }); });
+        if (row.some(function (q) { return Math.abs(q.y - at.y) > 14; })) return;
+        row = row.map(function (q) { return { x: q.x, y: at.y }; });
+        var room = row.reduce(function (m, q, i) {
+          return Math.min(m, clear(f[i], q), row.reduce(function (n, o, j) { return j < i && Math.hypot(o.x - q.x, o.y - q.y) < (apart[f[i]] + apart[f[j]]) / 2 - 4 ? 0 : n; }, 34));
+        }, 34);
+        if (room > score + .01 || (best && room > score - .01 && at.y > best[0].y)) { score = room; best = row; }
       });
-      if (score >= 12) { put.push(best); out[id] = best; } // trop serré (vue d'ensemble) : la rangée seule
+      if (score >= 12) { f.forEach(function (id, i) { out[id] = best[i]; put.push(best[i]); }); return; }
+      // pas de hauteur commune : chacun à son meilleur endroit
+      f.forEach(function (id) {
+        var own = null, most = 0;
+        ways[id].forEach(function (q) { var c = clear(id, q); if (c > most + .01 || (own && c > most - .01 && q.y > own.y)) { most = c; own = q; } });
+        if (most >= 9) { put.push(own); out[id] = own; } // trop serré (vue d'ensemble) : la rangée seule
+      });
+    });
+    // un numéro qui cacherait le relais de sa voie se met juste au-dessus
+    p.relays.forEach(function (b) {
+      var q = out[b.id], at = to(b);
+      if (q && Math.hypot(q.x - at.x, q.y - at.y) < 24 && at.y > 46) out[b.id] = { x: at.x, y: at.y - 26 };
     });
     return out;
   }
@@ -513,12 +539,18 @@
       var title = r ? r.name : sector, tface = r ? look.name : { style: 'normal', weight: 700, family: fonts.title }, size = r ? 66 : 76;
       set(ctx, tface, size);
       while (size > 48 && ctx.measureText(title).width > tw - gw) { size -= 3; set(ctx, tface, size); }
-      var titles = wrapText(ctx, title, tw - gw, 2), tl = size * 1.12, air = titles.length > 1 ? 12 : 0;
+      var titles = wrapText(ctx, title, tw - gw, r ? 5 : 2), tl = size * 1.12, air = titles.length > 1 ? 12 : 0;
       font(ctx, 'body', 34);
       var desc = r && r.desc ? wrapText(ctx, r.desc, tw, 4) : [], by = r && (r.meta || r.opener);
-      // plus de 44 voies : trois colonnes, en plus petit
-      var cols = shown.length > 44 ? 3 : 2, lineH = cols > 2 ? 40 : shown.length > 28 ? 44 : 50;
-      var list = columns(!r && shown.length > 1 && shown.length <= LISTED ? groups : [], cols, lineH);
+      var listed = !r && shown.length > 1 && shown.length <= LISTED, lineH = shown.length > 28 ? 44 : 50, GAP = 36, col = (inner - GAP) / 2, gs2 = 21, nx = 56;
+      // cases de cotation de même largeur, celle de la plus longue (« 6c+/7a » écrit un peu plus petit s'il le faut)
+      var slot = look.boxed ? Math.min(gs2 * 3.4, shown.reduce(function (m, o) { return o.grade ? Math.max(m, gradeWidth(ctx, look, o.grade, gs2)) : m; }, 0)) : 0;
+      // noms entiers, d'une même taille, une ligne par voie : celle où le plus long tient en étant resserré d'un cinquième
+      // au plus ; room : place d'un nom, devant sa cotation
+      var roomOf = function (o) { return col - nx - (o.grade ? slot || gradeWidth(ctx, look, o.grade, gs2) : 0) - 12; }, nameSize = 28;
+      var fits = function () { return shown.every(function (o) { var w = roomOf(o); set(ctx, look.name, nameSize); return ctx.measureText(o.name).width * .8 <= w; }); };
+      while (listed && nameSize > 22 && !fits()) nameSize--;
+      var list = columns(listed ? groups : [], 2, lineH);
       font(ctx, 'body', 29, 700);
       var alerts = [];
       (r ? [r.closed, r.warn] : []).concat(banner).filter(Boolean).forEach(function (a) { if (alerts.indexOf(a) < 0) alerts.push(a); });
@@ -589,22 +621,19 @@
         font(ctx, 'body', 32); ctx.fillStyle = MUTED;
         ctx.fillText(cut(ctx, [part ? text($('.part-title', part)) : '', site, shown.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : ''].filter(Boolean).join(', '), inner), PAD, y - 12);
         y += 22;
-        var small = cols > 2, space = small ? 32 : 48, col = (inner - space * (cols - 1)) / cols, mw2 = small ? 42 : 48, gs2 = small ? 19 : 22, nx = mw2 + (small ? 10 : 14);
-        // cases de même largeur, celle de la plus longue cotation (« 6c+/7a » écrit un peu plus petit s'il le faut)
-        var slot = look.boxed ? Math.min(gs2 * (small ? 3.4 : 4), list.items.reduce(function (m, it) { return it.o && it.o.grade ? Math.max(m, gradeWidth(ctx, look, it.o.grade, gs2)) : m; }, 0)) : 0;
         list.items.forEach(function (it) {
-          var x = PAD + it.col * (col + space), c = y + it.y + it.h / 2, o = it.o;
+          var x = PAD + it.col * (col + GAP), c = y + it.y + it.h / 2, o = it.o;
           if (!o) {
             font(ctx, 'title', 34); ctx.fillStyle = FG;
             ctx.fillText(cut(ctx, it.head, col), x, c + 14);
             return;
           }
-          var w = o.grade ? slot || gradeWidth(ctx, look, o.grade, gs2) : 0;
-          set(ctx, look.name, small ? 24 : 28);
-          var n = cut(ctx, o.name, col - nx - w - 14), xn = x + nx + ctx.measureText(n).width;
-          ctx.fillStyle = FG; ctx.fillText(n, x + nx, c + (small ? 8 : 9));
-          leader(ctx, look, o, x + nx, xn, x + col, w, c, gs2, MUTED);
-          mark(ctx, look, o, x, c - (small ? 16 : 18), mw2, small ? 32 : 36);
+          var w = o.grade ? slot || gradeWidth(ctx, look, o.grade, gs2) : 0, room = roomOf(o);
+          set(ctx, look.name, nameSize); ctx.fillStyle = FG;
+          var full = ctx.measureText(o.name).width;
+          ctx.fillText(o.name, x + nx, c + nameSize * .33, room);
+          leader(ctx, look, o, x + nx, x + nx + Math.min(full, room), x + col, w, c, gs2, MUTED);
+          mark(ctx, look, o, x, c - 17, 44, 34);
           if (o.grade) tag(ctx, look, o.grade, x + col, c, gs2, slot);
         });
       }

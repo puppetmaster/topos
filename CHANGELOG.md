@@ -11,7 +11,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ### Corrigé
 - Image à partager : les numéros sont au milieu de leur vignette, et les cases de cotation d'une liste ont toutes la même
-  largeur.
+  largeur. Les noms de voies sont toujours entiers, d'une même taille, une ligne par voie.
+- Image à partager : les numéros des voies qui partent ensemble sont écrits à la même hauteur ; d'une hauteur à l'autre, deux
+  voies de même couleur qui se croisent se confondaient.
 
 ## [0.40.3] - 2027-01-01
 
