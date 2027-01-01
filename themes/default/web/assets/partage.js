@@ -185,52 +185,14 @@
     ctx.restore();
   }
   var fineness = function (p) { return Math.max(3.4, Math.min(5.5, 22 / Math.sqrt(p.badges.length || 1))); };
-  // voies qui partent du même pied, ou d'une autre voie : leur numéro s'écrit sur leur propre branche, à l'endroit le plus
-  // bas où elle est bien à l'écart des autres tracés ; renvoie { id : ce point }
+  // voies qui partent ensemble : leur numéro s'écrit sur leur propre branche (numeros.js)
   function branches(p, to) {
     var ids = p.badges.map(function (b) { return b.id; }).filter(function (id, i, all) { return p.ways[id] && all.indexOf(id) === i; });
-    var ways = {}, out = {}, put = [], apart = {};
+    var ways = {}, feet = {}, apart = {};
+    ids.forEach(function (id) { ways[id] = p.ways[id].map(to); feet[id] = to(p.feet[id]); });
     p.badges.forEach(function (b) { apart[b.id] = 24 + 6 * b.text.length; });
-    ids.forEach(function (id) { ways[id] = p.ways[id].map(to); });
-    var gap = function (q, way) { return way.reduce(function (m, o) { return Math.min(m, Math.hypot(o.x - q.x, o.y - q.y)); }, 1e9); };
-    var tied = function (a, b) { return Math.min(gap(to(p.feet[a]), ways[b]), gap(to(p.feet[b]), ways[a])) < 12; };
-    var clear = function (id, q) { // place libre autour de q, sur la voie id ; 0 : sur un autre numéro
-      return gap(q, put) < apart[id] ? 0 : Math.min(34, ids.reduce(function (m, o) { return o === id ? m : Math.min(m, gap(q, ways[o])); }, 1e9));
-    };
-    // familles : voies liées de proche en proche
-    var families = [];
-    ids.forEach(function (id) {
-      var near = families.filter(function (f) { return f.some(function (o) { return tied(id, o); }); });
-      families = families.filter(function (f) { return near.indexOf(f) < 0; }).concat([near.reduce(function (a, f) { return a.concat(f); }, [id])]);
-    });
-    families.forEach(function (f) {
-      if (f.length < 2) return;
-      // tous à la même hauteur, la plus basse où les voies sont bien écartées : d'une hauteur à l'autre, deux voies de même
-      // couleur qui se touchent ou se croisent se confondraient
-      var best = null, score = 0;
-      ways[f[0]].forEach(function (at) {
-        var row = f.map(function (id) { return ways[id].reduce(function (m, q) { return Math.abs(q.y - at.y) < Math.abs(m.y - at.y) ? q : m; }); });
-        if (row.some(function (q) { return Math.abs(q.y - at.y) > 14; })) return;
-        row = row.map(function (q) { return { x: q.x, y: at.y }; });
-        var room = row.reduce(function (m, q, i) {
-          return Math.min(m, clear(f[i], q), row.reduce(function (n, o, j) { return j < i && Math.hypot(o.x - q.x, o.y - q.y) < (apart[f[i]] + apart[f[j]]) / 2 - 4 ? 0 : n; }, 34));
-        }, 34);
-        if (room > score + .01 || (best && room > score - .01 && at.y > best[0].y)) { score = room; best = row; }
-      });
-      if (score >= 12) { f.forEach(function (id, i) { out[id] = best[i]; put.push(best[i]); }); return; }
-      // pas de hauteur commune : chacun à son meilleur endroit
-      f.forEach(function (id) {
-        var own = null, most = 0;
-        ways[id].forEach(function (q) { var c = clear(id, q); if (c > most + .01 || (own && c > most - .01 && q.y > own.y)) { most = c; own = q; } });
-        if (most >= 9) { put.push(own); out[id] = own; } // trop serré (vue d'ensemble) : la rangée seule
-      });
-    });
-    // un numéro qui cacherait le relais de sa voie se met juste au-dessus
-    p.relays.forEach(function (b) {
-      var q = out[b.id], at = to(b);
-      if (q && Math.hypot(q.x - at.x, q.y - at.y) < 24 && at.y > 46) out[b.id] = { x: at.x, y: at.y - 26 };
-    });
-    return out;
+    return /** @type {any} */ (window).croquisNumeros.branches({ ids: ids, ways: ways, feet: feet, unit: 1, lift: 26, apart: function (id) { return apart[id]; },
+      relays: p.relays.map(function (r) { var q = to(r); return { id: r.id, x: q.x, y: q.y }; }) });
   }
   // toutes les voies : leurs numéros en rangée sous la falaise, chacun relié au pied de sa voie par un fil de sa couleur ;
   // une voie qui part en pleine paroi garde le sien à côté d'elle. to(point) : sa place sur la carte ; y : milieu de la rangée
@@ -733,7 +695,7 @@
       var w = $$('.photo-wrap', fig).filter(visible)[0];
       if (w) open(w, null);
     });
-    var after = $$('.photo-wrap', fig).pop();
+    var after = $$('.photo-wrap, .num-foot', fig).pop();
     after.parentNode.insertBefore(b, after.nextSibling);
   });
 

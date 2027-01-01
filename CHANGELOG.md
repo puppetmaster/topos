@@ -9,7 +9,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Page web, photos d'un secteur : les numéros des voies sont en une rangée sous la falaise, reliés au pied de leur voie, au lieu
+  des pastilles empilées ; ceux des voies qui partent ensemble sont sur leur propre branche. Sous une vue d'ensemble, le nom des
+  sous-secteurs ; trop serrés, les numéros leur laissent la place. Toucher un numéro ouvre la voie, comme avant. La vue agrandie et
+  l'impression gardent les pastilles et la forme choisie dans l'apparence.
+- Page web, carnet : un crayon, au lieu de trois points, ouvre la date et la note d'une voie.
+- Éditeur, vue générale d'un secteur à zones : une seule rangée de numéros, ou les zones seules.
+
 ### Corrigé
+- Page web, fiche ouverte en touchant une voie : le numéro ou la cotation ne cache plus le nom (dispositions « sentier »,
+  « légende » et « affiche » de la liste).
+- Image à partager : elle indique la zone de la voie ; les longs numéros (« 32bis ») sont lisibles.
 - Image à partager : les numéros sont au milieu de leur vignette, et les cases de cotation d'une liste ont toutes la même
   largeur. Les noms de voies sont toujours entiers, d'une même taille, une ligne par voie.
 - Image à partager : les numéros des voies qui partent ensemble sont écrits à la même hauteur ; d'une hauteur à l'autre, deux

@@ -16,19 +16,19 @@ function overviewZones() {
   for (const p of sectorParts()) if (by.has(p.name)) by.get(p.name).routes = p.routes;
   return [...by.values()].sort((a, b) => a.x0 - b.x0);
 }
-// Rangées de numéros sous une photo large de w pixels d'écran : une, ou deux pour 40 voies au plus ; 0 : ils seraient trop
+// Rangée de numéros sous une photo large de w pixels d'écran : une seule (lines 1) ; 0 : ils seraient trop
 // serrés, les noms des zones suffisent (les numéros reviennent en zoomant, ou en ouvrant une zone). size : leur taille
 const numWide = (num, size) => [...String(num)].length * 0.6 * size + 7;
 function overviewLines(nums, w) {
   const total = size => nums.reduce((t, n) => t + numWide(n, size), 0);
-  for (const lines of nums.length > 40 ? [1] : [1, 2]) for (const size of [13, 12, 11]) if (total(size) / lines <= w * 0.96) return { lines, size };
+  for (const size of [13, 12, 11]) if (total(size) <= w * 0.96) return { lines: 1, size };
   return { lines: 0, size: 13 };
 }
 // place à garder sous la photo dans une zone d'écran w × h (fitView)
 function overviewFoot(w, h) {
   if (!photo() || !overviewZones().length) return 0;
   const nums = S.routes.filter(r => derivedLine(r)).map(r => r.num);
-  return nums.length ? Math.min([58, 74, 92][overviewLines(nums, w).lines], h * 0.4) : 0;
+  return nums.length ? Math.min([58, 74][overviewLines(nums, w).lines], h * 0.4) : 0;
 }
 
 // numéros d'une rangée, chacun sous son pied ; ceux qui se toucheraient forment un groupe centré sur leurs pieds.

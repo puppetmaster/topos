@@ -177,7 +177,7 @@ eq(pageBreakList(null), []);
   // pied de la vue d'ensemble : ses zones, et des numéros qui ne se chevauchent pas ni ne sortent de la photo
   eq(e.run(`overviewZones().map(z => [z.name, z.x0, z.x1, z.routes.size])`), [['Droite', 0.5, 1, 2]]);
   eq(e.run(`spreadRow([{ x: 10, w: 20 }, { x: 12, w: 20 }, { x: 80, w: 20 }, { x: 99, w: 20 }], 0, 100)`), [10, 30, 70, 90]);
-  eq(e.run(`[[30, 900], [30, 390], [45, 390], [68, 900]].map(([n, w]) => overviewLines(Array(n).fill('12'), w).lines)`), [1, 2, 0, 0], 'trop de voies pour la largeur : les zones seules');
+  eq(e.run(`[[30, 900], [30, 390], [45, 390], [68, 900]].map(([n, w]) => overviewLines(Array(n).fill('12'), w).lines)`), [1, 0, 0, 0], 'trop de voies pour la largeur : les zones seules');
   e.run(`S.photoId = 'z';`);
   eq(e.run(`overviewZones()`), [], 'sur une zone : pas de pied de vue d\'ensemble');
   eq(e.run(`derivedLine(S.routes[0])`), null, 'sur le zoom lui-même : le tracé, pas de déduction');

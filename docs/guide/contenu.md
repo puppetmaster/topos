@@ -210,7 +210,11 @@ topo), la photo, et la voie (pour son nom). Les facteurs vont de 0,3 à 3.
 
 ### Sur la page web
 
-Survoler ou toucher une voie (tracé, pastille, nom) affiche sa fiche en infobulle ; un appui long, ou « Voir dans la
+Sur la page web, les numéros sont en une rangée sous la falaise, reliés au pied de leur voie ; ceux des voies qui partent
+ensemble sont écrits sur leur propre branche. Sous une vue d'ensemble trop chargée, seuls les sous-secteurs sont nommés. Les
+pastilles du PDF reviennent dans la vue agrandie et à l'impression de la page.
+
+Survoler ou toucher une voie (tracé, numéro, nom) affiche sa fiche en infobulle ; un appui long, ou « Voir dans la
 liste », amène à la fiche dans la liste.
 
 ## Mise en page d'un secteur dans le PDF

@@ -647,6 +647,31 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
   .grade-tag.is-active, .name-tag.is-active, .pitch-tag.is-active { visibility: visible; }
 }
 
+/* ---- numéros sous la falaise, ou sur leur branche (numeros.js) ; à l'impression et en vue agrandie : les pastilles ---- */
+.num-foot { position: relative; container-type: inline-size; margin-inline: auto; font-family: var(--font-body); user-select: none; -webkit-user-select: none; }
+.num-threads { position: absolute; left: 0; width: 100%; fill: none; stroke-width: 1.3px; stroke-linecap: round; pointer-events: none; }
+.num-row, .num-own, .num-zone { position: absolute; transform: translateX(-50%); color: var(--fg); font-weight: 700; line-height: 1; white-space: nowrap; text-decoration: none; -webkit-touch-callout: none; }
+.num-row::after { content: ""; position: absolute; inset: -14px -2px -10px; } /* plus facile à toucher */
+.num-own { transform: translate(-50%, -50%); color: #111; font: 700 clamp(12px, 1.7cqw, 15px)/1 var(--font-body); -webkit-text-stroke: .3em #fff; paint-order: stroke fill; }
+.num-own::after { content: ""; position: absolute; inset: -8px -6px; }
+.num-row, .num-own, .num-thread { transition: opacity .15s; }
+.num-row.is-active, .num-own.is-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.num-foot .closed, .num-own.closed { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--warning); text-decoration-thickness: 2px; }
+.num-own.closed { color: #767676; }
+.num-foot .warned, .num-own.warned { color: var(--warning); }
+.num-foot .is-off, .num-own.is-off { opacity: .15; pointer-events: none; }
+.photo-wrap.has-active .num-own:not(.is-active), .photo-wrap.has-active + .num-foot :is(.num-row, .num-thread):not(.is-active) { opacity: .3; }
+.num-zone { text-align: center; color: var(--fg); }
+.num-zone b { display: block; font-family: var(--font-title); line-height: 1.15; }
+.num-zone span { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; line-height: 1.3; }
+.num-zone:hover b { color: var(--link); }
+@media screen {
+  .photo-wrap.rowed { border-radius: var(--radius) var(--radius) 0 0; box-shadow: none; background: none; }
+  .photo-wrap.rowed img { -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
+  .photo-wrap.rowed :is(.badge, .num-tag, .leader, .zone, .zone-name) { display: none; }
+}
+@media print { .num-foot, .num-own { display: none; } }
+
 /* Vue agrandie d'une photo (topo.js) : plein écran, photo élargie dans une zone défilante */
 /* Sous-secteurs sur la vue d'ensemble : cadre de chaque zoom (sous les pastilles) et son nom,
    lien vers sa section (au-dessus de tout) */
@@ -818,6 +843,11 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .photo-share { display: flex; align-items: center; gap: .4rem; min-height: 2.5rem; margin: 0; padding: 0 .3rem 0 0; font-size: .82rem; }
 .route-share svg, .photo-share svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .route-share:hover, .route-share:focus-visible, .photo-share:hover, .photo-share:focus-visible { color: var(--fg); }
+/* fiche ouverte sur la photo : numéro et cotation à leur place dans la ligne, quelle que soit la disposition de la liste */
+body[data-layout] .route-tip .route-head { position: static; display: flex; align-items: center; padding: 0; margin: 0; }
+body[data-layout] .route-tip .route-num { position: static; flex: none; margin: 0; border: 0; }
+body[data-layout] .route-tip .grade::before, body[data-layout] .route-tip .grade::after { content: none; }
+body[data-layout] .route-tip :is(.grade, .pitch-grades) { position: static; flex: none; margin: 0 0 0 auto; }
 .route-tip .route-share { display: none; }
 .share-dialog { box-sizing: border-box; width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1rem; border: 0; border-radius: 14px; background: var(--surface); color: var(--fg); box-shadow: 0 10px 40px rgb(0 0 0 / .4); }
 .share-dialog::backdrop { background: rgb(0 0 0 / .6); }

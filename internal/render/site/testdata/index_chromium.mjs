@@ -166,6 +166,18 @@ try {
   const over = await share('.sector-overview .photo-share'), said = await P.ev(`window.drawnText.filter(s => s === 'Gauche' || s === 'Droite').join()`);
   ok('partage : vue d\'ensemble et ses sous-secteurs', over.w === 1080 && over.foot === paper && said === 'Gauche,Droite,Gauche,Droite', JSON.stringify([over, said]));
   ok('partage : un nom de voie très long reste entier, sur une ligne', await P.ev(`window.drawnText.includes('Un nom de voie bien trop long pour tenir sur une seule ligne de la liste')`), await P.ev(`window.drawnText.join(' | ')`));
+  // numéros sous la falaise : chacun une seule fois, et pastilles gardées pour la vue agrandie
+  await P.goto(BASE + 'secteurs/a.html');
+  await P.goto(BASE + 'zones/secteurs/x.html');
+  await P.waitFor(`!!document.querySelector('.part .photo-wrap.rowed + .num-foot')`);
+  const nums = await P.ev(`(() => { const f = document.querySelector('.part figure'); return { once: [...f.querySelectorAll('.num-row, .num-own')].map(n => n.textContent).sort().join(), badge: getComputedStyle(f.querySelector('.badge')).display, zones: [...document.querySelectorAll('.sector-overview .num-zone b')].map(n => n.textContent).join() }; })()`);
+  ok('photos : numéros en rangée, sous-secteurs nommés', nums.once === '1,2' && nums.badge === 'none' && nums.zones === 'Gauche,Droite', JSON.stringify(nums));
+  await P.ev(`document.querySelector('.part .num-row').click()`);
+  ok('photos : toucher un numéro met la voie en évidence', await P.ev(`document.querySelector('.part .photo-wrap').classList.contains('has-active') && !!document.querySelector('.part .line.is-active')`));
+  await P.ev(`document.querySelector('.part [data-zoom]').click()`);
+  ok('photos : pastilles dans la vue agrandie', await P.ev(`getComputedStyle(document.querySelector('.zoom-copy .badge')).display !== 'none' && !document.querySelector('.zoom-copy .num-own')`));
+  await P.ev(`history.back()`);
+  await P.waitFor(`!document.querySelector('.zoomer')`);
   // ouverte par l'éditeur : l'ancre montre aussitôt l'image demandée ; dans l'application Android, elle lui est remise
   await P.goto(BASE + 'secteurs/a.html');
   await P.goto(BASE + 'zones/secteurs/x.html#partager=voie:3');
