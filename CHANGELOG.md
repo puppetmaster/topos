@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Page web, image à partager : le bouton prend l'icône de partage d'Android (trois points reliés), plus connue que la flèche
+  sortant d'une boîte.
+
 ## [0.40.2] - 2027-01-01
 
 ### Corrigé
