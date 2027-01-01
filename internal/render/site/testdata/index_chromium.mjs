@@ -157,7 +157,8 @@ try {
   const night = await share('.route-share');
   ok('partage : fiche sur papier clair, même en mode sombre', night.foot === paper && await P.ev(`getComputedStyle(document.body).backgroundColor.match(/\\d+/g).join() + ',255' !== '${paper}' && !document.documentElement.getAttribute('style')`), JSON.stringify([night, paper]));
   await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-  ok('partage : la fenêtre fermée ne garde pas l\'image', await P.ev(`!document.querySelector('.share-view canvas')`));
+  await P.waitFor(`!document.querySelector('.share-view canvas')`); // « close » arrive après coup
+  ok('partage : la fenêtre fermée ne garde pas l\'image', true);
   ok('1955 : retour à la photo', await P.ev(views) === 'photo,dessin caché,photo', await P.ev(views));
   // vue d'ensemble : chaque sous-secteur nommé sous ses numéros, puis en tête de sa part de la liste
   await P.goto(BASE + 'zones/secteurs/x.html');
