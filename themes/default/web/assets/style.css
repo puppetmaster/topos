@@ -780,6 +780,7 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .route-log input:checked::before { content: ""; width: .7rem; height: .35rem; border: solid var(--fg); border-width: 0 0 2px 2px; transform: translateY(-.1rem) rotate(-45deg); }
 .route-log input:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .route-log-more { min-width: 2.25rem; min-height: 2.5rem; padding: 0 .2rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.route-log-more svg { display: block; width: 1.2rem; height: 1.2rem; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .route-log-more:hover, .route-log-more:focus-visible { color: var(--fg); }
 .log-mark.is-done::before { content: ""; width: .75em; height: .4em; border: solid currentColor; border-width: 0 0 .15em .15em; transform: translateY(-.12em) rotate(-45deg); }
 .log-mark.is-todo::before { content: ""; width: .55em; height: .55em; border: .13em solid currentColor; border-radius: 50%; }

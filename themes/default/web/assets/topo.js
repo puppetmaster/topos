@@ -68,6 +68,7 @@
   // page secteur : une case par voie, une fenêtre pour toutes
   var logDlg = /** @type {HTMLDialogElement | null} */ ($('[data-log-dialog]'));
   if (logDlg && logbook.usable && typeof logDlg.showModal === 'function' && $('.route[data-uid]')) {
+    var PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.2L16.3 4.5a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5zM14.3 6.5l3.2 3.2"/></svg>';
     var logForm = $('form', logDlg), logCur = null, logItems = [], logById = {};
     $$('.route[data-uid]').forEach(function (li) {
       var id = li.dataset.uid, it = logById[id];
@@ -75,7 +76,7 @@
         it = logById[id] = { key: id, name: $('.route-name', li).textContent, num: $('.route-num', li).textContent, lis: [] };
         logItems.push(it);
       }
-      // une case (« faite », à la date du jour) et, à côté, la date ou « ⋯ » : le détail (note, autre date, à faire)
+      // une case (« faite », à la date du jour) et, à côté, la date ou un crayon : le détail (note, autre date, à faire)
       var box = document.createElement('span'), b = document.createElement('button'), label = document.createElement('label'), c = document.createElement('input'), note = document.createElement('p');
       box.className = 'route-log';
       b.type = 'button'; b.className = 'route-log-more';
@@ -108,11 +109,11 @@
       var m = logbook.read();
       logItems.forEach(function (it) {
         var e = m.get(it.key), done = !!e && e.s === 'done';
-        var txt = !e ? '⋯' : done ? logbook.day(e.d) || '⋯' : logDlg.dataset.lTodo;
+        var txt = !e ? '' : done ? logbook.day(e.d) : logDlg.dataset.lTodo; // rien : le crayon
         it.lis.forEach(function (x) {
           x.c.checked = done;
-          x.b.textContent = txt;
-          x.b.setAttribute('aria-label', logDlg.dataset.lOpen + ', ' + it.name + (e && txt !== '⋯' ? ' : ' + txt : ''));
+          if (txt) x.b.textContent = txt; else x.b.innerHTML = PENCIL;
+          x.b.setAttribute('aria-label', logDlg.dataset.lOpen + ', ' + it.name + (txt ? ' : ' + txt : ''));
           x.b.title = logDlg.dataset.lOpen;
           x.note.textContent = e ? e.n : '';
           x.note.hidden = !e || !e.n;

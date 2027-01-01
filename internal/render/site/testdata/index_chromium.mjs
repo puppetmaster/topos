@@ -99,7 +99,7 @@ try {
   await P.ev(tick('Pilier'));
   ok('carnet : un clic sur la case suffit, daté du jour', await P.ev(`${logBox('Pilier')}.textContent === new Date().toLocaleDateString('fr') && !document.querySelector('[data-log-dialog]').open`));
   await P.ev(tick('Pilier'));
-  ok('carnet : décochée, retirée', await P.ev(`${logBox('Pilier')}.textContent`) === '⋯');
+  ok('carnet : décochée, retirée', await P.ev(`${logBox('Pilier')}.textContent`) === '');
   await P.ev(tick('Dalle'));
   ok('carnet : décocher une voie qui a une note demande', await P.ev(`document.querySelector('[data-log-dialog]').open && document.querySelector('[data-log-dialog] [name=s][value=""]').checked && ${logBox('Dalle')}.querySelector('input').checked`));
   await P.ev(`document.querySelector('[data-log-cancel]').click()`);
@@ -123,7 +123,7 @@ try {
   ok('carnet : copie reprise', await P.ev(`document.querySelectorAll('.log-mark').length`) === 2, await P.ev(`document.querySelector('[data-log-status]').textContent`));
   ok('carnet : voie disparue du topo gardée', await P.ev(`!document.querySelector('[data-log-lost]').hidden && document.querySelectorAll('[data-log-lost] li').length === 1 && document.querySelector('[data-log-lost] li').textContent.startsWith('9 Ancienne')`));
   await P.goto(SECTOR); await P.ev(logRoute('Dalle', '', ''));
-  ok('carnet : voie retirée', await P.ev(`${logBox('Dalle')}.textContent`) === '⋯');
+  ok('carnet : voie retirée', await P.ev(`${logBox('Dalle')}.textContent`) === '');
   await P.ev(`localStorage.clear()`);
   // lien partagé : l'état revient de l'adresse
   await P.goto(BASE + 'voies.html?gmin=5c&gv=1&open=1');

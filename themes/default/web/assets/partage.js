@@ -416,7 +416,10 @@
   function mark(ctx, look, r, x, y, w, h) {
     ctx.fillStyle = halves(ctx, r.c, r.c2, x, w);
     if (!look.painted) {
-      x += (w - h) / 2; w = h;
+      // pastille carrée, plus large pour un long numéro (« 32bis »)
+      set(ctx, look.num, h * .64);
+      var wide = Math.min(w, Math.max(h, ctx.measureText(r.num).width + h * .3));
+      x += (w - wide) / 2; w = wide;
       box(ctx, x, y, w, h, h * .22); ctx.fill();
       ctx.fillStyle = '#fff'; box(ctx, x + h * .07, y + h * .07, w - h * .14, h - h * .14, h * .16); ctx.fill();
     } else if (look.cut) {
@@ -511,7 +514,7 @@
   // carte : id = la voie mise en avant ; null = toutes les voies de la photo
   function card(wrap, id) {
     var head = $('.sector-title h1'), own = id ? routeLi(id) : null;
-    var site = L.site || '', sector = text(head), part = wrap.closest('.part'), shown = [], groups = [], p, r, look, BG, FG, MUTED, WARN;
+    var site = L.site || '', sector = text(head), part = wrap.closest('.part'), zone = part ? text($('.part-title', part)) : '', shown = [], groups = [], p, r, look, BG, FG, MUTED, WARN;
     inLight(function () {
       p = readPhoto(wrap); r = own ? routeOf(own) : null;
       if (!r) $$('.route').forEach(function (li) {
@@ -542,7 +545,7 @@
       var titles = wrapText(ctx, title, tw - gw, r ? 5 : 2), tl = size * 1.12, air = titles.length > 1 ? 12 : 0;
       font(ctx, 'body', 34);
       var desc = r && r.desc ? wrapText(ctx, r.desc, tw, 4) : [], by = r && (r.meta || r.opener);
-      var listed = !r && shown.length > 1 && shown.length <= LISTED, lineH = shown.length > 28 ? 44 : 50, GAP = 36, col = (inner - GAP) / 2, gs2 = 21, nx = 56;
+      var listed = !r && shown.length > 1 && shown.length <= LISTED, lineH = shown.length > 28 ? 44 : 50, GAP = 36, col = (inner - GAP) / 2, gs2 = 21, nx = 60;
       // cases de cotation de même largeur, celle de la plus longue (« 6c+/7a » écrit un peu plus petit s'il le faut)
       var slot = look.boxed ? Math.min(gs2 * 3.4, shown.reduce(function (m, o) { return o.grade ? Math.max(m, gradeWidth(ctx, look, o.grade, gs2)) : m; }, 0)) : 0;
       // noms entiers, d'une même taille, une ligne par voie : celle où le plus long tient en étant resserré d'un cinquième
@@ -615,11 +618,11 @@
           ctx.fillText(cut(ctx, r.opener, tw - mw), W - PAD, y - 14); ctx.textAlign = 'left';
         }
         font(ctx, 'title', 32); ctx.fillStyle = FG;
-        ctx.fillText(cut(ctx, [sector, site].filter(Boolean).join(', '), tw), tx, high - 76);
+        ctx.fillText(cut(ctx, [zone, sector, site].filter(Boolean).join(', '), tw), tx, high - 76);
       } else {
         y += air + 46;
         font(ctx, 'body', 32); ctx.fillStyle = MUTED;
-        ctx.fillText(cut(ctx, [part ? text($('.part-title', part)) : '', site, shown.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : ''].filter(Boolean).join(', '), inner), PAD, y - 12);
+        ctx.fillText(cut(ctx, [zone, site, shown.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : ''].filter(Boolean).join(', '), inner), PAD, y - 12);
         y += 22;
         list.items.forEach(function (it) {
           var x = PAD + it.col * (col + GAP), c = y + it.y + it.h / 2, o = it.o;
@@ -633,7 +636,7 @@
           var full = ctx.measureText(o.name).width;
           ctx.fillText(o.name, x + nx, c + nameSize * .33, room);
           leader(ctx, look, o, x + nx, x + nx + Math.min(full, room), x + col, w, c, gs2, MUTED);
-          mark(ctx, look, o, x, c - 17, 44, 34);
+          mark(ctx, look, o, x, c - 17, 50, 34);
           if (o.grade) tag(ctx, look, o.grade, x + col, c, gs2, slot);
         });
       }
