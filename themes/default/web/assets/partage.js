@@ -9,7 +9,7 @@
   if (!conf || !window.HTMLCanvasElement || !HTMLCanvasElement.prototype.toBlob || !window.HTMLDialogElement) return;
 
   var W = 1080, H = 1350, TALL = 1920, PAD = 48, MELT = 200;
-  var LISTED = 26; // au-delà, la liste des voies serait illisible : la photo prend la place
+  var LISTED = 44; // au-delà, la liste des voies serait illisible : la photo seule
   var L = conf.dataset;
   var css = function (el, name) { return getComputedStyle(el).getPropertyValue(name).trim(); };
   var text = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
@@ -118,13 +118,63 @@
   function framed(im, p, only, h) {
     var mine = p.lines.filter(function (l) { return !only || l.id === only; });
     var b = union(mine.map(function (l) { return l.box; }));
-    if (only) b[3] = Math.min(1, b[3] + (b[3] - b[1]) * .22); // de la place au pied, pour le sentier et le fondu
+    b[3] = Math.min(1, b[3] + (b[3] - b[1]) * (only ? .22 : .16)); // de la place au pied, pour le sentier et le fondu
     return frame(b, im.naturalWidth, im.naturalHeight, W / h, only ? .08 : .07, only ? .4 : .3);
   }
   // hauteur (pixels de la carte) que la photo remplit vraiment dans un cadre haut de h
   function wide(im, p, only, h) {
     var f = framed(im, p, only, h);
     return Math.floor(Math.min(f.h, im.naturalHeight) * W / f.w);
+  }
+  var fineness = function (p) { return Math.max(3.4, Math.min(5.5, 22 / Math.sqrt(p.badges.length || 1))); };
+  // toutes les voies : leurs numéros en rangée sous la falaise, chacun relié au pied de sa voie par un fil de sa couleur ;
+  // une voie qui part en pleine paroi garde le sien à côté d'elle. to(point) : sa place sur la carte ; y : milieu de la rangée
+  function numbers(ctx, p, to, y, fg) {
+    var size = 27, gap = 13, edge = 26, fine = fineness(p);
+    var all = p.badges.map(function (b, i) { var q = to(b); return { b: b, x: q.x, y: q.y, w: 0, rank: i, pack: 0 }; });
+    var low = function (o) { return all.every(function (n) { return Math.abs(n.x - o.x) > W * .14 || n.y - o.y < H * .07; }); };
+    var row = all.filter(low).sort(function (a, b) { return a.x - b.x; }), up = all.filter(function (o) { return row.indexOf(o) < 0; });
+    // départs presque au même endroit : l'ordre de la liste
+    row.forEach(function (o, i) { o.pack = i && o.x - row[i - 1].x < 16 ? row[i - 1].pack : i; });
+    row.sort(function (a, b) { return a.pack - b.pack || a.rank - b.rank; });
+    var total = function () {
+      font(ctx, 'body', size, 700);
+      return row.reduce(function (t, o) { o.w = ctx.measureText(o.b.text).width + gap; return t + o.w; }, 0);
+    };
+    while (total() > W - 2 * edge && size > 15) { size--; gap = Math.max(7, gap - 1); }
+    // chacun sous son pied ; ceux qui se touchent forment un groupe, centré sur leurs pieds
+    var groups = [];
+    row.forEach(function (o) {
+      var g = { list: [o], w: o.w, mid: o.x, x: 0 }, last;
+      var place = function (k) { k.x = Math.max(edge, Math.min(W - edge - k.w, k.mid - k.w / 2)); };
+      place(g);
+      while ((last = groups[groups.length - 1]) && last.x + last.w > g.x) {
+        groups.pop();
+        g = { list: last.list.concat(g.list), w: last.w + g.w, mid: 0, x: 0 };
+        g.mid = g.list.reduce(function (t, q) { return t + q.x; }, 0) / g.list.length;
+        place(g);
+      }
+      groups.push(g);
+    });
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = ctx.lineCap = 'round';
+    groups.forEach(function (g) {
+      var x = g.x;
+      g.list.forEach(function (o) {
+        var cx = x + o.w / 2, f = to(p.feet[o.b.id] || o.b), end = y - size * .78, d = Math.max(10, (end - f.y) * .55);
+        x += o.w;
+        ctx.strokeStyle = o.b.c; ctx.lineWidth = Math.max(2, fine * .5);
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.bezierCurveTo(f.x, f.y + d, cx, end - d, cx, end); ctx.stroke();
+        ctx.fillStyle = fg; ctx.fillText(o.b.text, cx, y);
+      });
+    });
+    font(ctx, 'body', Math.min(size, 21), 700);
+    up.forEach(function (o) {
+      var w = ctx.measureText(o.b.text).width / 2 + 6, x = Math.max(w, Math.min(W - w, o.x));
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.strokeText(o.b.text, x, o.y);
+      ctx.fillStyle = '#111'; ctx.fillText(o.b.text, x, o.y);
+    });
+    ctx.restore();
   }
   // bas de la photo (h : sa hauteur) fondu dans le papier : de plus en plus flou, puis de plus en plus clair, sur `band` pixels
   function melt(ctx, h, band, paper) {
@@ -169,24 +219,14 @@
     }
     ctx.setLineDash([]);
     melt(ctx, h, only ? MELT : MELT * .6, paper);
-    mine.forEach(function (l) { trace(l, only ? 9 : 5.5); });
+    var fine = only ? 9 : fineness(p); // tracés plus fins quand ils sont nombreux
+    mine.forEach(function (l) { trace(l, fine); });
     ctx.setLineDash([]);
     p.relays.forEach(function (r) {
       if (only && r.id !== only) return;
-      ctx.beginPath(); ctx.arc(X(r.x), Y(r.y), only ? 14 : 8, 0, 7);
+      ctx.beginPath(); ctx.arc(X(r.x), Y(r.y), fine * 1.5, 0, 7);
       var li = mine.filter(function (l) { return l.id === r.id; })[0];
-      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = only ? 7 : 4; ctx.strokeStyle = li ? li.c : '#111'; ctx.stroke();
-    });
-    if (only) { ctx.restore(); return; } // son numéro est sur sa fiche, au bout du sentier
-    var r = 19;
-    p.badges.forEach(function (b) {
-      // une pastille près du bord reste entière
-      var x = Math.max(r + 6, Math.min(W - r - 6, X(b.x))), y = Math.max(r + 6, Math.min(h - r - 6, Y(b.y)));
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
-      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = r * .22; ctx.strokeStyle = b.c; ctx.stroke();
-      font(ctx, 'title', b.text.length > 2 ? r * .85 : r * 1.1);
-      ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.text, x, y + r * .08);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = fine * .75; ctx.strokeStyle = li ? li.c : '#111'; ctx.stroke();
     });
     ctx.restore();
   }
@@ -345,12 +385,13 @@
       var titles = wrapText(ctx, title, tw - gw, 2), tl = size * 1.12, air = titles.length > 1 ? 12 : 0;
       font(ctx, 'body', 34);
       var desc = r && r.desc ? wrapText(ctx, r.desc, tw, 4) : [], by = r && (r.meta || r.opener);
-      var list = !r && shown.length > 1 && shown.length <= LISTED ? shown : [], rows = Math.ceil(list.length / 2), lineH = 50;
+      var list = !r && shown.length > 1 && shown.length <= LISTED ? shown : [], rows = Math.ceil(list.length / 2), lineH = rows > 14 ? 44 : 50;
       font(ctx, 'body', 29, 700);
       var alerts = [];
       (r ? [r.closed, r.warn] : []).concat(banner).filter(Boolean).forEach(function (a) { if (alerts.indexOf(a) < 0) alerts.push(a); });
       var warn = alerts.length ? wrapText(ctx, alerts.join(' · '), inner, 3) : [], warnH = warn.length ? warn.length * 38 + 26 : 0;
-      var panel = 40 + titles.length * tl + air + (r ? (desc.length ? 10 + desc.length * 48 : 0) + (by ? 58 : 0) + 128 : 46 + (rows ? 22 + rows * lineH : 0) + 106);
+      var lead = r ? 40 : 66; // au-dessus du titre ; la rangée de numéros y tient
+      var panel = lead + titles.length * tl + air + (r ? (desc.length ? 10 + desc.length * 48 : 0) + (by ? 58 : 0) + 128 : 46 + (rows ? 22 + rows * lineH : 0) + 106);
       var photoH = Math.round(H - panel - warnH);
       // photo tout en largeur : la carte raccourcit plutôt que de laisser un vide autour de la photo
       photoH = Math.min(photoH, Math.max(420, wide(got[0], p, id, photoH)));
@@ -364,10 +405,12 @@
         font(ctx, 'body', 29, 700); ctx.fillStyle = '#fff';
         warn.forEach(function (l, i) { ctx.fillText(l, PAD, 42 + i * 38); });
       }
-      var y = edge + 40, mid = y + tl / 2;
+      var y = edge + lead, mid = y + tl / 2, f = framed(got[0], p, id, photoH), k = W / f.w;
+      var to = function (q) { return { x: (q.x * got[0].naturalWidth - f.x) * k, y: Math.min(edge - 24, warnH + (q.y * got[0].naturalHeight - f.y) * k) }; };
+      if (!r) numbers(ctx, p, to, edge + 8, FG);
       if (r) {
-        var f = framed(got[0], p, id, photoH), k = W / f.w, foot = p.feet[r.id];
-        if (foot) trail(ctx, look, { x: (foot.x * got[0].naturalWidth - f.x) * k, y: Math.min(edge - 24, warnH + (foot.y * got[0].naturalHeight - f.y) * k) }, PAD + MW / 2, mid - MH / 2, MH, edge, high, MUTED);
+        var foot = p.feet[r.id];
+        if (foot) trail(ctx, look, to(foot), PAD + MW / 2, mid - MH / 2, MH, edge, high, MUTED);
         mark(ctx, look, r, PAD, mid - MH / 2, MW, MH);
       }
       set(ctx, tface, size); ctx.fillStyle = FG;

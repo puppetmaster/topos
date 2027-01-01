@@ -16,8 +16,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   topo ou 1955 pour un dessin à l'encre. Publiée avec les PDF, sur la page du site (`poster:`, format 14).
 - Page web : **image à partager**. Sur la page d'un secteur, un bouton sur chaque voie et un autre sous chaque photo font une
   image prête à envoyer : la photo avec le tracé et, dessous, la fiche de la voie comme dans la liste du topo (numéro, nom,
-  cotation, description, ouvreur), reliée au pied de la voie par un pointillé ; ou tous les tracés et la liste des voies. Elle
-  porte l'adresse du topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil,
+  cotation, description, ouvreur), reliée au pied de la voie par un pointillé ; ou tous les tracés, leurs numéros
+  en rangée sous la falaise et la liste des voies. Elle porte l'adresse du topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil,
   rien n'est envoyé.
 
 ### Modifié
