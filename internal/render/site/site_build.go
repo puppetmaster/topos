@@ -626,6 +626,7 @@ var siteLabels = map[string]string{
 	"choices":           i18n.K("Voies choisies"),
 	"choices_lc":        i18n.K("voies choisies"),
 	"download_booklet":  i18n.K("Fascicule des voies choisies"),
+	"download_poster":   i18n.K("Affiche à imprimer"),
 	"choice_why":        i18n.K("Pourquoi on l'aime"),
 	"choice_crux":       i18n.K("Le pas clé"),
 	"choice_tips":       i18n.K("Conseils"),

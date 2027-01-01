@@ -571,5 +571,9 @@
   "position, texte, taille et rotation : mot seulement": "position, text, size and rotation: words only",
   "thème : routes.font %q invalide": "theme: invalid routes.font %q",
   "version_1955 demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "version_1955 needs “format: %d” (add the line at the top of the file; the editor writes it by itself)",
-  "version_1955 : aucune falaise n'est dessinée (outil Schéma d'un secteur), il n'y a pas de version 1955 à proposer": "version_1955: no crag is drawn (Drawing tool of a sector), there is no 1955 version to offer"
+  "version_1955 : aucune falaise n'est dessinée (outil Schéma d'un secteur), il n'y a pas de version 1955 à proposer": "version_1955: no crag is drawn (Drawing tool of a sector), there is no 1955 version to offer",
+  "affiche : style %q inconnu (1955, ou rien)": "poster: unknown style %q (1955, or nothing)",
+  "affiche : la place du secteur %q sort de l'image": "poster: the position of the sector %q is outside the image",
+  "affiche : identifiant de secteur %q invalide": "poster: invalid sector identifier %q",
+  "Affiche": "Poster"
 }

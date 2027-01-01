@@ -133,6 +133,8 @@ type Renderer struct {
 	// Booklets : fascicule des voies choisies de chaque site qui en a (slug -> chemin, voir
 	// pdf.BookletTopo), joint à côté du PDF du site, proposé à l'accueil et sur la page du site.
 	Booklets map[string]string
+	// Posters : affiche de chaque site qui en demande une (slug -> chemin, voir model.Topo.PosterTopo), proposée sur sa page.
+	Posters map[string]string
 	// Covers : miniatures de couverture des PDF (clé "" : le topo complet, sinon le slug
 	// du site, BookletCoverKey(slug) pour son fascicule), proposées dans la fenêtre de choix des PDF de l'accueil.
 	Covers map[string]string
@@ -147,6 +149,7 @@ type PDFSet struct {
 	PDF1955  string
 	SitePDFs map[string]string
 	Booklets map[string]string
+	Posters  map[string]string
 	Covers   map[string]string
 }
 
@@ -263,6 +266,7 @@ type publishedPDFs struct {
 	v1955    sitePDF // le PDF « 1955 » (vide : aucun)
 	sites    map[string]sitePDF
 	booklets map[string]sitePDF
+	posters  map[string]sitePDF
 	covers   map[string]*Image
 }
 
@@ -275,7 +279,7 @@ type sitePDF struct {
 // autre (demo.en.pdf, alpha/demo-alpha.en.pdf, images/pdf-couverture.en.jpg).
 func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishedPDFs, error) {
 	t := page.Topo
-	out := &publishedPDFs{sites: map[string]sitePDF{}, booklets: map[string]sitePDF{}, covers: map[string]*Image{}}
+	out := &publishedPDFs{sites: map[string]sitePDF{}, booklets: map[string]sitePDF{}, posters: map[string]sitePDF{}, covers: map[string]*Image{}}
 	var err error
 	if set.PDF != "" {
 		if out.href, out.size, err = publishPDF(root, set.PDF, t.Slug+suffix+".pdf"); err != nil {
@@ -323,6 +327,22 @@ func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishe
 			return nil, err
 		}
 	}
+	// affiches : au même endroit et sous les mêmes règles de nom que les fascicules
+	for _, st := range t.Sites {
+		src := set.Posters[st.Slug]
+		if src == "" {
+			continue
+		}
+		dest := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(src), ".pdf"), suffix) + suffix + ".pdf"
+		if page.Multi {
+			dest = st.Slug + "/" + dest
+		}
+		h, s, err := publishPDF(root, src, dest)
+		if err != nil {
+			return nil, err
+		}
+		out.posters[st.Slug] = sitePDF{h, s}
+	}
 	if out.href != "" {
 		if out.covers[""], err = publishCover(root, set.Covers[""], "pdf-couverture"+suffix); err != nil {
 			return nil, err
@@ -340,7 +360,7 @@ func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishe
 // fenêtre de choix de l'accueil (le topo complet puis chaque site seul, avec leur couverture). Une langue sans
 // PDF traduit propose ceux de la langue principale.
 func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
-	main, err := publishSet(root, page, PDFSet{PDF: r.PDF, PDF1955: r.PDF1955, SitePDFs: r.SitePDFs, Booklets: r.Booklets, Covers: r.Covers}, "")
+	main, err := publishSet(root, page, PDFSet{PDF: r.PDF, PDF1955: r.PDF1955, SitePDFs: r.SitePDFs, Booklets: r.Booklets, Posters: r.Posters, Covers: r.Covers}, "")
 	if err != nil {
 		return err
 	}
@@ -375,6 +395,9 @@ func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
 			}
 			if bp, ok := pub.booklets[sv.Slug]; ok {
 				sv.BookletHref, sv.BookletSize = up+bp.href, humanSize(bp.size, p.Lang)
+			}
+			if pp, ok := pub.posters[sv.Slug]; ok {
+				sv.PosterHref, sv.PosterSize = up+pp.href, humanSize(pp.size, p.Lang)
 			}
 		}
 		if pub.href == "" {

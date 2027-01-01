@@ -834,6 +834,14 @@ func (t *Topo) checkSiteMeta(c *checker, st *Site) {
 			errf(sw, "panorama : %v", err)
 		}
 	}
+	if p := st.Poster; p != nil {
+		if err := p.Validate(); err != nil {
+			errf(sw, "%v", err)
+		}
+		if p.Abs != "" {
+			checkImage(sw, p.Abs)
+		}
+	}
 	if st.Thumb != "" {
 		checkImage(sw, st.ThumbAbs)
 	}

@@ -68,6 +68,9 @@ func setTrail(root *yaml.Node, tr Trail) {
 
 // FormatNeeded : format qu'exigent les clés propres au site (1 s'il n'utilise aucune nouveauté) ; ses secteurs ont le leur.
 func (st *Site) FormatNeeded() int {
+	if st.Poster != nil {
+		return FormatPoster
+	}
 	if len(st.Trail) > 0 {
 		return FormatAccess
 	}

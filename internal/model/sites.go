@@ -27,7 +27,7 @@ const (
 	MaxSiteDescription = 64 << 10
 )
 
-var siteKeyOrder = []string{"name", "draft", "warning", "description", "approach", "location", "parking", "foot", "trail", "panorama", "thumb", "cover", "cover_design", "pages", "sectors"}
+var siteKeyOrder = []string{"name", "draft", "warning", "description", "approach", "location", "parking", "foot", "trail", "panorama", "thumb", "cover", "cover_design", "poster", "pages", "sectors"}
 
 // SiteEdit est l'état éditable de site.yaml : tous les champs sont toujours
 // fournis ; une valeur vide retire la clé. `sectors:` n'est pas touché (voir
@@ -57,6 +57,9 @@ type SiteEdit struct {
 	Cover *string
 	// CoverDesign : couverture composée. Nil = ne pas toucher ; vide = clé retirée.
 	CoverDesign *CoverDesign
+	// Poster : affiche du site. PosterSet vrai = valeur fournie (nil retire la clé) ; faux = clé non touchée.
+	Poster    *Poster
+	PosterSet bool
 }
 
 func (e *SiteEdit) validate() error {
@@ -87,6 +90,9 @@ func (e *SiteEdit) validate() error {
 		if err := e.Trail.Validate(); err != nil {
 			return err
 		}
+	}
+	if err := e.Poster.Validate(); err != nil {
+		return err
 	}
 	if e.Panorama != nil {
 		if err := oneLineField("légende du panorama", e.Panorama.Caption, MaxCaptionLen); err != nil {
@@ -160,6 +166,22 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 		if err := setCoverDesign(root, e.CoverDesign, siteKeyOrder); err != nil {
 			return err
 		}
+	}
+	if e.PosterSet {
+		if p := e.Poster; p != nil && strings.TrimSpace(p.Image) != "" {
+			cur := ""
+			if _, old := mapGet(root, "poster"); old != nil && old.Kind == yaml.MappingNode {
+				if _, n := mapGet(old, "image"); n != nil {
+					cur = n.Value
+				}
+			}
+			if img := strings.TrimSpace(p.Image); img != cur { // une image n'est contrôlée que si elle change
+				if err := checkImageFileIn(topoDir, siteDir, "poster.image", img); err != nil {
+					return err
+				}
+			}
+		}
+		setPoster(root, e.Poster)
 	}
 	if e.Panorama == nil || strings.TrimSpace(e.Panorama.Image) == "" {
 		mapDel(root, "panorama")

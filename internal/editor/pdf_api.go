@@ -45,11 +45,16 @@ func (s *scope) handlePDFBuild(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Lang    string `json:"lang"`    // langue publiée autre que la principale (vide : la principale)
 		Booklet string `json:"booklet"` // site dont on veut le fascicule des voies choisies (vide : le PDF complet)
+		Poster  string `json:"poster"`  // site dont on veut l'affiche
 		V1955   bool   `json:"v1955"`   // la version « 1955 » proposée en plus (render.Version1955)
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&q) // corps vide ou ancien client : la principale
 	if q.Booklet != "" {
-		s.handleBookletBuild(w, r, q.Booklet, q.Lang)
+		s.handleSitePieceBuild(w, r, bookletPiece, q.Booklet, q.Lang)
+		return
+	}
+	if q.Poster != "" {
+		s.handleSitePieceBuild(w, r, posterPiece, q.Poster, q.Lang)
 		return
 	}
 	if q.V1955 {
@@ -180,11 +185,38 @@ func (s *scope) handleLangPDF(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, p)
 }
 
-// Fascicule des voies choisies d'un site (POST /api/pdf {booklet: <site>}) : construit à la demande dans le cache,
-// servi par GET /api/booklet/{site}. Sans publication ni compte.
+// Fascicule des voies choisies et affiche d'un site (POST /api/pdf {booklet: <site>} ou {poster: <site>}) : construits à la
+// demande dans le cache, servis par GET /api/booklet/{site} et /api/poster/{site}. Sans publication ni compte.
 
-func (s *scope) bookletDir(site, lang string) string {
-	d := "booklet-" + s.v.key + "_" + site
+// sitePiece : un petit PDF tiré d'un site. route : son adresse et son dossier de cache ; name : pour le journal ; topo : ce
+// qu'il rend (nil : rien pour ce site) ; refuse : pourquoi le demander est une erreur, avant ou après topo.
+type sitePiece struct {
+	route, name, scope string
+	topo               func(t *model.Topo, site string) *model.Topo
+	off                func(t *model.Topo) string // message si le topo n'en propose pas du tout ("" : il en propose)
+	none               string                     // message (site) si ce site n'en a pas
+	missing            string                     // message s'il n'est pas construit
+}
+
+var bookletPiece = sitePiece{route: "booklet", name: "fascicule", scope: pdf.ScopeChoices, topo: pdf.BookletTopo,
+	off: func(t *model.Topo) string {
+		if t.PDF.Booklet {
+			return ""
+		}
+		return i18n.K("le fascicule des voies choisies n'est pas activé : cochez « Fascicule des voies choisies » dans les réglages du topo")
+	},
+	none:    i18n.K("aucun fascicule pour le site %q : choisissez d'abord des voies (« Voie choisie » dans la fiche d'une voie)"),
+	missing: i18n.K("fascicule introuvable : construisez-le d'abord (Aperçu ▾)"),
+}
+
+var posterPiece = sitePiece{route: "poster", name: "affiche", scope: pdf.ScopePoster, topo: (*model.Topo).PosterTopo,
+	off:     func(*model.Topo) string { return "" },
+	none:    i18n.K("aucune affiche pour le site %q : demandez-la dans les informations du site"),
+	missing: i18n.K("affiche introuvable : construisez-la d'abord (Aperçu ▾)"),
+}
+
+func (s *scope) pieceDir(p sitePiece, site, lang string) string {
+	d := p.route + "-" + s.v.key + "_" + site
 	if lang != "" {
 		d += "." + lang
 	}
@@ -200,7 +232,7 @@ func bookletLang(t *model.Topo, lang string) (string, bool) {
 	return lang, slices.Contains(t.PublishedLangs()[1:], lang)
 }
 
-func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site, lang string) {
+func (s *scope) handleSitePieceBuild(w http.ResponseWriter, r *http.Request, p sitePiece, site, lang string) {
 	if !typstAvailable() && s.renderPDF == nil {
 		apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour obtenir le PDF")
 		return
@@ -223,13 +255,13 @@ func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site,
 		apiError(w, 400, "langue %q non publiée par ce topo", lang)
 		return
 	}
-	if !t.PDF.Booklet {
-		apiError(w, 400, "le fascicule des voies choisies n'est pas activé : cochez « Fascicule des voies choisies » dans les réglages du topo")
+	if msg := p.off(t); msg != "" {
+		apiError(w, 400, "%v", i18n.New(msg))
 		return
 	}
-	tb := pdf.BookletTopo(t.Localized(lang), site)
+	tb := p.topo(t.Localized(lang), site)
 	if tb == nil {
-		apiError(w, 400, "aucun fascicule pour le site %q : choisissez d'abord des voies (« Voie choisie » dans la fiche d'une voie)", site)
+		apiError(w, 400, p.none, site)
 		return
 	}
 	if !s.v.printMu.TryLock() {
@@ -238,14 +270,14 @@ func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site,
 	}
 	defer s.v.printMu.Unlock()
 	start := time.Now()
-	dir := s.bookletDir(site, lang)
+	dir := s.pieceDir(p, site, lang)
 	if err := safefs.Adopt(dir); err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
 	var logs []string
 	rc := &render.Context{NoSystemFonts: s.noSystemFonts(), Topo: tb, Theme: th, OutDir: dir, Cache: s.cache, TypstTimeout: s.opts.TypstTimeout,
-		PDFScope: pdf.ScopeChoices, Logf: func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }}
+		PDFScope: p.scope, Logf: func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }}
 	renderFn := s.renderPDF
 	if renderFn == nil {
 		renderFn = (pdf.Renderer{}).Render
@@ -254,12 +286,12 @@ func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site,
 		if r.Context().Err() != nil {
 			return // le client est parti
 		}
-		s.logf("fascicule (%s) de %s : %v", site+langSuffix(lang), s.v.key, err)
+		s.logf("%s (%s) de %s : %v", p.name, site+langSuffix(lang), s.v.key, err)
 		apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		return
 	}
-	s.logf("fascicule (%s) de %s en %s", site+langSuffix(lang), s.v.key, time.Since(start).Round(time.Millisecond))
-	u := "/api/booklet/" + site + "?"
+	s.logf("%s (%s) de %s en %s", p.name, site+langSuffix(lang), s.v.key, time.Since(start).Round(time.Millisecond))
+	u := "/api/" + p.route + "/" + site + "?"
 	if lang != "" {
 		u += "lang=" + lang + "&"
 	}
@@ -270,9 +302,17 @@ func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site,
 }
 
 func (s *scope) handleBooklet(w http.ResponseWriter, r *http.Request) {
+	s.serveSitePiece(w, r, bookletPiece)
+}
+
+func (s *scope) handlePoster(w http.ResponseWriter, r *http.Request) {
+	s.serveSitePiece(w, r, posterPiece)
+}
+
+func (s *scope) serveSitePiece(w http.ResponseWriter, r *http.Request, p sitePiece) {
 	site := r.PathValue("site")
 	if !model.ValidSlug(site) {
-		apiError(w, 404, "fascicule introuvable")
+		apiError(w, 404, "PDF introuvable")
 		return
 	}
 	t, _, err := s.loadView(s.v)
@@ -282,23 +322,23 @@ func (s *scope) handleBooklet(w http.ResponseWriter, r *http.Request) {
 	}
 	lang, ok := bookletLang(t, r.URL.Query().Get("lang"))
 	if !ok {
-		apiError(w, 404, "fascicule introuvable")
+		apiError(w, 404, "PDF introuvable")
 		return
 	}
-	tb := pdf.BookletTopo(t.Localized(lang), site)
+	tb := p.topo(t.Localized(lang), site)
 	if tb == nil {
-		apiError(w, 404, "fascicule introuvable")
+		apiError(w, 404, "PDF introuvable")
 		return
 	}
-	p := filepath.Join(s.bookletDir(site, lang), tb.FileBase()+".pdf")
-	if _, err := os.Stat(p); err != nil {
-		apiError(w, http.StatusNotFound, "fascicule introuvable : construisez-le d'abord (Aperçu ▾)")
+	file := filepath.Join(s.pieceDir(p, site, lang), tb.FileBase()+".pdf")
+	if _, err := os.Stat(file); err != nil {
+		apiError(w, http.StatusNotFound, "%v", i18n.New(p.missing))
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", `inline; filename="`+tb.FileBase()+`.pdf"`)
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeFile(w, r, p)
+	http.ServeFile(w, r, file)
 }
 
 // Version « 1955 » du topo complet (POST /api/pdf {v1955, lang}) : construite à la demande dans le cache, servie par

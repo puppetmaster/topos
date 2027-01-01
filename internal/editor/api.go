@@ -63,13 +63,15 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Access   bool   `json:"access"` // position, parking ou pied de la falaise renseignés
 		// Booklet : le site a un fascicule des voies choisies (pdf.booklet et au moins une voie choisie)
 		Booklet bool `json:"booklet,omitempty"`
+		// Poster : le site demande une affiche
+		Poster bool `json:"poster,omitempty"`
 	}
 	secs := []sec{}
 	sites := []siteEntry{}
 	for _, st := range t.Sites {
 		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st), Draft: st.Draft,
 			Access:  st.Location != nil || st.Parking != nil || st.Foot != nil,
-			Booklet: pdf.BookletTopo(t, st.Slug) != nil}
+			Booklet: pdf.BookletTopo(t, st.Slug) != nil, Poster: st.Poster != nil}
 		for _, x := range st.Sectors {
 			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Warn: render.SectorHasWarning(st, x)}
 			for _, ph := range x.Photos {

@@ -199,6 +199,20 @@ type Renderer struct {
 // PhotoWidthLabel : étiquette des métadonnées (id, w) que draw-photo publie pour chaque photo.
 const PhotoWidthLabel = "<topo-photo-w>"
 
+// typstReady : le chemin de typst, et les dossiers de paquets vides de root (un gabarit ne peut rien importer de local).
+func typstReady(root *os.Root) (string, error) {
+	typst, err := TypstPath()
+	if err != nil {
+		return "", fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de croquis, dans le PATH ou TOPO_TYPST) : %w", err)
+	}
+	for _, d := range []string{".packages/local", ".packages/cache"} {
+		if err := safefs.MkdirAll(root, d, 0o755); err != nil {
+			return "", err
+		}
+	}
+	return typst, nil
+}
+
 // ErrSkipCompile : valeur que renvoie Renderer.BeforeCompile pour éviter la compilation.
 var ErrSkipCompile = errors.New("compilation inutile")
 
@@ -232,6 +246,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
 	rc.Out = root
 	defer func() { rc.Out = nil }()
+	if rc.PDFScope == ScopePoster { // une page à part, avec son propre gabarit
+		return r.renderPoster(ctx, rc, root)
+	}
 	render.WarnUserTheme(rc)
 	render.CheckWarningTemplates(rc, "typst/topo.typ")
 	data, err := BuildData(rc)
@@ -270,16 +287,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err := copyCoverFonts(rc, data); err != nil {
 		return err
 	}
-	typst, err := TypstPath()
+	typst, err := typstReady(root)
 	if err != nil {
-		return fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de croquis, dans le PATH ou TOPO_TYPST) : %w", err)
-	}
-	// Dossiers de paquets vides : un gabarit de thème ne peut rien importer de local.
-	pkgs := ".packages"
-	for _, d := range []string{pkgs + "/local", pkgs + "/cache"} {
-		if err := safefs.MkdirAll(root, d, 0o755); err != nil {
-			return err
-		}
+		return err
 	}
 	out := rc.Topo.FileBase() + ".pdf"
 	if r.BeforeCompile != nil {

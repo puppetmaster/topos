@@ -2,6 +2,7 @@ package editor
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"path"
 	"path/filepath"
@@ -57,9 +58,11 @@ type siteJSON struct {
 	// CoverDesign : couverture composée (textes, cadrage, fond) ; CoverAspect : largeur / hauteur de la page.
 	CoverDesign *model.CoverDesign `json:"cover_design"`
 	CoverAspect float64            `json:"cover_aspect"`
-	Sectors     []sectorRef        `json:"sectors"`
-	Routes      int                `json:"routes"`
-	Limits      map[string]int     `json:"limits"`
+	// Poster : affiche du site ; absente = aucune.
+	Poster  *posterJSON    `json:"poster"`
+	Sectors []sectorRef    `json:"sectors"`
+	Routes  int            `json:"routes"`
+	Limits  map[string]int `json:"limits"`
 }
 
 // siteSaveRequest : état complet de site.yaml (voir model.SiteEdit). Les chemins
@@ -85,6 +88,28 @@ type siteSaveRequest struct {
 	Cover *string `json:"cover"`
 	// CoverDesign : couverture composée ; absent = inchangée, objet vide = retirée.
 	CoverDesign *model.CoverDesign `json:"cover_design"`
+	// Poster : absent = inchangée, null = retirée.
+	Poster optPoster `json:"poster"`
+}
+
+// posterJSON : l'affiche d'un site ; image relative au topo (vide : celle du panorama) et son adresse.
+type posterJSON struct {
+	Image   string                `json:"image"`
+	URL     string                `json:"url"`
+	Credit  string                `json:"credit"`
+	Style   string                `json:"style"`
+	Sectors map[string][2]float64 `json:"sectors"`
+}
+
+// optPoster : comme optLoc, distingue une clé absente d'une clé `null`.
+type optPoster struct {
+	Set bool
+	P   *posterJSON
+}
+
+func (o *optPoster) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	return json.Unmarshal(b, &o.P)
 }
 
 func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
@@ -128,6 +153,16 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 			img = rel
 		}
 		v.Cover = &panoJSON{Image: img, URL: s.mediaURL(st.CoverAbs)}
+	}
+	if p := st.Poster; p != nil {
+		v.Poster = &posterJSON{Image: p.Image, Credit: p.Credit, Style: p.Style, Sectors: map[string][2]float64{}}
+		if p.Image != "" {
+			if rel, err := s.relRoot(p.Abs); err == nil {
+				v.Poster.Image = rel
+			}
+			v.Poster.URL = s.mediaURL(p.Abs)
+		}
+		maps.Copy(v.Poster.Sectors, p.Sectors)
 	}
 	for _, x := range st.Sectors {
 		v.Sectors = append(v.Sectors, sectorRef{st.Slug, x.Slug, x.Name})
@@ -202,7 +237,7 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mt, err := model.SaveSite(s.siteBase(st), st, e, req.MTime)
-	// couverture composée (format 2), nouveaux traits et pictogrammes du panorama (format 8), sentier (format 9) : le fichier racine
+	// couverture composée (format 2), nouveaux traits et pictogrammes du panorama (format 8), sentier (format 9), affiche (format 14) : le fichier racine
 	// dont le site dépend passe à ce format
 	need := 1
 	if !e.CoverDesign.Empty() {
@@ -213,6 +248,9 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if e.Trail != nil && len(*e.Trail) > 0 {
 		need = max(need, model.FormatAccess)
+	}
+	if e.Poster != nil {
+		need = max(need, model.FormatPoster)
 	}
 	if err == nil && need > 1 {
 		root := filepath.Join(s.dir, "topo.yaml")
@@ -295,6 +333,17 @@ func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEd
 	}
 	e.Parking, e.Foot, e.ParkingSet, e.FootSet = req.Parking.model(), req.Foot.model(), req.Parking.Set, req.Foot.Set
 	e.Trail = req.Trail
+	e.PosterSet = req.Poster.Set
+	if p := req.Poster.P; p != nil {
+		e.Poster = &model.Poster{Credit: p.Credit, Style: p.Style, Sectors: p.Sectors}
+		if img := strings.TrimSpace(p.Image); img != "" {
+			rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(img)))
+			if err != nil {
+				return e, badReqf("affiche : chemin d'image invalide")
+			}
+			e.Poster.Image = filepath.ToSlash(rel)
+		}
+	}
 	if p := req.Panorama; p != nil && p.Image != "" {
 		rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(p.Image)))
 		if err != nil {

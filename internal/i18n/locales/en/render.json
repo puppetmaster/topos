@@ -281,5 +281,12 @@
   "Partager": "Share",
   "Image à partager": "Image to share",
   "Préparation de l'image…": "Preparing the image…",
-  "L'image n'a pas pu être créée.": "The image could not be created."
+  "L'image n'a pas pu être créée.": "The image could not be created.",
+  "Image": "Image",
+  "Affiche à imprimer": "Poster to print",
+  "du %s au %s": "from %s to %s",
+  "Voies par niveau": "Routes by level",
+  "Le topo complet, gratuit": "The full topo, for free",
+  "code QR de l'affiche : %w": "QR code of the poster: %w",
+  " : ": ": "
 }

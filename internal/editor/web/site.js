@@ -7,6 +7,40 @@
    lecture seule, avec le bouton « Convertir au format à sites ».
    Aucun innerHTML : tout le DOM est construit par h(). */
 
+// Numéros des secteurs placés sur l'image de l'affiche (at : identifiant -> [x, y] en fractions), dans l'ordre du site.
+function posterPins(sectors, at, cur) {
+  return sectors.map((s, i) => at[s.slug] ? h('span', { class: 'posterpin' + (s.slug === cur ? ' cur' : ''), style: `left:${at[s.slug][0] * 100}%;top:${at[s.slug][1] * 100}%`, 'aria-hidden': 'true' }, String(i + 1)) : null).filter(Boolean);
+}
+// Fenêtre « Placer les secteurs » : on choisit un secteur, on touche la falaise ; le suivant sans place vient tout seul.
+// L'image, plus large que l'écran, défile. Résout les places, ou null (annulé).
+async function placeSectors(url, sectors, from) {
+  const at = JSON.parse(JSON.stringify(from));
+  for (const k of Object.keys(at)) if (!sectors.some(s => s.slug === k)) delete at[k]; // secteur disparu du site
+  let cur = (sectors.find(s => !at[s.slug]) || sectors[0] || {}).slug;
+  const pins = h('div', { class: 'posterpins' }), chips = h('div', { class: 'posterchips', role: 'radiogroup', 'aria-label': tr('Secteur à placer') }), hint = h('p', { class: 'note', 'aria-live': 'polite' });
+  const paint = () => {
+    pins.replaceChildren(...posterPins(sectors, at, cur));
+    chips.replaceChildren(...sectors.map((s, i) => h('button', { class: 'btn sm' + (at[s.slug] ? ' done' : ''), type: 'button', role: 'radio', 'aria-checked': String(s.slug === cur), onclick: () => { cur = s.slug; paint(); } },
+      h('b', null, String(i + 1)), ' ' + s.name)));
+    const s = sectors.find(x => x.slug === cur);
+    hint.textContent = s ? tr('Touchez la falaise au milieu du secteur « {0} ».', s.name) : '';
+    const c = chips.querySelector('[aria-checked=true]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+  const img = h('img', { src: coverImgURL(url, 2048), alt: tr('Vue de la falaise'), draggable: false });
+  const pic = h('div', { class: 'posterpic', onclick: ev => {
+    const b = img.getBoundingClientRect(), v = (x, o, n) => Math.round(Math.max(0, Math.min(1, (x - o) / n)) * 1e4) / 1e4;
+    if (!cur || !b.width) return;
+    at[cur] = [v(ev.clientX, b.left, b.width), v(ev.clientY, b.top, b.height)];
+    const i = sectors.findIndex(s => s.slug === cur), next = [...sectors.slice(i + 1), ...sectors.slice(0, i)].find(s => !at[s.slug]);
+    if (next) cur = next.slug;
+    paint();
+  } }, img, pins);
+  paint();
+  const ok = await dialog({ title: tr('Placer les secteurs'), wide: true, sticky: true, cls: 'posterdlg', confirm: tr('Terminé'), body: [hint, chips, h('div', { class: 'posterscroll' }, pic),
+    h('button', { class: 'btn sm', type: 'button', onclick: () => { delete at[cur]; paint(); } }, tr('Retirer ce numéro'))] });
+  return ok ? at : null;
+}
+
 PAGES['site-infos'] = async function siteInfosPage(slug) {
   const app = $('#app');
   app.className = '';
@@ -33,6 +67,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
     thumbImage: m.thumb ? m.thumb.image : '', thumbURL: m.thumb ? m.thumb.url : '',
     coverImage: m.cover ? m.cover.image : '', coverURL: m.cover ? m.cover.url : '', coverDesign: m.cover_design || {},
+    poster: m.poster ? { image: m.poster.image, url: m.poster.url, credit: m.poster.credit, style: m.poster.style, sectors: m.poster.sectors || {} } : null,
   });
   siteMTimeSink = d => { mtime = d; if (meta) meta.mtime = d; }; // pages du site (pages.js)
   function adopt(m) {
@@ -49,6 +84,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       parking: geoBody(f.parking), foot: geoBody(f.foot), trail: f.trail,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       thumb: f.thumbImage, cover: f.coverImage, cover_design: f.coverDesign || {},
+      poster: f.poster ? { image: f.poster.image, credit: f.poster.credit, style: f.poster.style, sectors: f.poster.sectors } : null,
     };
   }
   adopt(meta);
@@ -248,6 +284,39 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     });
     return card(tr('Panorama'), el.pano);
   }
+  // Affiche du site : une page A3 à imprimer (parking, gîte, club). Rien n'est obligatoire : sans image, celle du panorama ;
+  // les secteurs se placent sur l'image, au doigt.
+  function posterCard() {
+    el.poster = mount(() => {
+      const p = F.poster, set = fn => { fn(); changed(true); el.poster.update(); };
+      if (!p) return [h('p', { class: 'note' }, tr('Une page A3 à imprimer pour le parking, le gîte ou le club : la falaise et ses secteurs numérotés, leurs voies et cotations, les interdictions, l\'accès et le code QR du topo.')),
+        h('button', { class: 'btn', id: 'poster-add', onclick: () => set(() => { F.poster = { image: '', url: '', credit: '', style: '', sectors: {} }; }) }, tr('Préparer une affiche'))];
+      const url = p.url || F.panoURL, placed = meta.sectors.filter(s => p.sectors[s.slug]).length;
+      const credit = h('input', { type: 'text', value: p.credit, maxlength: lim.caption, placeholder: tr('Auteur de l\'image'), autocomplete: 'off', oninput: () => { p.credit = credit.value; changed(); } });
+      const style = h('select', { id: 'poster-style', onchange: () => set(() => { p.style = style.value; }) },
+        h('option', { value: '', selected: p.style === '' }, tr('Photo, aux couleurs du topo')), h('option', { value: '1955', selected: p.style === '1955' }, tr('1955, pour un dessin à l\'encre')));
+      return [
+        url ? h('div', { class: 'posterview' }, h('img', { src: coverImgURL(url, 900), alt: tr('Image de l\'affiche') }), posterPins(meta.sectors, p.sectors)) : h('p', { class: 'note warn' }, tr('Aucune image : choisissez une vue d\'ensemble de la falaise. Sans elle, l\'affiche n\'a que la liste des secteurs.')),
+        h('div', { class: 'imgbtns' },
+          h('button', { class: 'btn sm', id: 'poster-pick', onclick: async () => {
+            const r = await pickImage('page', p.image, slug);
+            if (r === null) return;
+            set(() => { if (r === 'none') { p.image = ''; p.url = ''; } else { p.image = r.path; p.url = r.url; } });
+          } }, p.image ? tr('Changer l\'image…') : tr('Autre image…')),
+          url ? h('button', { class: 'btn sm primary', id: 'poster-place', onclick: async () => {
+            const r = await placeSectors(url, meta.sectors, p.sectors);
+            if (r) set(() => { p.sectors = r; });
+          } }, tr('Placer les secteurs…')) : null),
+        h('p', { class: 'note' }, url ? tr('{0} sur {1} placés.', placed, meta.sectors.length) + (p.image ? '' : ' ' + tr('Image du panorama du site : préférez une vue sans texte écrit dessus.')) : null),
+        fld(tr('Crédit de l\'image'), credit), fld(tr('Style'), style),
+        h('div', { class: 'imgbtns' },
+          fullPDFAvailable() && topo.typst ? h('button', { class: 'btn sm', id: 'poster-build', onclick: async () => { commit(); if (await AS.flush()) posterPDF(slug); else toast(tr('Pas enregistré : ') + (AS.reason() || tr('voir le bandeau')), 'warn'); } }, tr('Voir l\'affiche')) : null,
+          h('button', { class: 'btn sm danger', id: 'poster-del', onclick: () => set(() => { F.poster = null; }) }, tr('Retirer'))),
+        h('p', { class: 'note' }, tr('Publiée avec les PDF du topo, sur la page du site.')),
+      ];
+    });
+    return card(tr('Affiche'), el.poster);
+  }
   function convertCard() {
     return h('section', { class: 'tcard convert' }, h('h2', null, tr('Format du topo')),
       h('p', null, tr('Ce topo est dans l\'ancien format : il n\'a qu\'un seul site. Pour en décrire plusieurs, convertissez-le.')),
@@ -273,7 +342,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     FE.clear();
     el.body.replaceChildren(
       // les pages ont leur onglet ; ordre et suppression du site : menu ⋯ de sa carte (page du topo, ou liste des sites)
-      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
+      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : thumbCard(), implicit() ? null : coverCard(), implicit() ? null : posterCard(),
         moreFold(tr('Position, accès et panorama…'), 'site.more', tr('Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble.'), locationCard(), accessCard(), panoramaCard()),
         h('p', { class: 'note secmgmt', id: 'site-mgmt' }, tr('Ordre et suppression du site : '),
           h('a', { href: WS.standalone ? topoURL(CTX.topo) : '/edit/sites' }, WS.standalone ? tr('page du topo') : tr('liste des sites')), tr(' (menu ⋯ de sa carte).'))),
@@ -328,7 +397,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     load: () => api(siteAPI(slug)),
     reload: async m => { await refreshTopo(); adopt(m); },
     rebuild,
-    diff: m => Autosave.diffFields(formFrom(m), F, { name: tr('Nom'), approach: tr('Accès'), warning: tr('Interdiction'), lat: tr('Latitude'), lon: tr('Longitude'), parking: tr('Parking'), foot: tr('Pied de la falaise'), trail: tr('Sentier d\'approche'), description: tr('Description'), panoImage: tr('Image du panorama'), panoCaption: tr('Légende du panorama'), thumbImage: tr('Vignette') }),
+    diff: m => Autosave.diffFields(formFrom(m), F, { name: tr('Nom'), approach: tr('Accès'), warning: tr('Interdiction'), lat: tr('Latitude'), lon: tr('Longitude'), parking: tr('Parking'), foot: tr('Pied de la falaise'), trail: tr('Sentier d\'approche'), poster: tr('Affiche'), description: tr('Description'), panoImage: tr('Image du panorama'), panoCaption: tr('Légende du panorama'), thumbImage: tr('Vignette') }),
     keep: m => { mtime = m.mtime; savedKey = ''; },
     // sans modification en cours, la page suit le disque ; sinon l'utilisateur choisit
     external: async m => {

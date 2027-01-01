@@ -311,6 +311,15 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 			return nil, err
 		}
 	}
+	if st.Poster != nil && st.Poster.Image != "" {
+		var err error
+		if st.Poster.Abs, err = safefs.Resolve(root, st.Dir, st.Poster.Image); err != nil {
+			return nil, refErrScope(scope, where, "poster.image", st.Poster.Image, err)
+		}
+		if err := checkSize(where, "poster.image", st.Poster.Abs); err != nil {
+			return nil, err
+		}
+	}
 	if st.Thumb != "" {
 		var err error
 		if st.ThumbAbs, err = safefs.Resolve(root, st.Dir, st.Thumb); err != nil {

@@ -43,7 +43,8 @@ import (
 // Format 11 : météo du jour sur le site (`weather:` de topo.yaml, voir weather.go).
 // Format 12 : schéma d'une photo (`schema:`, dessin au trait de la falaise, voir schema.go) et style `schema`.
 // Format 13 : version « 1955 » proposée en plus du style du topo (`version_1955:` de topo.yaml, voir version1955.go).
-const FormatVersion = 13
+// Format 14 : affiche d'un site (`poster:` de site.yaml, voir poster.go).
+const FormatVersion = 14
 
 // FormatSchema : premier format qui connaît `schema:` (photos).
 const FormatSchema = 12

@@ -163,6 +163,13 @@ func buildAccess(st *model.Site, lang string) (*Access, error) {
 	if err != nil {
 		return nil, fmt.Errorf("code QR du site %s : %w", st.Name, err)
 	}
+	a.QR = qrRows(mat)
+	return a, nil
+}
+
+// qrRows : la matrice d'un code QR, une chaîne par ligne (« 1 » sombre).
+func qrRows(mat [][]bool) []string {
+	var out []string
 	for _, row := range mat {
 		var b strings.Builder
 		for _, d := range row {
@@ -172,9 +179,9 @@ func buildAccess(st *model.Site, lang string) (*Access, error) {
 				b.WriteByte('0')
 			}
 		}
-		a.QR = append(a.QR, b.String())
+		out = append(out, b.String())
 	}
-	return a, nil
+	return out
 }
 
 // accessLabels : libellés du bloc d'accès (data.json sans coordonnées : inchangé).

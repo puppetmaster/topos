@@ -114,5 +114,6 @@
   "l'option %s demande une valeur": "option %s needs a value",
   "option inconnue : %s (liste : croquis help, ou -h après la commande)": "unknown option: %s (list: croquis help, or -h after the command)",
   "valeur %s invalide pour l'option %s : %s": "invalid value %s for option %s: %s",
-  "PDF de la version 1955 : %w": "PDF of the 1955 version: %w"
+  "PDF de la version 1955 : %w": "PDF of the 1955 version: %w",
+  "affiche du site %s : %w": "poster of the site %s: %w"
 }

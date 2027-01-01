@@ -80,15 +80,15 @@ func writeData(root *os.Root, data *Data) error {
 	return safefs.WriteFile(root, "data.json", js, 0o644)
 }
 
-// runTypst compile src en out (PDF) dans rc.OutDir.
-func runTypst(ctx context.Context, rc *render.Context, typst, src, out string) error {
+// runTypst compile src en out (PDF, ou PNG d'après son nom) dans rc.OutDir ; opts : options de plus.
+func runTypst(ctx context.Context, rc *render.Context, typst, src, out string, opts ...string) error {
 	release, err := acquireTypst(ctx)
 	if err != nil {
 		return err
 	}
 	tctx, cancel := context.WithTimeout(ctx, typstTimeout(rc))
 	defer cancel()
-	args := append(append([]string{"compile"}, typstCommon(rc.OutDir)...), src, out)
+	args := append(append([]string{"compile"}, typstCommon(rc.OutDir)...), append(opts, src, out)...)
 	cmd := exec.CommandContext(tctx, typst, args...)
 	cmd.Dir = rc.OutDir
 	cmd.Env = typstEnv()
