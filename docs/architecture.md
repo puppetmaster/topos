@@ -72,7 +72,7 @@ d'abord les utilitaires (`i18n.js`, `align.js`, `renum.js`, `orient.js`, `mdser.
 `common.js` (DOM, API, boîtes de dialogue), `manage.js`, `autosave.js`, `preview.js`, `history.js`, `publish.js`, puis une
 page par domaine (`library.js`, `topo.js`, `site.js`, `theme.js`, `pages.js`, `translate.js`, `cover-editor.js`) et l'éditeur
 de secteur découpé en `sector-*.js` (état et historique, rendu SVG, pointeur et clavier, outils, poignées, photos,
-grandes voies, voies choisies, dessin de la falaise dans `sector-schema.js`, mode terrain dans `sector-field.js`), jusqu'à `edit.js`. S'y ajoutent `openrepo.js`
+grandes voies, voies choisies, dessin de la falaise dans `sector-schema.js`, mode terrain dans `sector-field.js`, pied de la vue d'ensemble dans `sector-overview.js`), jusqu'à `edit.js`. S'y ajoutent `openrepo.js`
 (ouvrir un topo depuis un compte en ligne), `sortable.js` (ordonner une liste), `linestyle.js` (style d'un trait),
 `choice-zoom.js` et `pdf-blocks.js` (aperçus de mise en page). L'accueil (`home.js`) est une page à part. `annot.js` porte les annotations libres,
 partagées par l'éditeur de secteur et celui des panoramas. Le flux d'une modification :

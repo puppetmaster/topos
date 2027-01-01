@@ -4,6 +4,7 @@
 #   android/test/test-emulator.sh <apk> [dossier des journaux et captures]
 # Vérifie :
 #   1. démarrage : l'éditeur (libtopo.so serve --app) annonce TOPO_READY et sa page s'affiche dans la WebView ;
+#      « Image à partager » : l'image remise par la page arrive dans la galerie (MainActivity.ImageBridge) ;
 #   2. reprise : le moteur de la page plante (Page.crash par DevTools) ; MainActivity.onRenderProcessGone
 #      recrée la WebView et rouvre la page, sans redémarrer l'application ni l'éditeur ;
 #   3. arrière-plan (navigateur devant) : l'application, l'éditeur et leur service au premier plan restent en vie ;
@@ -71,6 +72,16 @@ adb forward "tcp:$port" "localabstract:webview_devtools_remote_$app" >/dev/null
 first=$(node "$here/cdp.mjs" "$port" page 120) || fail "page de l'éditeur non affichée"
 echo "$first"
 adb exec-out screencap -p > "$out/demarrage.png"
+
+step "image à partager : enregistrée dans la galerie"
+node "$here/cdp.mjs" "$port" image
+saved=""
+for _ in $(seq 20); do
+  saved=$(adb shell ls /storage/emulated/0/Pictures/Croquis 2>/dev/null | grep -c '^essai-ci' || true)
+  [ "${saved:-0}" -ge 1 ] && break
+  sleep 1
+done
+[ "${saved:-0}" -ge 1 ] || fail "image à partager absente de la galerie"
 
 step "reprise après plantage du moteur de la page"
 node "$here/cdp.mjs" "$port" crash

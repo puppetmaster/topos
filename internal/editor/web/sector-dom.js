@@ -295,6 +295,7 @@ const sectorItems = () => [
   { label: tr('Infos du secteur'), note: tr('nom, approche, orientation, avertissement'), onclick: () => openPanel('infos') },
   { label: tr('Photos du secteur'), note: tr('ajouter, ordonner, régler l\'affichage'), onclick: () => showPhotos(true) },
   { label: tr('Mise en page du PDF'), note: tr('disposition, sauts de page, illustrations'), onclick: () => openPanel('pdf') },
+  { label: tr('Image à partager'), note: tr('la photo affichée, ses voies et leur liste'), disabled: !photo() || !S.routes.some(r => r.line && r.line.points.length > 1), onclick: () => shareImage(null) },
   '-',
   { label: tr('Saisie rapide'), note: tr('nom et cotation directement dans la liste'), checked: !!S.quick, disabled: !S.routes.length, onclick: () => { if (S.mode !== 'select') setMode('select'); showTab('routes'); toggleQuick(); } },
   { label: tr('Renuméroter dans l\'ordre de la liste…'), disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
