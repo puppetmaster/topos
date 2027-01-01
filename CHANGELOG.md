@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Éditeur, image à partager : la fenêtre garde le thème de l'interface (clair, sombre ou Topo 1955) au lieu de laisser voir la
+  page web du topo derrière l'image.
+
 ## [0.40.1] - 2027-01-01
 
 ### Sécurité

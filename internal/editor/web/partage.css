@@ -1,0 +1,21 @@
+/* « Image à partager » ouverte par l'éditeur (share_page.go) : la page web du secteur sert à dessiner l'image mais ne se
+   voit pas ; fond, fenêtre et boutons prennent le thème de l'interface (<html data-partage>), comme edit.css et ui-topo.css.
+   Rien sur « :root » seul : l'image lit ses couleurs dans celles du site. */
+@font-face { font-family: "Besley"; font-weight: 400 900; src: url("Besley.woff2") format("woff2"); font-display: swap; }
+html[data-partage] { background: #fbfaf7; }
+html[data-partage="dark"] { background: #14161a; }
+html[data-partage="topo"] { background: #f0e6ce; }
+html[data-partage] body { visibility: hidden; background: none; }
+html[data-partage] .share-dialog { visibility: visible; border: 1px solid #ddd9cf; box-shadow: none; background: #fff; color: #1c1c1c; --link: #1a62a4; --bg: #fff; }
+html[data-partage] .share-dialog::backdrop { background: #fbfaf7; }
+html[data-partage] .share-dialog .log-actions { flex-wrap: nowrap; gap: .3rem; }
+html[data-partage] .share-dialog .button { border-radius: 8px; padding-inline: .8rem; }
+html[data-partage] .share-dialog .button:not(.secondary) { background: #1f6fb5; color: #fff; }
+html[data-partage="dark"] .share-dialog { border-color: #323741; background: #1d2026; color: #ececec; --link: #7ab8f0; --bg: #14161a; }
+html[data-partage="dark"] .share-dialog::backdrop { background: #14161a; }
+html[data-partage="topo"] .share-dialog { border: 3px double #201c18; border-radius: 0; background: #f0e6ce; color: #201c18; --link: #201c18; --bg: #f0e6ce; font-family: "Besley", Georgia, serif; font-weight: 500; }
+html[data-partage="topo"] .share-dialog::backdrop { background: #f0e6ce; }
+html[data-partage="topo"] .share-dialog :is(.button, canvas) { border-radius: 0; }
+html[data-partage="topo"] .share-dialog .button:not(.secondary) { background: #201c18; color: #f0e6ce; }
+html[data-partage] .share-dialog .button:focus-visible { outline: 2px solid #1f6fb5; outline-offset: 2px; }
+html[data-partage="topo"] .share-dialog .button:focus-visible { outline-color: #ae2a18; }

@@ -707,6 +707,6 @@
     if (from) {
       dlg.addEventListener('close', function () { if (history.length > 1) history.back(); else window.close(); }, { once: true });
       from.click();
-    }
+    } else document.documentElement.removeAttribute('data-partage'); // rien à montrer : la page du secteur réapparaît
   }
 })();
