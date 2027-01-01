@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.40.3] - 2027-01-01
+
 ### Modifié
 - Page web, image à partager : le bouton prend l'icône de partage d'Android (trois points reliés), plus connue que la flèche
   sortant d'une boîte.
@@ -1574,7 +1576,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.40.2...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.40.3...HEAD
+[0.40.3]: https://github.com/puppetmaster/topos/compare/v0.40.2...v0.40.3
 [0.40.2]: https://github.com/puppetmaster/topos/compare/v0.40.1...v0.40.2
 [0.40.1]: https://github.com/puppetmaster/topos/compare/v0.40.0...v0.40.1
 [0.40.0]: https://github.com/puppetmaster/topos/compare/v0.34.4...v0.40.0
