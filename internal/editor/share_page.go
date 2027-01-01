@@ -3,6 +3,7 @@ package editor
 import (
 	"context"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -20,11 +21,14 @@ import (
 // l'application Android, qui ne construit pas le site), sur l'écouteur de l'aperçu. Le script du site (partage.js) y
 // ouvre aussitôt l'image, d'après l'ancre « #partager=… ».
 //
-//	GET [/{topo}]/_partage/{site}/{sector}/<chemin dans le site>
+//	GET [/{topo}]/_partage/{site}/{sector}/<chemin dans le site>[?ui=light|dark|topo]
+//
+// ui : thème de l'interface ; la page du site reste cachée derrière l'image, et la fenêtre prend ce thème (web/partage.css).
 
 const (
 	sharePath = "_partage"
-	shareKeep = 4 // pages gardées : chacune porte les images de son secteur
+	shareUI   = "_ui/" // feuille et police de l'interface, servies à côté de la page
+	shareKeep = 4      // pages gardées : chacune porte les images de son secteur
 )
 
 // sharePages : les dernières pages de secteur construites, la plus récente à la fin.
@@ -84,6 +88,10 @@ func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 		v = s.view(topo)
 	}
 	siteSlug, sector, rel := r.PathValue("site"), r.PathValue("sector"), r.PathValue("path")
+	if name, ok := strings.CutPrefix(rel, shareUI); ok {
+		serveShareUI(w, r, name)
+		return
+	}
 	key := v.key + "/" + siteSlug + "/" + sector
 	if strings.HasSuffix(rel, ".html") {
 		found, err := s.buildSharePage(r.Context(), v, key, siteSlug, sector)
@@ -108,7 +116,37 @@ func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, full)
+	ui := knownUITheme(r.URL.Query().Get("ui"))
+	if ui == "" || !strings.HasSuffix(rel, ".html") {
+		http.ServeFile(w, r, full)
+		return
+	}
+	b, err := os.ReadFile(full)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	up := strings.Repeat("../", strings.Count(rel, "/"))
+	page := strings.Replace(string(b), "<html ", `<html data-partage="`+ui+`" `, 1)
+	page = strings.Replace(page, "</head>", `<link rel="stylesheet" href="`+up+shareUI+`partage.css"></head>`, 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(page)) //nolint:gosec // G705 : page produite par le serveur ; ui est l'un des thèmes connus
+}
+
+// serveShareUI : l'habillage de la fenêtre, pris dans les fichiers embarqués de l'éditeur.
+func serveShareUI(w http.ResponseWriter, r *http.Request, name string) {
+	file, kind := map[string]string{"partage.css": "web/partage.css", "Besley.woff2": "web/fonts-ui/Besley.woff2"}[name], "font/woff2"
+	b, err := webFS.ReadFile(file)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if strings.HasSuffix(name, ".css") {
+		kind = "text/css; charset=utf-8"
+	}
+	w.Header().Set("Content-Type", kind)
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(b)
 }
 
 // buildSharePage construit la page du secteur si elle manque ou ne correspond plus au topo ; faux : pas de tel secteur.

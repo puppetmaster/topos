@@ -422,7 +422,7 @@ async function shareImage(r) {
     toast(tr('Image à partager : le secteur n\'est pas encore enregistré.'), 'err');
     return;
   }
-  const url = previewURL('/_partage/' + enc(site) + '/' + enc(slug) + previewSectorPath(site, slug)) + '#partager=' + (r ? 'voie:' + enc(r.num) : 'photo:' + enc(p.id));
+  const url = previewURL('/_partage/' + enc(site) + '/' + enc(slug) + previewSectorPath(site, slug)) + '?ui=' + (uiTheme() || (UI_ROOT.hasAttribute('data-dark') ? 'dark' : 'light')) + '#partager=' + (r ? 'voie:' + enc(r.num) : 'photo:' + enc(p.id));
   if (same) location.href = url;
   else if (tab && !tab.closed) tab.location.href = url;
   else window.open(url, '_blank', 'noopener');

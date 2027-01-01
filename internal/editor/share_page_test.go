@@ -48,6 +48,18 @@ func TestSharePage(t *testing.T) {
 	if body := w.Body.String(); w.Code != 200 || !strings.Contains(body, "Premier nom") || !strings.Contains(body, `data-photo="p"`) || !strings.Contains(body, "data-share-image") {
 		t.Fatalf("page du secteur : %d %.300s", w.Code, body)
 	}
+	// thème de l'interface : la page du site est cachée, la fenêtre habillée ; un thème inconnu ne change rien
+	if body := get(base + "secteurs/b.html?ui=topo").Body.String(); !strings.Contains(body, `<html data-partage="topo" `) || !strings.Contains(body, `href="../_ui/partage.css"></head>`) {
+		t.Errorf("thème de l'interface absent : %.300s", body)
+	}
+	if body := get(base + "secteurs/b.html?ui=x%22").Body.String(); strings.Contains(body, "data-partage=") {
+		t.Error("thème inconnu accepté")
+	}
+	for p, want := range map[string]int{"_ui/partage.css": 200, "_ui/Besley.woff2": 200, "_ui/edit.js": 404} {
+		if w := get(base + p); w.Code != want {
+			t.Errorf("%s : %d, attendu %d", p, w.Code, want)
+		}
+	}
 	if w := get(base + "assets/partage.js"); w.Code != 200 {
 		t.Errorf("script : %d", w.Code)
 	}
