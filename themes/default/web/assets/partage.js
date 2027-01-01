@@ -37,7 +37,7 @@
     var svg = $('svg.overlay', wrap), vb = svg.viewBox.baseVal, pos = function (el) {
       return { id: el.dataset.route, x: parseFloat(el.style.left) / 100, y: parseFloat(el.style.top) / 100, c: inkOf(el), text: text(el) };
     };
-    var lines = [], feet = {};
+    var lines = [], feet = {}, ways = {};
     $$('.line[data-route]', svg).forEach(function (g) {
       $$('path.stroke', g).forEach(function (p) {
         var b = p.getBBox(), id = g.dataset.route;
@@ -46,6 +46,11 @@
           var q = p.getPointAtLength(at), y = q.y / vb.height;
           if (!feet[id] || y > feet[id].y) feet[id] = { x: q.x / vb.width, y: y };
         });
+        // points du tracé, régulièrement espacés : où il s'écarte des autres (branches)
+        for (var i = 0, n = 48, all = ways[id] = ways[id] || []; i <= n; i++) {
+          var w = p.getPointAtLength(p.getTotalLength() * i / n);
+          all.push({ x: w.x / vb.width, y: w.y / vb.height });
+        }
         lines.push({ id: id, d: p.getAttribute('d'), c: inkOf(p), halo: css(g, '--h') || '#fff',
           dash: getComputedStyle(p).strokeDasharray !== 'none',
           box: [b.x / vb.width, b.y / vb.height, (b.x + b.width) / vb.width, (b.y + b.height) / vb.height] });
@@ -57,14 +62,16 @@
       var x = parseFloat(z.style.left) / 100;
       return { name: names[i] ? text(names[i].firstChild) : '', part: names[i] ? names[i].getAttribute('href').slice(1) : '', x0: x, x1: x + parseFloat(z.style.width) / 100 };
     }).sort(function (a, b) { return a.x0 - b.x0; });
-    return { zones: zones, span: null, img: $('img', wrap), vbw: vb.width, vbh: vb.height, lines: lines, feet: feet, badges: $$('.badge[data-route]:not(.recall)', wrap).map(pos),
+    return { zones: zones, span: null, img: $('img', wrap), vbw: vb.width, vbh: vb.height, lines: lines, feet: feet, ways: ways, badges: $$('.badge[data-route]:not(.recall)', wrap).map(pos),
       relays: $$('.relay[data-route]', wrap).map(pos), credit: fig ? fig.dataset.credit || '' : '' };
   }
   var visible = function (wrap) { return !wrap.hidden && wrap.offsetWidth > 0; };
-  function wrapOf(id) {
-    return $$('.photo-wrap').filter(function (w) {
-      return visible(w) && $$('.line[data-route]', w).some(function (g) { return g.dataset.route === id; });
-    })[0];
+  // photo d'une voie (li : sa fiche) : celle de son sous-secteur, plus proche, avant la vue d'ensemble
+  function wrapOf(li) {
+    var all = $$('.photo-wrap').filter(function (w) {
+      return visible(w) && $$('.line[data-route]', w).some(function (g) { return g.dataset.route === li.dataset.route; });
+    }), part = li.closest('.part');
+    return all.filter(function (w) { return part && part.contains(w); })[0] || all.filter(function (w) { return !w.closest('.sector-overview'); })[0] || all[0];
   }
 
   // la plus petite image du jeu assez grande pour la carte (sinon la plus grande)
@@ -178,16 +185,47 @@
     ctx.restore();
   }
   var fineness = function (p) { return Math.max(3.4, Math.min(5.5, 22 / Math.sqrt(p.badges.length || 1))); };
+  // voies qui partent du même pied, ou d'une autre voie : leur numéro s'écrit sur leur propre branche, à l'endroit le plus
+  // bas où elle est bien à l'écart des autres tracés ; renvoie { id : ce point }
+  function branches(p, to) {
+    var ids = p.badges.map(function (b) { return b.id; }).filter(function (id, i, all) { return p.ways[id] && all.indexOf(id) === i; });
+    var ways = {}, out = {}, put = [], apart = {};
+    p.badges.forEach(function (b) { apart[b.id] = 24 + 6 * b.text.length; });
+    ids.forEach(function (id) { ways[id] = p.ways[id].map(to); });
+    var gap = function (q, way) { return way.reduce(function (m, o) { return Math.min(m, Math.hypot(o.x - q.x, o.y - q.y)); }, 1e9); };
+    var tied = function (a, b) { return Math.min(gap(to(p.feet[a]), ways[b]), gap(to(p.feet[b]), ways[a])) < 12; };
+    ids.forEach(function (id) {
+      if (!ids.some(function (o) { return o !== id && tied(id, o); })) return;
+      var best = null, score = -1;
+      ways[id].forEach(function (q) {
+        if (gap(q, put) < apart[id]) return; // pas sur un autre numéro
+        var room = Math.min(34, ids.reduce(function (m, o) { return o === id ? m : Math.min(m, gap(q, ways[o])); }, 1e9));
+        if (room > score + .01 || (room > score - .01 && q.y > best.y)) { score = room; best = q; }
+      });
+      if (score >= 12) { put.push(best); out[id] = best; } // trop serré (vue d'ensemble) : la rangée seule
+    });
+    return out;
+  }
   // toutes les voies : leurs numéros en rangée sous la falaise, chacun relié au pied de sa voie par un fil de sa couleur ;
   // une voie qui part en pleine paroi garde le sien à côté d'elle. to(point) : sa place sur la carte ; y : milieu de la rangée
   function numbers(ctx, p, to, y, fg) {
-    var size = 27, gap = 13, edge = 26, fine = fineness(p);
+    var size = 27, gap = 13, edge = 26, fine = fineness(p), full = p.span && Object.keys(p.home).length > 40, own = full ? {} : branches(p, to); // full : vue d'ensemble chargée, la rangée seule
+    var side = function (o) { return own[o.b.id] ? own[o.b.id].x : o.x; };
     var all = p.badges.map(function (b, i) { var q = to(b); return { b: b, x: q.x, y: q.y, w: 0, rank: i, pack: 0, zone: p.span ? p.home[b.id] : 0 }; }), spans = {};
-    var low = function (o) { return all.every(function (n) { return Math.abs(n.x - o.x) > W * .14 || n.y - o.y < H * .07; }); };
+    var low = function (o) { return full || all.every(function (n) { return Math.abs(n.x - o.x) > W * .14 || n.y - o.y < H * .07; }); };
     var row = all.filter(low).sort(function (a, b) { return a.zone - b.zone || a.x - b.x; }), up = all.filter(function (o) { return row.indexOf(o) < 0; });
-    // départs presque au même endroit : l'ordre de la liste
+    // en pleine paroi, un numéro qui en toucherait un autre descend dans la rangée
+    var taken = Object.keys(own).map(function (id) { return own[id]; });
+    up = up.filter(function (o) {
+      if (own[o.b.id]) return true;
+      if (taken.some(function (q) { return Math.abs(q.x - o.x) < 34 && Math.abs(q.y - o.y) < 24; })) { row.push(o); return false; }
+      taken.push(o);
+      return true;
+    });
+    row.sort(function (a, b) { return a.zone - b.zone || a.x - b.x; });
+    // départs presque au même endroit : l'ordre de leurs branches, de gauche à droite
     row.forEach(function (o, i) { o.pack = i && o.zone === row[i - 1].zone && o.x - row[i - 1].x < 16 ? row[i - 1].pack : i; });
-    row.sort(function (a, b) { return a.pack - b.pack || a.rank - b.rank; });
+    row.sort(function (a, b) { return a.pack - b.pack || side(a) - side(b) || a.rank - b.rank; });
     var total = function () {
       font(ctx, 'body', size, 700);
       return row.reduce(function (t, o) { o.w = ctx.measureText(o.b.text).width + gap; return t + o.w; }, 0);
@@ -222,10 +260,12 @@
       });
     });
     font(ctx, 'body', Math.min(size, 21), 700);
-    up.forEach(function (o) {
-      var w = ctx.measureText(o.b.text).width / 2 + 6, x = Math.max(w, Math.min(W - w, o.x));
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.strokeText(o.b.text, x, o.y);
-      ctx.fillStyle = '#111'; ctx.fillText(o.b.text, x, o.y);
+    all.forEach(function (o) {
+      var at = own[o.b.id] || (up.indexOf(o) < 0 ? null : o);
+      if (!at) return;
+      var w = ctx.measureText(o.b.text).width / 2 + 6, x = Math.max(w, Math.min(W - w, at.x));
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.strokeText(o.b.text, x, at.y);
+      ctx.fillStyle = '#111'; ctx.fillText(o.b.text, x, at.y);
     });
     ctx.restore();
     return spans; // place prise par les numéros de chaque sous-secteur
@@ -592,11 +632,21 @@
   dlg.addEventListener('close', function () { if (dlg.open) return; turn++; drop(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   closeB.addEventListener('click', function () { dlg.close(); });
+  // application Android : sa WebView n'a ni téléchargement de fichier fabriqué dans la page, ni navigator.share ; elle
+  // reçoit l'image (MainActivity, ImageBridge)
+  var app = /** @type {any} */ (window).croquisApp;
+  function toApp(share) {
+    var r = new FileReader(), name = file.name;
+    r.onload = function () { app.image(name, String(r.result).split(',')[1], share); };
+    r.readAsDataURL(file);
+  }
   saveB.addEventListener('click', function () {
+    if (app) { toApp(false); return; }
     var a = document.createElement('a');
     a.href = link; a.download = file.name; a.click();
   });
   sendB.addEventListener('click', function () {
+    if (app) { toApp(true); return; }
     navigator.share({ files: [file] }).catch(function (e) { if (e && e.name !== 'AbortError') { msg.hidden = false; msg.textContent = L.lError; } });
   });
   function open(wrap, id) {
@@ -611,7 +661,7 @@
       link = URL.createObjectURL(out.blob);
       out.view.setAttribute('role', 'img'); out.view.setAttribute('aria-label', out.alt); pic.appendChild(out.view);
       msg.hidden = true; saveB.hidden = false;
-      sendB.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+      sendB.hidden = !app && !(navigator.canShare && navigator.canShare({ files: [file] }));
       (sendB.hidden ? saveB : sendB).focus();
     }).catch(function () { if (mine === turn) msg.textContent = L.lError; });
   }
@@ -628,7 +678,7 @@
     var foot = $('.route-foot', li), log = $('.route-log', foot), b = button(L.lTitle + ', ' + text($('.route-name', li)), 'route-share');
     b.addEventListener('click', function (e) {
       e.stopPropagation(); // la fiche ne se met pas en évidence
-      var w = wrapOf(li.dataset.route);
+      var w = wrapOf(li);
       if (w) open(w, li.dataset.route);
     });
     if (log) log.insertBefore(b, log.firstChild); else foot.appendChild(b);
@@ -645,4 +695,18 @@
     var after = $$('.photo-wrap', fig).pop();
     after.parentNode.insertBefore(b, after.nextSibling);
   });
+
+  // ouverte par l'éditeur (« Image à partager ») : #partager=voie:<numéro> ou #partager=photo:<identifiant> montre aussitôt
+  // l'image ; la fermer ramène à l'éditeur
+  var want = location.hash.match(/^#partager=(voie|photo):(.+)$/);
+  if (want) {
+    var key = '', from;
+    try { key = decodeURIComponent(want[2]); } catch (e) { /* ancre abîmée : la page seule */ }
+    if (want[1] === 'voie') from = $$('.route.has-line').filter(function (li) { return text($('.route-num', li)) === key; }).map(function (li) { return $('.route-share', li); })[0];
+    else from = $$('figure.photo').filter(function (f) { return f.dataset.photo === key; }).map(function (f) { return $('.photo-share', f); })[0];
+    if (from) {
+      dlg.addEventListener('close', function () { if (history.length > 1) history.back(); else window.close(); }, { once: true });
+      from.click();
+    }
+  }
 })();

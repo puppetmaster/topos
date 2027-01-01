@@ -189,6 +189,18 @@ a.card:focus-visible { outline-offset: -2px; }
 #ov .spt { cursor: move; }
 #ov .pt { cursor: move; }
 #ov .hd { cursor: crosshair; }
+/* vue d'ensemble d'un secteur à zones : numéros et zones sous la falaise (sector-overview.js) */
+.ovpaper stop { stop-color: var(--surface); }
+.ovsheet { fill: var(--surface); }
+.ovthread { fill: none; stroke-linecap: round; pointer-events: none; }
+.ovnum, .ovzone { cursor: pointer; pointer-events: all; }
+.ovnum text, .ovzone text { fill: var(--fg); font-weight: 700; text-anchor: middle; pointer-events: none; }
+.ovnum text { stroke: var(--surface); stroke-linejoin: round; paint-order: stroke; }
+.ovup { stroke: #fff; stroke-linejoin: round; paint-order: stroke; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.ovzone text { font-family: var(--font-title); }
+.ovzone .ovrange { fill: var(--muted); font-family: inherit; font-weight: 400; }
+.ovzone path { fill: none; stroke: var(--muted); }
+.ovnum:hover text, .ovzone:hover text { fill: var(--link); }
 #ov .badge { cursor: grab; }
 #ov .pltag text { font-family: "tftitle", var(--font-title); font-weight: 700; dominant-baseline: alphabetic; pointer-events: all; cursor: grab; }
 #ov .badge text { font-family: "tftitle", var(--font-title); dominant-baseline: alphabetic; }

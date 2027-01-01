@@ -90,6 +90,7 @@ function fit(home) {
 // vue « tout voir » pour une zone w × h, dont la feuille du téléphone couvre les c derniers pixels
 function fitView(w, h, c = sheetCover()) {
   h = Math.max(80, h - c);
+  h -= overviewFoot(w, h); // vue d'ensemble : les numéros et les zones, sous la photo
   const s = Math.min(w / S.W, h / S.H) * 0.97;
   return { s, tx: (w - S.W * s) / 2, ty: (h - S.H * s) / 2 };
 }

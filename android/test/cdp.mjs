@@ -1,6 +1,7 @@
 // Pilote la WebView de l'application (débogable dans l'APK de débogage) par le protocole DevTools,
 // via `adb forward tcp:<port> localabstract:webview_devtools_remote_<pid>` (voir test-emulator.sh).
 //   node cdp.mjs <port> page [délai en s]   attend la page de l'éditeur, chargée et affichée ; écrit son id
+//   node cdp.mjs <port> image               remet une image JPEG à l'application, comme « Image à partager » (partage.js)
 //   node cdp.mjs <port> crash               fait planter le moteur de la page (Page.crash)
 // Node 22 : fetch et WebSocket intégrés, aucune dépendance.
 const [port, cmd, wait = "120"] = process.argv.slice(2);
@@ -84,8 +85,20 @@ async function crash() {
   console.log(`moteur de la page ${p.id} planté`);
 }
 
+// La plus petite suite qui commence et finit comme un JPEG : l'application la range dans la galerie.
+async function image() {
+  const [p] = await pages();
+  if (!p) throw new Error("aucune page de l'éditeur");
+  const ws = await open(p);
+  const r = await call(ws, "Runtime.evaluate", { expression: `croquisApp.image("essai-ci.jpg", "/9j/2Q==", false); "remise"`, returnByValue: true });
+  ws.close();
+  if (r.exceptionDetails) throw new Error(`croquisApp.image : ${r.exceptionDetails.exception?.description}`);
+  console.log("image remise à l'application");
+}
+
 try {
   if (cmd === "page") await waitPage(Number(wait));
+  else if (cmd === "image") await image();
   else if (cmd === "crash") await crash();
   else throw new Error(`commande inconnue : ${cmd}`);
 } catch (e) {

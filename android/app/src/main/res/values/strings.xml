@@ -6,6 +6,8 @@
     <string name="page_crash_text">Android l\'arrête, sans doute faute de mémoire. Fermez d\'autres applications, puis Retour.</string>
     <string name="page_reloaded">La page a été rechargée (mémoire du téléphone pleine)</string>
     <string name="starting">Démarrage…</string>
+    <string name="image_saved">Image enregistrée dans la galerie (Croquis)</string>
+    <string name="image_failed">Image non enregistrée : %1$s</string>
     <string name="download_refused">Téléchargement refusé : %1$s</string>
     <string name="downloads_missing">dossier Téléchargements introuvable</string>
     <string name="downloaded">Enregistré dans Téléchargements : %1$s</string>

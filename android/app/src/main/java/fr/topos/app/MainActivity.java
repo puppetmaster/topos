@@ -2,6 +2,7 @@ package fr.topos.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -17,9 +18,11 @@ import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -268,6 +271,52 @@ public class MainActivity extends Activity {
         // dans Téléchargements (requête faite avec le cookie du jeton d'accès)
         web.setDownloadListener((url, agent, disposition, mime, length) ->
                 new Thread(() -> download(url, disposition, mime), "topo-download").start());
+        web.addJavascriptInterface(new ImageBridge(), "croquisApp");
+    }
+
+    /**
+     * « Image à partager » (partage.js) : l'image est dessinée dans la page, et la WebView ne sait ni l'enregistrer ni la
+     * partager. Elle va dans la galerie (Pictures/Croquis), puis, sur demande, vers l'application choisie. La WebView
+     * n'affiche que l'éditeur et ses pages ; une page n'obtient rien d'autre ici qu'ajouter une image JPEG.
+     */
+    private final class ImageBridge {
+        private static final int MAX = 30 * 1024 * 1024;
+
+        @JavascriptInterface
+        public void image(String name, String data, boolean share) {
+            String file = (name == null ? "" : name).replaceAll("[^A-Za-z0-9._-]", "-").replaceAll("^[.-]+", "");
+            if (!file.endsWith(".jpg")) file += ".jpg";
+            Uri u = null;
+            try {
+                if (data == null || data.length() > MAX) throw new Exception("taille");
+                byte[] b = Base64.decode(data, Base64.DEFAULT);
+                if (b.length < 3 || (b[0] & 0xff) != 0xff || (b[1] & 0xff) != 0xd8) throw new Exception("JPEG");
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, file);
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Croquis");
+                u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) throw new Exception("galerie");
+                try (OutputStream o = getContentResolver().openOutputStream(u)) {
+                    o.write(b);
+                }
+            } catch (Exception e) {
+                if (u != null) getContentResolver().delete(u, null, null); // pas d'image vide dans la galerie
+                toast(getString(R.string.image_failed, e.getMessage()));
+                return;
+            }
+            if (!share) {
+                toast(getString(R.string.image_saved));
+                return;
+            }
+            Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, u)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri(null, u)); // l'autorisation de lecture suit jusqu'à l'application choisie
+            runOnUiThread(() -> {
+                keepAlive(MainActivity.this); // une autre application passe devant
+                startActivity(Intent.createChooser(i, null));
+            });
+        }
     }
 
     /** L'appareil photo écrit dans la galerie (DCIM/Croquis) : l'original reste au téléphone, le topo en reçoit une copie. */

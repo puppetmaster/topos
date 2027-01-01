@@ -20,8 +20,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   en rangée sous la falaise et la liste des voies. Sur une vue d'ensemble, le nom de chaque sous-secteur vient sous ses
   numéros et la liste suit les sous-secteurs. Elle porte l'adresse du topo, le crédit de la photo, et l'interdiction en
   cours s'il y en a une. Elle est dessinée sur l'appareil, rien n'est envoyé.
+- Éditeur et applications : **Image à partager** aussi, sans publier le site, dans le menu ⋯ du secteur (la photo affichée)
+  et dans celui d'une voie. Sur Android, elle part vers l'application choisie et reste dans la galerie.
 
 ### Modifié
+- Éditeur de secteur, vue générale d'un secteur à zones : les numéros des voies sont en rangée sous la falaise, reliés au pied
+  de leur voie, avec le nom des zones dessous ; trop serrés, ils laissent la place aux zones seules et reviennent en zoomant. Toucher un numéro ouvre la voie, toucher un nom ouvre la zone.
 - Éditeur de secteur, simplifié : deux boutons au-dessus de la photo, **Nouvelle voie** et **+ Ajouter** (sentier, flèche,
   texte, zone interdite, symboles, photo, voie sans tracé, voie voisine), au lieu des cinq outils. Les réglages d'une voie ou
   d'un point n'apparaissent que lorsqu'ils sont choisis ; Aimant, Simplifier et les départs sont dans le menu ⋯ de la voie.
