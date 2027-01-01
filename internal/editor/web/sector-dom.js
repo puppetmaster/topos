@@ -5,7 +5,7 @@
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initDom(), appelée par editorPage()
    dans l'ordre des fichiers. */
 
-let cur, infoPanel, pdfPanel, TABS;
+let cur, infoPanel, pdfPanel, PANELS;
 
 const el = {};
 
@@ -34,15 +34,6 @@ function previewItems() {
 
 const Z_MIN = 0.02, Z_MAX = 12, zToV = z => Math.round(Math.log(z) * 100), vToZ = v => Math.exp(v / 100);
 
-
-// ----- outils de la photo : Sélection, Tracer, Relais, Annoter (un seul actif à la fois) ; retirer un point : clic droit, Suppr ou barre de la voie -----
-const TOOLS = [
-  { id: 'select', label: tr('Sélection'), key: 'S', tip: tr('choisir une voie, déplacer un point, une pastille ou une cotation'), ico: () => [sv('path', { d: 'M3.5 2.5l8 4.6-3.6 1-1.8 3.4z' })] },
-  { id: 'draw', label: tr('Tracer'), key: 'T', tip: tr('tracer une nouvelle voie du pied au sommet (ou la voie choisie si elle n\'a pas encore de tracé)'), ico: () => [sv('path', { d: 'M2.5 13.5C4 8 6.5 11 8 7s3.5-3 5.5-4.5' }), sv('circle', { cx: 2.8, cy: 13.2, r: 1.4, fill: 'currentColor', stroke: 'none' })] },
-  { id: 'belay', label: tr('Relais'), key: 'R', tip: tr('mettre ou retirer un relais sur un point du tracé'), ico: () => [sv('circle', { cx: 8, cy: 8, r: 5 }), sv('circle', { cx: 8, cy: 8, r: 1.8, fill: 'currentColor', stroke: 'none' })] },
-  { id: 'annot', label: tr('Annoter'), key: 'D', tip: tr('chemins, textes, pictogrammes et zones interdites, hors des voies'), ico: () => [sv('path', { d: 'M2.5 13.5l2-1 7-7-1-1-7 7z' }), sv('path', { d: 'M9.5 2.5l3 3M2.5 2.8h3M2.5 5.2h2' })] },
-  { id: 'schema', label: tr('Schéma'), key: 'K', tip: tr('dessiner la falaise au trait, comme dans un vieux topo (style « 1955 »)'), ico: () => [sv('path', { d: 'M1.5 12c2-5 3-7 5-7s2 3 4 3 2-4 4-5' }), sv('path', { d: 'M4 13.5l1-2M7 13.5l1-2M10 13.5l1-2' })] },
-];
 
 // taille du texte écrit sur les tracés de la photo courante (facteurs, 1 = taille du thème)
 const WARN_EXAMPLE = tr('ex. Escalade interdite du 15/02 au 15/06.');
@@ -86,7 +77,7 @@ const setSideH = (px, keep) => {
   const expanded = sideH > SIDE_MIN + 8;
   if (!phone()) el.side.classList.toggle('collapsed', !expanded); // téléphone : la feuille à crans (applySheet)
   el.sideToggle.setAttribute('aria-expanded', String(expanded));
-  el.sideToggle.textContent = expanded ? tr('▾ Masquer le panneau') : tr('▴ Voies et réglages');
+  el.sideToggle.textContent = expanded ? tr('▾ Masquer le panneau') : tr('▴ Voies');
   if (!keep) { try { sessionStorage.setItem(SIDE_KEY, String(sideH)); } catch (e) { /* ignoré */ } }
 };
 
@@ -113,6 +104,9 @@ const sheetPx = () => {
     const st = el.stage.getBoundingClientRect();
     half = Math.min(mh * 0.7, Math.max(half, mb.bottom - st.top - st.width * S.H / S.W - 6));
   }
+  // question de la cotation : la feuille la montre en entier, boutons compris
+  const card = S.ask != null && el.form.querySelector('.askcard');
+  if (card) half = Math.min(mh * 0.85, card.offsetHeight + 60);
   return { ferme: peek, apercu: Math.max(peek + 80, Math.round(half)), complet: Math.max(peek + 120, Math.round(mh * 0.9)) };
 };
 // ce que la feuille ouverte couvre de la photo (au cran complet, qui la couvre presque toute : comme à l'aperçu) ; mesuré
@@ -128,6 +122,7 @@ function placeToasts() {
 // px : hauteur pendant qu'on tire la poignée ; sans : celle du cran
 function applySheet(px) {
   el.side.dataset.sheet = sheetStop; // avant de mesurer (sheetPx)
+  if (S.ask != null && sheetStop !== 'ferme') el.side.classList.remove('collapsed'); // repliée, la question ne se mesure pas
   const st = sheetPx(), hh = px == null ? st[sheetStop] : Math.round(Math.min(Math.max(px, st.ferme), st.complet));
   el.main.style.setProperty('--sheet-h', hh + 'px');
   el.main.style.setProperty('--peek-h', st.ferme + 'px');
@@ -150,7 +145,11 @@ function applySheet(px) {
 function setSheet(stop) {
   if (!SHEETS.includes(stop)) stop = 'ferme';
   const was = sheetStop;
-  sheetStop = stop; applySheet();
+  // Infos ou PDF refermés : retour aux voies, la photo retrouve sa barre
+  if (stop === 'ferme' && phone() && (S.tab === 'infos' || S.tab === 'pdf')) showTab('routes');
+  sheetStop = stop;
+  if (stop === 'ferme' && S.ask != null) { S.ask = null; renderForm(); syncToolbar(); } // question de la cotation passée
+  applySheet(); syncSheetHead();
   // la feuille couvre le bas de la photo : vue en entier ou en hauteur, elle se cale dans la partie visible ; sinon la voie
   // choisie y remonte (reframe)
   if (phone() && stop !== was && S.view && S.W > 0) { reframe(); syncMini(); }
@@ -183,16 +182,26 @@ const nearestSheet = px => { const st = sheetPx(); return SHEETS.reduce((a, b) =
 // ligne de la feuille fermée : la voie choisie (pastille, nom, cotation) ou, sans voie, le nombre de voies
 function syncSheetHead() {
   if (!el.sheetTitle) return;
-  const r = selRoute();
+  const r = S.tab === 'routes' ? selRoute() : null, other = S.tab !== 'routes' && PANELS.find(t => t[0] === S.tab);
   if (r) {
     const pill = h('span', { class: 'pill' + (r.ext ? ' border' : '') }, r.num || '?');
     pill.style.background = r.ext ? '#fff' : routeBg(r); pill.style.color = r.ext ? r.color : (r.text || '#fff');
     if (r.ext) pill.style.borderColor = r.color;
     el.sheetTitle.replaceChildren(pill, h('b', { class: 'shname' }, r.name || tr('(sans nom)')), r.grade ? h('span', { class: 'shgrade' }, r.grade) : '');
-  } else {
-    el.sheetTitle.replaceChildren(h('b', { class: 'shname' }, tr('Voies et réglages')), h('span', { class: 'shgrade' }, S.routes.length ? trn(S.routes.length, '{0} voie', '{0} voies', S.routes.length) : tr('aucune voie')));
+  } else if (other) el.sheetTitle.replaceChildren(h('b', { class: 'shname' }, other[1]));
+  else {
+    el.sheetTitle.replaceChildren(h('b', { class: 'shname' }, tr('Voies')), h('span', { class: 'shgrade' }, S.routes.length ? trn(S.routes.length, '{0} voie', '{0} voies', S.routes.length) : tr('aucune voie')));
   }
+  // outil en cours : sa consigne prend la place du nom (la barre d'outils n'a pas la largeur de la porter)
+  const busy = phone() && (S.mode !== 'select' || !!S.startDraw);
+  if (busy) el.sheetTitle.replaceChildren(...(r ? [el.sheetTitle.firstElementChild] : []), h('span', { class: 'shname shhint' }, S.chainDone ? el.toolHelp.textContent : el.toolHelp.textContent.split(' · ')[0]));
   el.sheetHead.classList.toggle('sel', !!r);
+  const open = sheetStop !== 'ferme';
+  el.sheetPrev.hidden = el.sheetNext.hidden = !!other || busy || (open && !!r); // fiche ouverte : « Précédente » et « Suivante » sont à la fin
+  el.sheetBack.hidden = !r || busy;
+  el.sheetBack.textContent = open ? '‹' : '✕';
+  el.sheetBack.title = open ? tr('Fermer la fiche') : tr('Revenir à la liste des voies (Échap)');
+  el.sheetBack.setAttribute('aria-label', el.sheetBack.title);
   el.sheetPrev.disabled = el.sheetNext.disabled = !S.routes.length;
 }
 // Téléphone, feuille ouverte sur une voie : son numéro, son nom (modifiables) et son menu ⋯ sont dans l'en-tête de la
@@ -207,7 +216,15 @@ function placeTitle() {
     el.sheetSlot.replaceChildren();
   }
   const menu = el.routeMenu.parentElement, home = up ? el.sheetHead : el.detailHead;
-  if (menu.parentElement !== home) { if (up) el.sheetNext.before(menu); else home.append(menu); }
+  if (menu.parentElement !== home) { if (up) el.sheetPrev.before(menu); else home.append(menu); }
+}
+
+// Téléphone : la barre de la photo est en haut de la feuille, sous le pouce et jamais recouverte (elle compte dans la
+// hauteur de la feuille fermée) ; ordinateur, tablette et plein écran : au-dessus de la photo.
+function placeToolbar() {
+  const low = phone() && !S.fs && !S.field;
+  if (low) { if (el.toolbar.parentElement !== el.sideGrip) el.sideGrip.append(el.toolbar); }
+  else if (el.toolbar.parentElement === el.sideGrip) el.zoneBar.after(el.toolbar);
 }
 
 // Photos : un fichier glissé n'importe où sur l'écran est ajouté au secteur
@@ -224,51 +241,73 @@ function openSect(id) {
 
 // Photos : panneau par-dessus la photo, ouvert par le bouton « Photos » de la barre du bas (Échap ou × le ferme)
 function showPhotos(on, sect) {
-  el.photosPanel.hidden = !on;
+  el.photosPanel.hidden = !on; S.photosFrom = null;
   el.photosBtn.setAttribute('aria-expanded', String(on));
   if (!on) return;
+  if (phone() && !S.fs && sheetStop !== 'ferme') { S.photosFrom = S.tab === 'routes' ? sheetStop : 'apercu'; setSheet('ferme'); } // la feuille le couvrirait
   if (sect) openSect(sect);
   el.photosPanel.focus();
 }
+// fermé par × ou Échap : la feuille revient où elle était, le clavier au bouton qui l'ouvre
+function closePhotos() {
+  const back = S.photosFrom;
+  showPhotos(false);
+  if (back && phone() && !S.fs && sheetStop === 'ferme') setSheet(back);
+  (el.photosBtn.offsetWidth ? el.photosBtn : $('.morebtn')).focus();
+}
 
-// onglets : routes, annots, infos, pdf ; « photos » et « ref » ouvrent le panneau Photos, « ill » l'onglet PDF ;
-// « sector » (ancien onglet Secteur) mène aux infos
+// panneaux de la colonne : routes (la liste des voies ou la fiche de celle choisie), annots, infos, pdf. Un seul est
+// affiché ; les trois derniers portent « ‹ Retour » (panelHead). Infos et PDF s'ouvrent depuis le menu ⋯ de l'en-tête
+// (sectorItems), Annotations avec l'outil Annoter. « photos » et « ref » ouvrent le panneau Photos, « ill » le panneau
+// PDF ; « sector » (ancien onglet Secteur) mène aux infos
 function showTab(id, focus) {
   if (id === 'photos' || id === 'ref') { showPhotos(true, id === 'ref' ? 'ref' : null); return; }
   if (id === 'ill') { id = 'pdf'; openSect('ill'); }
   if (id === 'sector') id = 'infos';
   const was = S.tab;
-  S.tab = id;
-  // quitter l'onglet Annotations rend l'outil Sélection : un clic sur la photo choisit de nouveau une voie (sans cela,
+  S.tab = id; el.side.dataset.tab = id;
+  // quitter le panneau Annotations rend l'outil Sélection : un clic sur la photo choisit de nouveau une voie (sans cela,
   // il traçait un chemin depuis Infos ou PDF)
   if (was === 'annots' && id !== 'annots' && S.mode === 'annot') setMode('select');
   if (id === 'annots') { if (S.mode !== 'annot' && photo()) setMode('annot'); annotPanelSync(); }
-  if (id === 'pdf' && PT.stale) pdfThumbSchedule(150); // aperçu du PDF : recalculé à l'ouverture de l'onglet
-  for (const [tid] of TABS) {
-    const on = tid === id;
-    el.tabBtn[tid].setAttribute('aria-selected', String(on));
-    el.tabBtn[tid].tabIndex = on ? 0 : -1;
-    el.tabPanel[tid].hidden = !on;
-  }
-  if (focus) el.tabBtn[id].focus();
+  if (id === 'pdf' && PT.stale) pdfThumbSchedule(150); // aperçu du PDF : recalculé à l'ouverture du panneau
+  for (const [tid] of PANELS) el.tabPanel[tid].hidden = tid !== id;
+  syncSheetHead();
+  if (focus && el.panelTitle[id]) el.panelTitle[id].focus();
 }
 
-function tabKey(ev, id) {
-  const ids = TABS.map(t => t[0]);
-  const i = ids.indexOf(id);
-  const j = ev.key === 'ArrowRight' ? (i + 1) % ids.length : ev.key === 'ArrowLeft' ? (i + ids.length - 1) % ids.length : ev.key === 'Home' ? 0 : ev.key === 'End' ? ids.length - 1 : -1;
-  if (j < 0) return;
-  ev.preventDefault(); showTab(ids[j], true);
+// ouvre un panneau du secteur depuis le menu ⋯ de l'en-tête : la colonne repliée ou la feuille fermée se rouvre
+function openPanel(id) {
+  if (S.mode !== 'select') setMode('select');
+  showTab(id, true);
+  if (phone()) setSheet('complet');
+  else if (el.side.classList.contains('collapsed')) el.sideToggle.click();
 }
 
-// compteurs : le nombre de voies sur l'onglet, celui des photos, illustrations et références sur leurs sections
+// « ‹ Retour » et le titre, en tête des panneaux Annotations, Infos et PDF
+function panelHead(id, label) {
+  el.panelTitle[id] = h('h2', { id: 'tp-title-' + id, tabindex: -1 }, label);
+  return h('div', { class: 'panelhead' }, h('button', { class: 'btn sm panelback', type: 'button', title: tr('Revenir aux voies'), onclick: () => { showTab('routes'); if (phone() && !S.fs) setSheet('apercu'); } }, tr('‹ Retour')), el.panelTitle[id]);
+}
+
+// Le secteur lui-même, en tête du menu ⋯ de l'en-tête : ce qui se règle une fois, hors du tracé des voies
+const sectorItems = () => [
+  { label: tr('Infos du secteur'), note: tr('nom, approche, orientation, avertissement'), onclick: () => openPanel('infos') },
+  { label: tr('Photos du secteur'), note: tr('ajouter, ordonner, régler l\'affichage'), onclick: () => showPhotos(true) },
+  { label: tr('Mise en page du PDF'), note: tr('disposition, sauts de page, illustrations'), onclick: () => openPanel('pdf') },
+  '-',
+  { label: tr('Saisie rapide'), note: tr('nom et cotation directement dans la liste'), checked: !!S.quick, disabled: !S.routes.length, onclick: () => { if (S.mode !== 'select') setMode('select'); showTab('routes'); toggleQuick(); } },
+  { label: tr('Renuméroter dans l\'ordre de la liste…'), disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
+  // sans zone, c'est la seule entrée (la barre des zones n'apparaît qu'avec une zone)
+  ...(!sectorParts().length && zoneSource() ? [{ label: tr('Découper en zones…'), note: tr('une vue zoomée par zone, tirée sur la photo'), onclick: () => newZone() }] : []),
+  '-',
+];
+
+// compteurs des photos, illustrations et références sur leurs sections
 function renderTabs() {
   const p = photo();
-  el.tabBadge.routes.hidden = !S.routes.length; el.tabBadge.routes.textContent = S.routes.length;
   const used = el.photosBody.querySelector('.f-photo-used');
   if (used && p) used.textContent = photoUsed(p);
-  const na = p && p.annotations ? p.annotations.length : 0;
-  el.tabBadge.annots.hidden = !na; el.tabBadge.annots.textContent = na;
   for (const [id, n] of Object.entries({ photos: S.photos.length, ill: S.illustrations.length, ref: p ? p.references.length : 0 })) { el.secCount[id].hidden = !n; el.secCount[id].textContent = n; }
 }
 
@@ -287,7 +326,7 @@ function syncGuide() {
     step(2, tr('Voie'), hasRoute, hasPhoto && !hasRoute, h('button', { class: 'btn sm primary', id: 'f-guide-route', onclick: () => setMode('draw') }, tr('Tracez la première voie'))),
     step(3, tr('Tracé'), drawn, hasPhoto && hasRoute && !drawn, r && !(r.line && r.line.points.length >= 2)
       ? h('button', { class: 'btn sm primary', id: 'f-guide-draw', onclick: () => startDraw(r) }, tr('Tracer cette voie'))
-      : h('span', { class: 'stepnote' }, tr('choisissez une voie, puis « Tracer »')))));
+      : h('span', { class: 'stepnote' }, tr('choisissez une voie, puis « Tracer cette voie »')))));
 }
 
 
@@ -405,9 +444,9 @@ function initDom() {
   el.sectorSel.replaceChildren(...sectorOptions());
 
   el.top = appHeader({
-    active: 'sites', guard: guardLeave, sector: true, web: previewSectorPath(site, slug),
+    active: 'sites', guard: guardLeave, sector: true, back: siteURL(site), web: previewSectorPath(site, slug),
     crumbs: [{ label: siteName(), href: siteURL(site), level: 'site', node: siteSelect(site, s => siteURL(s), guardLeave) }, { label: data.name, level: 'sector', node: el.sectorSel }],
-    previewItems,
+    previewItems, menu: sectorItems,
     status: el.status, undo: el.undo, redo: el.redo,
     pv: PV.attach({ empty: () => !S.photos.length && !S.routes.length, scope: () => 'sector:' + site + '/' + slug, draft: () => (S.photos.length && S.routes.length ? { sector: snapshot().body } : null) }),
   });
@@ -444,9 +483,18 @@ function initDom() {
         sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' },
           sv('circle', { cx: 6, cy: 8, r: 3.6 }), sv('circle', { cx: 10, cy: 8, r: 3.6 })),
         h('span', { class: 'lb' }, tr('Déplacer ensemble'))));
-  el.toolBtns = {};
+  // Barre de la photo : ce qu'on peut faire maintenant, rien d'autre. Sans voie choisie : « Nouvelle voie » et
+  // « Ajouter » ; voie choisie : ses relais et son menu ⋯ ; dans un outil : ses commandes et « Terminé » (syncMode).
+  el.newBtn = h('button', { class: 'btn ib newroute', type: 'button', id: 'f-new', 'aria-keyshortcuts': 'T', onclick: () => setMode('draw') });
+  el.addMenu = kebab(tr('Ajouter au secteur'), () => addItems(), { id: 'f-add', cls: 'btn ib menubtn', text: tr('+ Ajouter'), title: tr('Ajouter une annotation, une photo ou une voie sans tracé') });
+  el.addBox = h('span', { class: 'kebabbox' }, el.addMenu);
+  // téléphone : la fiche de la voie choisie (ordinateur : elle est dans la colonne)
+  el.ficheBtn = h('button', { class: 'btn fichebtn', type: 'button', id: 'f-fiche', title: tr('Nom, cotation, longueur, description'), onclick: () => setSheet('complet') }, tr('Fiche'));
+  el.exitBtn = h('button', { class: 'btn sm primary', type: 'button', id: 'f-exit', onclick: () => exitMode() });
+  el.dropPtBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-droppt', title: tr('Retirer le dernier point posé (Retour arrière)'), onclick: () => dropDrawPoint() }, tr('Retirer le point'));
+  el.drawMore = kebab(tr('Réglages du tracé'), () => drawItems(), { id: 'f-drawmore', title: tr('Aimant, tracé à la chaîne, recommencer') });
+  el.drawMoreBox = h('span', { class: 'kebabbox' }, el.drawMore);
   el.finishBtn = h('button', { class: 'btn sm primary', type: 'button', id: 'f-finish', onclick: () => finishDraw() }, tr('✓ Terminer'));
-  el.restartBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-restart', title: tr('Effacer le tracé de cette voie et le refaire (Ctrl+Z pour revenir)'), onclick: () => restartLine() }, tr('Recommencer le tracé'));
   el.belayMenu = kebab(tr('Type de relais posé par l\'outil'), () => S.belayTypes.map(b => ({
     label: b.label, checked: b.id === (S.belayPick || S.belayDefault), icon: belayIco(b.id),
     onclick: () => pickBelay(b.id),
@@ -454,14 +502,6 @@ function initDom() {
   el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
   // consigne de l'outil : au bout de la barre d'outils, au-dessus de la photo (là où l'on regarde) ; une ligne, le texte entier en infobulle
   el.toolHelp = h('div', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
-  // aimant : un réglage, pas une action sur une voie ; interrupteur près des outils qui posent des points
-  el.magnetBtn = h('button', { class: 'btn sm ib magnetbtn', type: 'button', id: 'f-magnet', 'aria-pressed': String(!!S.magnetOn),
-    title: tr('Aimant : un point posé ou déplacé près d\'un nœud d\'une autre voie s\'y accroche (M maintenu : sans aimant)'), onclick: () => toggleMagnet() },
-    svgIco([sv('path', { d: 'M4 2.5v5a4 4 0 0 0 8 0v-5' }), sv('path', { d: 'M4 5h2.5M9.5 5H12M6.5 2.5v5a1.5 1.5 0 0 0 3 0v-5' })]), h('span', { class: 'lb' }, tr('Aimant')));
-  // à la chaîne : réglage de l'outil Tracer (toggleChain), retenu d'une visite à l'autre
-  el.chainBtn = h('button', { class: 'btn sm ib chainbtn', type: 'button', id: 'f-chain', 'aria-pressed': String(!!S.chain),
-    title: tr('À la chaîne : après chaque tracé, l\'outil Tracer passe à la voie suivante sans tracé (ou en crée une) ; Échap pour arrêter'), onclick: () => toggleChain() },
-    svgIco([sv('path', { d: 'M6.5 9.5l3-3' }), sv('path', { d: 'M7 4.5l1.5-1.5a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5L7.5 13a2.5 2.5 0 0 1-3.5-3.5L5.5 8' })]), h('span', { class: 'lb' }, tr('À la chaîne')));
   el.toolExtra = h('div', { class: 'toolextra' });
   el.annotBoxBtn = h('button', { class: 'btn small', type: 'button', id: 'f-annotbox', title: tr('Boîte à outils flottante : tout ce qui se pose sur la photo'), onclick: () => toggleAnnotBox(!annotBoxOpen()) }, tr('Boîte à outils'));
   el.annotBox = h('div', { class: 'annotbox', role: 'region', 'aria-label': tr('Boîte à outils'), hidden: true },
@@ -471,9 +511,7 @@ function initDom() {
   el.calTitle = h('span', { class: 'caltitle' });
   el.calDone = h('button', { class: 'btn sm', type: 'button', id: 'f-cal-done', onclick: () => leaveModes() });
   el.calBox = h('div', { class: 'calbox', role: 'group', 'aria-label': tr('Calage de l\'image de référence'), hidden: true }, el.calTitle, el.calDone);
-  el.toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': tr('Outils de la photo') },
-    h('div', { class: 'toolgrp' }, TOOLS.map(t => el.toolBtns[t.id] = h('button', { class: 'btn tool', type: 'button', 'data-tool': t.id, 'aria-pressed': String(t.id === S.mode), 'aria-keyshortcuts': t.key,
-      title: `${t.label} (${t.key}) : ${t.tip}`, onclick: () => setMode(t.id) }, svgIco(t.ico()), h('span', { class: 'lb' }, t.label)))));
+  el.toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': tr('Outils de la photo') });
   // suite de la barre (voie choisie, actions de l'outil, actions du tracé, nœud partagé) : ajoutée avec la barre de la
   // voie, plus bas
   el.guide = h('div', { class: 'guide', hidden: true });
@@ -484,29 +522,24 @@ function initDom() {
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
   el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
     svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, tr('Retirer')));
-  // outils du tracé de la voie choisie, dans la barre au-dessus de la photo (tous les outils) : type des relais (un menu
-  // qui les liste tous), simplifier, départ commun, autre départ en icônes ; le reste (positions automatiques, retirer
-  // les autres départs, effacer) dans un menu ⋯. Contenu et état : syncTraceBar.
+  // outils du tracé de la voie choisie : type des relais (un menu qui les liste tous) ; tout le reste (simplifier, départs,
+  // aimant, positions automatiques, effacer) dans un menu ⋯. Contenu et état : syncBelayBox.
   el.relayMenu = kebab(tr('Relais de la voie'), () => relayMenuItems(), { id: 'f-relaymenu', cls: 'btn sm ib menubtn',
     title: tr('Relais de la voie et leur type (point choisi : B relais oui/non, Maj+B type suivant)') });
-  const traceBtn = (id, label, ico) => h('button', { class: 'btn sm ib', type: 'button', id, 'aria-label': label, onclick: () => runTraceItem(label) }, svgIco(ico));
-  el.simplifyBtn = traceBtn('f-simplify', tr('Simplifier…'), [sv('path', { d: 'M2 11c2-6 4-6 6 0s4 6 6 0' }), sv('circle', { cx: 2, cy: 11, r: 1, fill: 'currentColor' }), sv('circle', { cx: 14, cy: 11, r: 1, fill: 'currentColor' })]);
-  el.commonBtn = traceBtn('f-common', tr('Départ commun…'), [sv('path', { d: 'M5 14V9l5-6M5 9l-3-6' }), sv('circle', { cx: 5, cy: 9, r: 1.3, fill: 'currentColor' })]);
-  el.startBtn = traceBtn('f-addstart', tr('+ Autre départ'), [sv('path', { d: 'M9 14V7l3-5M9 7L4 12' }), sv('path', { d: 'M2 3h4M4 1v4' })]);
-  el.traceMore = kebab(tr('Autres actions sur le tracé'), () => [...phoneTraceItems(), ...traceItems(selRoute()).filter(it => phone() || !TRACE_ICONS.includes(it.label))].flatMap(it => it.danger ? ['-', it] : [it]),
-    { id: 'f-tracemore', cls: 'btn sm icon kebab', title: tr('Autres actions sur le tracé : positions automatiques, autres départs, effacer le tracé') });
+  el.traceMore = kebab(tr('Autres actions sur le tracé'), () => [...barItems(), ...traceItems(selRoute())].flatMap(it => it.danger ? ['-', it] : [it]),
+    { id: 'f-tracemore', cls: 'btn sm icon kebab', title: tr('Simplifier, départs, aimant, positions automatiques, effacer le tracé') });
   el.traceGrp = h('div', { class: 'tracegrp', id: 'f-tracegrp', role: 'group', 'aria-label': tr('Outils du tracé de la voie choisie'), hidden: true },
-    el.relayMenu, el.simplifyBtn, el.commonBtn, el.startBtn, el.traceMore);
+    el.relayMenu, el.traceMore);
   // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
   // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
   el.ctxName = h('span', { class: 'ctxname' });
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': tr('Actions sur le tracé de la voie choisie'), hidden: true },
-    el.extendBtn, el.nodeBar, el.removePtBtn, el.magnetSlot = h('span', { class: 'magnetslot' }));
+    el.extendBtn, el.nodeBar, el.removePtBtn);
   buildSchema();
   el.ov.before(el.schDraw);
-  el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.traceGrp, el.sharedGrp, el.toolHelp);
+  el.toolbar.append(el.calBox, el.ficheBtn, el.ctxRoute, el.toolExtra, el.ctxActs, el.traceGrp, el.newBtn, el.addBox, el.sharedGrp, el.toolHelp, el.exitBtn);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, tr('Photo '), el.photoSel);
@@ -637,7 +670,7 @@ function initDom() {
     enabled: () => S.illustrations.length > 1, onMove: (from, to) => moveIllTo(from, to, true) });
   el.replaceFile = h('input', { type: 'file', id: 'f-replace-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadReplace });
   el.illFile = h('input', { type: 'file', id: 'f-ill-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadIllustration });
-  // ----- colonne de droite : onglets Voies, Annotations, Infos et PDF -----
+  // ----- colonne de droite : la liste des voies ou la fiche de celle choisie -----
   el.filter = h('input', { type: 'search', id: 'f-filter', placeholder: tr('Filtrer : numéro ou nom'), 'aria-label': tr('Filtrer les voies par numéro ou nom'), autocomplete: 'off',
     oninput: ev => { S.filter = ev.target.value; renderList(); },
     onkeydown: ev => {
@@ -652,12 +685,7 @@ function initDom() {
   el.dName = h('span', { class: 'nm' });
   // le menu ⋯ de la voie, seul et toujours au même endroit (en tête de la fiche) : la voie dans la liste (routeMenuItems)
   el.routeMenu = kebab(tr('Actions de la voie'), () => routeMenuItems(), { id: 'f-routemenu', title: tr('Actions de la voie : ajouter après, variante, monter, descendre, renuméroter ; simplifier, départ commun, effacer le tracé ; supprimer') });
-  el.listMenu = kebab(tr('Autres actions sur la liste des voies'), () => [
-    { label: tr('Renuméroter dans l\'ordre de la liste…'), disabled: S.routes.length < 2, note: tr('toute la liste, avec un aperçu'), onclick: () => renumberInOrder() },
-    // découper le secteur en zones : sans zone, c'est la seule entrée (la barre des zones n'apparaît qu'avec une zone)
-    ...(!sectorParts().length && zoneSource() ? ['-', { label: tr('Découper en zones…'), note: tr('une vue zoomée par zone, tirée sur la photo'), onclick: () => newZone() }] : []),
-  ], { id: 'f-listmenu', title: tr('Renuméroter, découper en zones') });
-  // saisie rapide : bascule sous les outils de la liste (état mémorisé)
+  // saisie rapide : ouverte par le menu ⋯ de l'en-tête ; le bouton, sous le filtre, n'est là que pour en sortir (syncListTools)
   el.quickBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-quick', 'aria-pressed': String(!!S.quick), onclick: () => toggleQuick(),
     title: tr('Nom et cotation de chaque voie directement dans la liste. Entrée : voie suivante ; sur la dernière, nouvelle voie.') }, tr('✎ Saisie rapide'));
   // « À tracer (n) » : n'affiche que les voies sans tracé complet (bouton absent quand tout est tracé)
@@ -666,9 +694,11 @@ function initDom() {
   // « ◆ Voies choisies (n) » : n'affiche que les voies à fiche détaillée (bouton absent sans voie choisie)
   el.chosenBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-chosen', hidden: true, 'aria-pressed': 'false', onclick: () => toggleChosen(),
     title: tr('Ne montrer que les voies choisies (fiche détaillée dans le PDF)') }, tr('◆ Voies choisies'));
-  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, tr('Entrée : voie suivante')), el.todoBtn, el.chosenBtn);
+  el.quickNote = h('span', { class: 'note' }, tr('Entrée : voie suivante'));
+  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, el.quickNote, el.todoBtn, el.chosenBtn);
+  el.addRouteBtn = h('button', { class: 'btn accent', id: 'f-addroute', onclick: addRoute, title: tr('Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)') }, tr('+ Voie'));
   el.listView = h('div', { id: 'listview' },
-    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn accent', id: 'f-addroute', onclick: addRoute, title: tr('Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)') }, tr('+ Voie')), h('span', { class: 'kebabbox' }, el.listMenu)),
+    el.listTools = h('div', { class: 'listtools' }, el.filter, el.addRouteBtn),
     el.quickBar,
     el.count, el.listEmpty, el.list, el.borderBox);
   el.detailView = h('div', { id: 'detailview', hidden: true },
@@ -682,7 +712,7 @@ function initDom() {
       h('span', { class: 'kebabbox' }, el.routeMenu)),
     el.toolBox = h('section', { class: 'toolbox', id: 'toolbox', role: 'group', hidden: true }), el.form);
 
-  // onglet Infos : les données du secteur seules ; l'ordre, l'ajout et la suppression des secteurs se font sur la page
+  // panneau Infos : les données du secteur seules ; l'ordre, l'ajout et la suppression des secteurs se font sur la page
   // du site (menu ⋯ de chaque secteur)
   infoPanel = [
     h('label', null, tr('Nom du secteur'), el.sname),
@@ -700,7 +730,7 @@ function initDom() {
       h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave(siteURL(site))) ev.preventDefault(); } }, tr('page du site')), tr(' (menu ⋯ de chaque secteur).')),
     el.trNote = h('p', { class: 'note trbadges', id: 'f-tr', hidden: true })];
   fillTrNote(el.trNote);
-  // onglet PDF : l'aperçu des pages (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements, la
+  // panneau PDF : l'aperçu des pages (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements, la
   // disposition, les sauts de page, les illustrations
   pdfPanel = [
     noBuild() ? h('p', { class: 'note' }, tr('Le PDF ne s\'affiche pas sur cet appareil : vos réglages s\'appliquent à la publication.'))
@@ -708,29 +738,24 @@ function initDom() {
     el.photoPdf,
     section('ill', tr('Illustrations'), [el.illBody, el.illFile])];
   el.photosPanel = h('section', { class: 'side photopanel', id: 'f-photos-panel', role: 'dialog', 'aria-labelledby': 'f-photos-title', tabindex: -1, hidden: true,
-    onkeydown: ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); showPhotos(false); el.photosBtn.focus(); } } },
+    onkeydown: ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePhotos(); } } },
     h('div', { class: 'photopanelhead' },
       h('h2', { id: 'f-photos-title' }, tr('Photos du secteur')),
-      h('button', { class: 'btn sm icon', type: 'button', id: 'f-photos-close', title: tr('Fermer (Échap)'), 'aria-label': tr('Fermer les photos'), onclick: () => { showPhotos(false); el.photosBtn.focus(); } }, '×')),
+      h('button', { class: 'btn sm icon', type: 'button', id: 'f-photos-close', title: tr('Fermer (Échap)'), 'aria-label': tr('Fermer les photos'), onclick: () => closePhotos() }, '×')),
     el.photosBody, el.replaceFile,
     section('display', tr('Affichage sur la photo'), [el.overlayBox, el.textBox, el.lineBox]),
     section('ref', tr('Image de référence'), [buildRefPanel()]));
   el.annotPanel = h('div', { class: 'annotpanelwrap', id: 'f-annots' });
-  TABS = [
-    ['routes', tr('Voies'), [el.listView, el.detailView], true],
+  el.tabPanel = {}; el.panelTitle = {};
+  PANELS = [
+    ['routes', tr('Voies'), [el.listView, el.detailView]],
     ['annots', tr('Annotations'), [el.annotPanel]],
-    ['infos', tr('Infos'), infoPanel],
-    ['pdf', 'PDF', pdfPanel],
+    ['infos', tr('Infos du secteur'), infoPanel],
+    ['pdf', tr('Mise en page du PDF'), pdfPanel],
   ];
-  el.tabBadge = {}; el.tabBtn = {}; el.tabPanel = {};
-  for (const [id, label, kids, flush] of TABS) {
-    el.tabBadge[id] = h('span', { class: 'badge', hidden: true });
-    el.tabBtn[id] = h('button', { class: 'tab', role: 'tab', id: 'tab-' + id, 'aria-controls': 'tp-' + id, 'aria-selected': 'false', tabindex: -1,
-      onclick: () => {
-        // téléphone : la fiche ouverte n'a pas de « ‹ Voies » ; toucher l'onglet Voies ramène à la liste
-        if (id === 'routes' && S.tab === 'routes' && phone() && !S.fs && S.sel != null && !S.quick) deselect(); else showTab(id);
-      }, onkeydown: ev => tabKey(ev, id) }, label, el.tabBadge[id]);
-    el.tabPanel[id] = h('div', { class: 'tabpanel' + (flush ? ' flush' : ''), id: 'tp-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, hidden: true }, ...kids);
+  for (const [id, label, kids] of PANELS) {
+    const main = id === 'routes';
+    el.tabPanel[id] = h('div', { class: 'tabpanel' + (main ? ' flush' : ''), id: 'tp-' + id, role: 'region', 'aria-label': main ? label : null, 'aria-labelledby': main ? null : 'tp-title-' + id, hidden: true }, main ? null : panelHead(id, label), ...kids);
   }
   try { sideH = +sessionStorage.getItem(SIDE_KEY) || 0; } catch (e) { /* stockage indisponible */ }
   el.sideToggle = h('button', { type: 'button', id: 'f-side-toggle', class: 'btn sm sidetoggle', 'aria-controls': 'f-side',
@@ -740,7 +765,9 @@ function initDom() {
   el.sheetNext = h('button', { class: 'btn sm icon', type: 'button', id: 'f-sheet-next', title: tr('Voie suivante'), 'aria-label': tr('Voie suivante'), onclick: () => stepRoute(1) }, '›');
   el.sheetTitle = h('button', { class: 'sheettitle', type: 'button', id: 'f-sheet-title', 'aria-controls': 'f-side', 'aria-expanded': 'false', title: tr('Ouvrir ou fermer le panneau'),
     onclick: () => setSheet(sheetStop === 'ferme' ? 'apercu' : 'ferme') });
-  el.sheetHead = h('div', { class: 'sheethead' }, el.sheetPrev, el.sheetTitle, el.sheetSlot = h('div', { class: 'sheetslot' }), el.sheetNext);
+  // voie choisie : ✕ revient à la liste ; fiche ouverte : ‹ la referme (syncSheetHead)
+  el.sheetBack = h('button', { class: 'btn sm icon', type: 'button', id: 'f-sheet-back', onclick: () => { if (sheetStop === 'ferme') deselect(); else setSheet('ferme'); } });
+  el.sheetHead = h('div', { class: 'sheethead' }, el.sheetBack, el.sheetTitle, el.sheetSlot = h('div', { class: 'sheetslot' }), el.sheetPrev, el.sheetNext);
   el.sheetGrip = h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0,
     'aria-label': tr('Hauteur du panneau : glisser, toucher, ou flèches haut et bas'),
     onkeydown: ev => {
@@ -776,8 +803,7 @@ function initDom() {
     h('button', { class: 'btn sm ib', type: 'button', id: 'f-fsside-close', title: tr('Fermer le panneau (Échap)'), 'aria-label': tr('Fermer le panneau'), onclick: () => setFsSide(false) }, '✕'));
   el.side = h('aside', { class: 'side', id: 'f-side', 'aria-label': tr('Voies et réglages du secteur') },
     el.fsHead, el.sideGrip,
-    h('div', { class: 'tablist', role: 'tablist', 'aria-label': tr('Sections du secteur') }, ...TABS.map(t => el.tabBtn[t[0]])),
-    ...TABS.map(t => el.tabPanel[t[0]]));
+    ...PANELS.map(t => el.tabPanel[t[0]]));
 
   // zones du secteur (onglets, syncZoneBar) : au-dessus des outils, elles changent la photo et la liste
   el.zoneBar = h('div', { class: 'zonebar', id: 'f-zones', hidden: true });
@@ -788,7 +814,10 @@ function initDom() {
   applySheet(); syncSheetHead();
   // rotation, fenêtre redimensionnée : passage entre téléphone (feuille à crans) et tablette (glissière)
   window.addEventListener('resize', () => { if (phone()) applySheet(); else setSideH(sideH, true); });
-  phoneMQ.addEventListener('change', placeTitle);
+  // téléphone : la barre d'outils, dans la feuille, change parfois de hauteur (deux rangées) ; la photo s'arrête au-dessus
+  new ResizeObserver(() => { if (phone() && !S.fs && sheetStop === 'ferme' && !el.side.classList.contains('sheetdrag') && el.sideGrip.offsetHeight !== peekPx) applySheet(); }).observe(el.sideGrip);
+  phoneMQ.addEventListener('change', () => { renderForm(); placeTitle(); placeToolbar(); applySheet(); });
+  placeToolbar();
   window.addEventListener('resize', keepFieldVisible);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', keepFieldVisible);
   el.side.addEventListener('focusin', keepFieldVisible);

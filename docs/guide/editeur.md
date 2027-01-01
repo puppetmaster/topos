@@ -155,9 +155,15 @@ Un secteur s'ouvre sur sa photo entière, avec la liste des voies dessous. Touch
 liste se ferme et la photo prend toute la hauteur de l'écran, centrée sur la voie. Une **vignette** montre alors quelle partie
 de la photo est à l'écran ; touchez-la pour vous déplacer. **Ajuster** montre toute la photo.
 
-Touchez le nom de la voie, en bas, pour ouvrir sa fiche : son numéro, son nom et son menu ⋯ sont en haut, `‹` et `›` passent
-d'une voie à l'autre, et l'onglet **Voies** ramène à la liste. Les outils du tracé qui ne tiennent pas dans la barre (Aimant,
-Simplifier, Départ commun, Autre départ, Prolonger) sont dans son menu ⋯.
+En bas, `✕` ramène à la liste et `‹` `›` passent d'une voie à l'autre. **Fiche** ouvre l'essentiel : nom, cotation, longueur et
+description ; statut, ouvreurs, grande voie et interdiction sont repliés dessous, et `‹` referme la fiche.
+
+**Nouvelle voie** et **+ Ajouter** sont en tête de la liste, sous le pouce. Pour tracer, **glissez le doigt** du pied au
+sommet, ou touchez point par point ; un second trait continue la voie, deux doigts zooment. **Terminer** demande alors la
+cotation, sur de grosses touches, et le nom si vous le connaissez ; **Voie suivante** enchaîne.
+
+L'en-tête tient sur une ligne : `‹` vers tous les secteurs, le secteur affiché (touchez-le pour en changer), annuler et ⋯, où
+se trouvent aussi Rétablir, Aperçu et Publier.
 
 Sur la page d'un topo ou d'un site, un appui long sur une carte permet de la déplacer.
 
@@ -251,44 +257,42 @@ site ou de secteur propose « Annuler » ; pour les voies, c'est `Ctrl+Z`.
 
 ## L'éditeur de secteur
 
-C'est là que l'on trace. La photo occupe la gauche ; au-dessus, une barre d'outils ; à droite, quatre onglets, **Voies**,
-**Annotations**, **Infos** et **PDF** ; sous la photo, le bouton **Photos**.
+C'est là que l'on trace. La photo occupe la gauche, la liste des voies la droite. Au-dessus de la photo, deux boutons :
+**Nouvelle voie** et **+ Ajouter**. Les autres réglages apparaissent quand ils servent : ceux d'une voie quand elle est
+choisie, ceux d'un point quand il est choisi. Ce qui concerne tout le secteur est dans le menu **⋯** de l'en-tête : infos,
+photos, mise en page du PDF, saisie rapide, renumérotation, découpage en zones.
 
 ### Un secteur vide
 
 Une grande zone invite à déposer une photo ou à choisir un fichier ; quelques étapes guident ensuite (photo, voie,
 tracé) puis s'effacent. Une photo glissée sur l'écran est ajoutée à tout moment.
 
-### Les outils
+### Tracer, corriger, ajouter
 
-Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi faire.
+Il n'y a pas d'outil à choisir pour consulter ou corriger : cliquer une voie (tracé, pastille ou nom) la choisit ; glisser un
+point, une pastille, une cotation ou un nom le déplace ; glisser le fond déplace la vue. Un clic n'ajoute **jamais** de point
+en dehors d'un tracé. Une phrase d'aide, au bout de la barre, dit quoi faire.
 
-- **Sélection** (`S`, par défaut) : cliquer une voie (tracé, pastille ou nom) la choisit ; glisser un point, une
-  pastille, une cotation ou un nom le déplace ; glisser le fond déplace la vue. Un clic n'ajoute **jamais** de point
-  dans cet outil.
-- **Tracer** (`T`) : crée et trace une voie. Le premier clic crée une voie au numéro suivant, même si une voie déjà
-  tracée était choisie ; si la voie choisie n'a pas encore de tracé, c'est elle qu'on trace. On
-  clique ensuite du pied au sommet ; `Retour arrière` retire le dernier point posé. On termine par le bouton Terminer,
-  `Entrée`, `Échap`, un double-clic ou un clic sur le dernier point. Un seul `Ctrl+Z` juste après retire tout le tracé
-  (et la voie qu'il a créée). Une voie créée en traçant a son nom prêt à être saisi.
-- **Corriger une voie déjà tracée** : choisissez-la avec l'outil Sélection. `Maj`+clic sur le trait insère un point sans
+- **Nouvelle voie** (`T`) : cliquez du pied au sommet ; le premier clic crée la voie, au numéro suivant. `Retour arrière` ou
+  « Retirer le point » retire le dernier point posé. On termine par le bouton Terminer, `Entrée`, `Échap`, un double-clic
+  ou un clic sur le dernier point. Un seul `Ctrl+Z` juste après retire tout le tracé (et la voie qu'il a créée). Le nom est
+  alors prêt à être saisi. Si la voie choisie n'a pas encore de tracé, le bouton devient « **Tracer cette voie** ».
+- **Corriger une voie déjà tracée** : choisissez-la. `Maj`+clic sur le trait insère un point sans
   déformer la courbe. Pour aller plus haut (ou plus bas), choisissez le dernier (ou le premier) point, puis
-  « **+ Prolonger le sommet** » (ou « + Prolonger le pied ») dans la barre : les clics suivants ajoutent des points.
-- **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
-  posé se choisit dans le menu « Type » de la barre, qui change aussi le relais du point choisi.
-- **Annoter** (`D`) : sentiers, flèches, descentes en rappel, linkups, textes, panneaux, arbres et autres dessins du
-  terrain, relais hors des voies et zones dessinés sur la photo. Une **boîte à outils** flottante montre tout ce qui se pose, chaque chose avec son dessin, ainsi
-  que vos styles enregistrés : un clic choisit ce que le prochain clic sur la photo posera. On la déplace en la glissant
-  par son titre ; sa place est retenue. × la ferme, « Boîte à outils » la rouvre ; sur un petit écran, elle s'ouvre
-  à la demande, par le bouton qui montre l'outil choisi, et se referme dès qu'on en prend un autre. Fermée sur grand écran, la barre au-dessus de la photo choisit le type (Chemin, Texte, Picto, Relais hors voie, Zone) et ce
-  que le prochain clic pose ; quand une annotation de ce type est choisie (celle qu'on vient de poser, par exemple), le
-  style, le pictogramme ou le type de relais choisi dans la barre s'applique aussi à elle ;
-  l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas) ; quitter cet onglet rend l'outil
-  Sélection.
-- **Schéma** (`K`) : dessiner la falaise au trait, pour le style 1955 (voir plus bas).
+  « **+ Prolonger le sommet** » (ou « + Prolonger le pied ») : les clics suivants ajoutent des points.
+- **Relais** : le menu **Relais** de la voie choisie règle tous ses relais. Au clavier, `R` : cliquer un point en fait un
+  relais (ou plus), cliquer sur le trait ajoute un point relais, du type choisi dans le menu « Type ».
+- **+ Ajouter** : un sentier, une flèche, un texte, une zone interdite, un panneau de danger, un arbre ; « **Tous les
+  symboles…** » ouvre la **boîte à outils**, avec tout ce qui se pose et vos styles enregistrés. Cliquez ensuite sur la photo.
+  On déplace la boîte par son titre ; × la ferme. Le bouton de la barre montre ce que le prochain clic posera et en change ;
+  il s'applique aussi à l'annotation choisie. Une fois l'élément posé depuis **+ Ajouter**, on revient aux voies. Pour en modifier un, cliquez-le : son réglage principal et
+  **Supprimer** s'affichent, le reste est sous « Autres réglages ». « **✓ Terminé** » (ou `Échap`) revient
+  aux voies. `D` ouvre directement les annotations.
+  Le même menu ajoute une **photo**, une **voie sans tracé** ou une **voie d'un secteur voisin**, et ouvre le **dessin de la
+  falaise** au trait (`K`), pour le style 1955 (voir plus bas).
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
-deux points ; effacer tout le tracé : menu ⋯ de la barre au-dessus de la photo › Effacer le tracé.
+deux points ; effacer tout le tracé : menu ⋯ de la voie, à côté de Relais › Effacer le tracé.
 
 ### Dessiner la falaise
 
@@ -311,9 +315,9 @@ cotations et les numéros viennent du topo et n'ont pas à être redessinés ; u
 part de leur lisière. Quand deux secteurs montrent la même photo, elle ne se dessine qu'une fois : l'autre secteur montre
 le dessin et un bouton pour aller le modifier.
 
-### L'onglet Annotations
+### Le panneau Annotations
 
-Il liste les annotations de la photo, la plus haute (dessinée au-dessus des autres) en tête, et règle celle qui est
+Il s'ouvre dans la colonne avec les annotations. Il liste les annotations de la photo, la plus haute (dessinée au-dessus des autres) en tête, et règle celle qui est
 sélectionnée :
 
 - **Chemin** : style (sentier en pointillés, flèche, double flèche, descente en rappel, linkup possible, limite en tirets, trait
@@ -362,13 +366,13 @@ annotations déjà posées gardent leurs réglages.
 - **Aimant** : un point posé ou glissé près d'un nœud de voie ou du sommet d'une autre annotation s'y accroche (anneau
   orange) ; `M` maintenu le suspend.
 
-### L'onglet Voies
+### La liste des voies
 
-La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans tracé. Dans un secteur découpé en
+À partir de neuf voies, un champ la filtre (`/` l'ouvre toujours). « **À tracer (n)** » ne montre que les voies sans tracé. Dans un secteur découpé en
 sous-secteurs, l'onglet d'une zone (au-dessus de la photo, voir [Zones](#zones)) ne garde dans la liste que ses voies. La voie sélectionnée est dans l'adresse
 (`#voie-12`) : un rechargement ou un lien la rouvre.
 
-- **+ Voie** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
+- **+ Ajouter › Voie sans tracé** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
 - La **fiche** d'une voie a son numéro et son nom en titre, puis ses données (cotation, longueur, statut, ouvreurs,
   description, interdiction), puis les cartes repliables **Départ** (au pied ou depuis une autre voie), **Grande
   voie** (longueurs), **Sur la photo** (étiquettes, nom écrit le long du tracé, style du trait) et **Voie choisie**
@@ -376,35 +380,33 @@ sous-secteurs, l'onglet d'une zone (au-dessus de la photo, voir [Zones](#zones))
   sont dans la barre au-dessus de la photo (voir plus bas).
   
   Son menu ⋯ ne sert qu'à la liste : voie après, variante, monter, descendre, renuméroter, supprimer.
-- **Secteurs voisins**, sous la liste : les voies d'autres secteurs tracées ici en tirets, à titre indicatif, et
-  « + Voie d'un secteur voisin… » pour en ajouter une (secteur, voie, « Ajouter et tracer »). Voir
+- **Secteurs voisins**, sous la liste : les voies d'autres secteurs tracées ici en tirets, à titre indicatif.
+  **+ Ajouter › Voie d'un secteur voisin…** en ajoute une (secteur, voie, « Ajouter et tracer »). Voir
   [Voies des secteurs voisins](contenu.md#voies-des-secteurs-voisins).
-- **Saisie rapide** (« ✎ Saisie rapide ») : chaque ligne de la liste devient éditable, nom et cotation. `Tab` passe au
+- **Saisie rapide** (menu ⋯ de l'en-tête) : chaque ligne de la liste devient éditable, nom et cotation. `Tab` passe au
   champ suivant, `Entrée` au même champ de la voie suivante ; `Entrée` sur la dernière crée une nouvelle voie. Idéal
   pour saisir un secteur depuis un vieux topo papier.
 
 ### La barre de la voie
 
-Une seule barre au-dessus de la photo, la même en plein écran : les outils, puis la voie sélectionnée (pastille, nom,
-cotation), puis ce qui sert à l'outil en cours ; rien n'est posé sur la photo. La consigne de l'outil (« Glissez un
-point… ») est au bout de la barre, sur une ligne (le texte entier en infobulle). Dans l'outil Sélection : le **type des
-nœuds** sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le
-sommet » et l'interrupteur **Aimant** ; dans l'outil Tracer : « Terminer », **Aimant** et **À la chaîne**. Suivent,
-dans tous les outils, ceux du tracé de la voie sélectionnée : le menu **Relais de la voie** (tous les relais de la voie et le
-type de chacun ; le relais du point choisi y est ouvert ; masqué avec l'outil Relais, dont le menu « Type » change déjà
-le relais du point choisi), **Simplifier**, **Départ commun** et **Autre départ** en icônes
-(infobulle), puis un menu ⋯ : positions automatiques de la cotation et de la pastille, retirer les autres départs,
-**Effacer le tracé**. Seul l'outil actif est en couleur.
+Une seule barre au-dessus de la photo, la même en plein écran ; elle ne montre que ce qui sert. Une voie choisie : sa pastille,
+le menu **Relais** (tous ses relais et le type de chacun ; le relais du point choisi y est ouvert) et un menu ⋯ : **Aimant**,
+**Simplifier**, **Départ commun**, **Autre départ**, positions automatiques de la cotation et de la pastille, retirer les
+autres départs, **Effacer le tracé**. Un ou plusieurs points choisis : leur **type** (un bouton qui montre le type actuel et
+ouvre la liste), « Retirer », « + Prolonger le pied / le sommet ». Pendant un tracé : « Retirer le point », « Terminer » et
+un menu ⋯ avec **Aimant**, **À la chaîne** et recommencer. La consigne est au bout, sur une ligne (le texte entier en infobulle).
 
 ### Infos, PDF et Photos
 
-- L'onglet **Infos** : nom, approche, orientation, description et interdiction du secteur, et un lien vers la page du
+Ces panneaux s'ouvrent par le menu ⋯ de l'en-tête ; « ‹ Retour » ramène aux voies.
+
+- **Infos du secteur** : nom, approche, orientation, description et interdiction du secteur, et un lien vers la page du
   site pour réordonner, ajouter ou supprimer des secteurs. La description s'écrit mise en forme, avec le même éditeur
   que les pages en plus petit (gras, italique, liste, lien ; « Markdown » montre les symboles) ; celle d'une voie
   aussi, sur une seule ligne (gras, italique, lien).
-- L'onglet **PDF** : la mise en page du secteur dans le PDF et ses **illustrations** (voir [Le PDF et la page
+- **Mise en page du PDF** : la mise en page du secteur dans le PDF et ses **illustrations** (voir [Le PDF et la page
   web](contenu.md#mise-en-page-dun-secteur-dans-le-pdf)).
-- Le bouton **Photos**, sous la photo, ouvre par-dessus elle le panneau des photos : ajouter, réordonner, légende,
+- **Photos du secteur** ouvre par-dessus la photo le panneau des photos : ajouter, réordonner, légende,
   crédit, remplacer ; pour la photo choisie, son **affichage** (ce qui est dessiné dessus, taille du texte) et son
   **image de référence**. `Échap` ou × le ferme. Le champ **Sous-secteur** nomme la zone que montre la photo (vue
   zoomée d'un secteur très large) : le PDF et la page web en font une partie titrée, avec les voies tracées sur elle ;
@@ -416,8 +418,8 @@ le relais du point choisi), **Simplifier**, **Départ commun** et **Autre dépar
   gauche ou la droite (l'ordre des parties dans le PDF et la page web) ou la **supprime** : ses vues zoomées sont
   retirées et les tracés qu'elles portaient reviennent sur la vue d'ensemble (l'image reste sur le disque ; Ctrl+Z
   annule). Sans zone, la barre n'apparaît pas.
-- **Nouvelle zone** : « + Zone » au bout de la barre des zones, ou « **Découper en zones…** » dans le menu ⋯ de la
-  liste des voies pour la première (ou **Créer un sous-secteur…** dans les réglages d'une vue d'ensemble). Tirez un cadre sur la zone, puis donnez-lui un
+- **Nouvelle zone** : « + Zone » au bout de la barre des zones, ou « **Découper en zones…** » dans le menu ⋯ de
+  l'en-tête pour la première (ou **Créer un sous-secteur…** dans les réglages d'une vue d'ensemble). Tirez un cadre sur la zone, puis donnez-lui un
   nom (« Toute la hauteur de la photo », coché par défaut, en fait une bande verticale). L'éditeur découpe la zone dans
   l'image d'origine, en pleine résolution, l'ajoute comme vue zoomée nommée, et y déplace les tracés qui tiennent dans
   le cadre. La vue d'ensemble montre toujours ces voies, en tirets pâles, déduites du zoom : elles ne s'y modifient
@@ -473,7 +475,7 @@ rectangle de sélection, `Ctrl+A` prend tous les nœuds de la voie. On peut alor
 Départ commun, traversée, relais partagé au sommet : les voies d'une même photo peuvent avoir des points exactement
 confondus.
 
-- L'**aimant** (actif par défaut, interrupteur **Aimant** de la barre, avec Tracer ou les actions du tracé) accroche un point déplacé à moins de 10 px d'un
+- L'**aimant** (actif par défaut, case **Aimant** du menu ⋯ de la voie ou du tracé) accroche un point déplacé à moins de 10 px d'un
   point d'une autre voie ; maintenir `M` le coupe le temps d'un geste.
 - Un point partagé est marqué d'un anneau pointillé. Sélectionné, il propose « Déplacer ensemble » : le glisser
   déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie sélectionnée.
@@ -510,10 +512,10 @@ et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (mai
 
 ## Au doigt et au stylet
 
-- **Au doigt** : toucher pour choisir ou poser un point, glisser un point ou le fond, **pincer** pour zoomer, **deux
+- **Au doigt** : toucher pour choisir ou poser un point, glisser un point ou le fond (pendant un tracé, glisser trace la voie d'un trait), **pincer** pour zoomer, **deux
   doigts** pour déplacer la vue (ce geste ne modifie jamais rien).
 - **Au stylet** : dès le premier contact, la paume est ignorée et le doigt ne sert plus qu'à déplacer et zoomer (le
-  bouton à main de la barre rend l'édition au doigt). Dans l'outil Tracer, glisser le stylet trace la voie d'un trait :
+  bouton à main de la barre rend l'édition au doigt). Pendant un tracé, glisser le stylet trace la voie d'un trait :
   au lever, il est simplifié en points ordinaires. La gomme du stylet retire un point.
 - **Plein écran** (`E`) : la photo seule. Sur téléphone, il s'ouvre en mode terrain (voir plus haut), puis **Tous les outils**. La barre du bas reprend celle du mode normal (Photos, zoom), avec en plus
   ‹ voie › (sur téléphone, il y est toujours : la liste est sous la photo), Annuler, Rétablir et **Infos** : la fiche courte de la voie (nom, cotation, longueur, statut) prend la place de Photos et du zoom dans la barre ; son bouton **Tout** pose la fiche complète et les onglets du secteur par-dessus la photo (en volet sous la photo sur téléphone, réglable à la poignée). La photo ne change jamais de taille : elle glisse juste ce qu'il faut pour que la voie reste visible.
@@ -607,9 +609,9 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 
 | Raccourci | Action |
 |---|---|
-| `S`, `T`, `R`, `D`, `K` | outils Sélection, Tracer, Relais, Annoter, Schéma |
-| clic (outil Tracer) | ajouter un point, du pied au sommet |
-| `Maj`+clic (outil Sélection) | insérer un point sur la courbe, sans la déformer |
+| `S`, `T`, `R`, `D`, `K` | revenir aux voies, tracer, relais, annoter, dessin de la falaise |
+| clic (pendant un tracé) | ajouter un point, du pied au sommet |
+| `Maj`+clic (voie choisie) | insérer un point sur la courbe, sans la déformer |
 | clic droit, `Suppr` | retirer le point survolé ou sélectionné |
 | `B` / `Maj`+`B` | relais oui/non sur le point / type de relais suivant |
 | `N` / `Maj`+`N` | type de nœud suivant / précédent (auto, lisse, symétrique, angle) |
@@ -617,15 +619,15 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 | `Alt`+glisser un nœud | déplacer ce nœud dans cette voie seulement |
 | `Alt`+clic sur un tracé | choisir cette voie |
 | `Ctrl`+clic, `Ctrl`+glisser, `Ctrl+A` | sélectionner plusieurs nœuds |
-| `Maj`+clic, `Maj`+glisser, `Ctrl+A` (outil Annoter) | choisir plusieurs annotations |
-| `Ctrl+D`, `Ctrl+C`, `Ctrl+V` (outil Annoter) | dupliquer, copier, coller des annotations (d'une photo à l'autre) |
-| flèches (outil Annoter) | décaler les annotations choisies d'un pixel (`Maj` : dix) |
+| `Maj`+clic, `Maj`+glisser, `Ctrl+A` (annotations) | choisir plusieurs annotations |
+| `Ctrl+D`, `Ctrl+C`, `Ctrl+V` (annotations) | dupliquer, copier, coller des annotations (d'une photo à l'autre) |
+| flèches (annotations) | décaler les annotations choisies d'un pixel (`Maj` : dix) |
 | `M` (maintenu) | sans aimant, le temps du geste |
 | `G` | cotation de la voie : position automatique |
 | numéro puis `Entrée` ; `↑` `↓` | aller à une voie ; voie précédente, suivante |
 | `/` | filtrer la liste des voies |
 | `Échap` | refermer, un cran à la fois : panneau d'outil ou Tout, fiche Infos, tracé en cours, outil, nœuds, voie, plein écran |
-| `Retour arrière` (outil Tracer) | retirer le dernier point posé |
+| `Retour arrière` (pendant un tracé) | retirer le dernier point posé |
 | molette ; glisser le fond | zoomer ; déplacer la vue (aussi `Espace`+glisser) |
 | `F`, `+`, `-` | ajuster, zoomer, dézoomer |
 | `E` | plein écran |

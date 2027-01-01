@@ -18,6 +18,24 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   image prête à envoyer : la photo avec le tracé (ou tous les tracés et la liste des voies), le nom, la cotation, l'adresse du
   topo, le crédit de la photo, et l'interdiction en cours s'il y en a une. Elle est dessinée sur l'appareil, rien n'est envoyé.
 
+### Modifié
+- Éditeur de secteur, simplifié : deux boutons au-dessus de la photo, **Nouvelle voie** et **+ Ajouter** (sentier, flèche,
+  texte, zone interdite, symboles, photo, voie sans tracé, voie voisine), au lieu des cinq outils. Les réglages d'une voie ou
+  d'un point n'apparaissent que lorsqu'ils sont choisis ; Aimant, Simplifier et les départs sont dans le menu ⋯ de la voie.
+  Sur téléphone, ces boutons sont sous le pouce, en tête de la liste.
+- Éditeur de secteur, téléphone : l'en-tête tient sur une ligne (retour aux secteurs, secteur affiché, annuler, ⋯) ; rétablir,
+  aperçu et publier sont dans ⋯. Une voie se trace **d'un trait du doigt**, du pied au sommet, ou point par point ; un second
+  trait la continue, deux doigts zooment. « Terminer » demande ensuite sa **cotation sur de grosses touches**, et son nom si
+  on le connaît. Le bouton **Fiche** ouvre l'essentiel (nom, cotation, longueur, description) ; le reste est replié dessous.
+- Éditeur de secteur : plus d'onglets à droite, la liste des voies seule. Infos, photos, mise en page du PDF, saisie rapide,
+  renumérotation et zones sont dans le menu ⋯ de l'en-tête. Le champ de recherche n'apparaît qu'à partir de neuf voies.
+- Éditeur de secteur : une annotation ajoutée, on revient aux voies ; la toucher n'ouvre que son réglage principal et
+  « Supprimer », le reste à la demande. Les raccourcis clavier ne changent pas.
+
+### Corrigé
+- Éditeur, dessin de la falaise au doigt : la fenêtre « Écrire un mot » pouvait perdre le curseur ou se refermer aussitôt.
+- Éditeur de secteur : prolonger une voie au-delà de son arrivée commune ramenait son tracé en arrière, sur ce point.
+
 ## [0.34.4] - 2026-12-31
 
 ### Corrigé

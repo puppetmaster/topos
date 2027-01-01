@@ -94,7 +94,7 @@ function openSimplify() {
   const slider = h('input', { type: 'range', id: 'f-simpl-tol', min: 0.5, max: 30, step: 0.5, value: S.simplifyTol || 3, 'aria-label': tr('Tolérance de simplification, en pixels de la photo'),
     oninput: () => { tool.preview = null; apply.disabled = true; val.textContent = fmt1(+slider.value) + ' px'; clearTimeout(tool.timer); tool.timer = setTimeout(run, 120); } });
   const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-simpl-apply', disabled: true, onclick: () => tool.apply() }, tr('Appliquer'));
-  const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-simplify', seq: 0, timer: 0, focus: slider, apply: () => {
+  const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-tracemore', seq: 0, timer: 0, focus: slider, apply: () => {
     const d = tool.res; if (S.tool !== tool || !d || d.points.length >= l.points.length || r.line !== l) return;
     pushHistory();
     l.points = d.points; l.nodes = d.nodes; l.belays = d.belays; // étiquette, cotation imposée, nom, sommet : inchangés
@@ -102,7 +102,7 @@ function openSimplify() {
     const n0 = tool.n0;
     closeTool(); S.selPt = null;
     renderAll(); toast(tr('Tracé simplifié : {0} → {1} points', n0, d.points.length));
-    const b = $('#f-simplify'); if (b) b.focus();
+    $(tool.opener).focus();
   } };
   tool.n0 = l.points.length;
   async function run() {
@@ -189,13 +189,13 @@ function openCommon() {
   const sel = h('select', { id: 'f-common-sel', 'aria-label': tr('Voie avec laquelle partager le départ'), onchange: () => compute(+sel.value) },
     h('option', { value: '' }, cands.length ? tr('Choisir une voie…') : tr('Aucune autre voie tracée sur cette photo')),
     cands.map(o => h('option', { value: o.id, disabled: o.line.points.length < 2 }, `${o.num} — ${o.name || tr('(sans nom)')}` + (o.line.points.length < 2 ? tr(' (tracé incomplet)') : ''))));
-  const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-common', seq: 0, timer: 0, focus: sel, apply: () => {
+  const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-tracemore', seq: 0, timer: 0, focus: sel, apply: () => {
     const c = tool.cand; if (S.tool !== tool || !c || r.line !== tool.line) return;
     pushHistory();
     Object.assign(r.line, { points: c.line.points, nodes: c.line.nodes, belays: c.line.belays, starts: c.line.starts, label: c.line.label });
     closeTool(); S.selPt = null;
     renderAll(); toast(tr('Départ commun appliqué'));
-    const b = $('#f-common'); if (b) b.focus();
+    $(tool.opener).focus();
   } };
   tool.line = r.line;
   async function compute(id) {

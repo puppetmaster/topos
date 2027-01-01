@@ -59,7 +59,7 @@ function setField(on) {
   el.fieldHead.hidden = el.fieldCard.hidden = !on;
   fieldKey = '';
   if (on) { el.fieldTitle.textContent = S.name; if (S.sel != null) deselect(); renderField(); }
-  placeTitle();
+  placeTitle(); placeToolbar(); applySheet();
   if (!on) phoneHome();
 }
 
@@ -111,22 +111,14 @@ function fieldStroke(d) {
 
 // un deuxième doigt arrive juste après le premier : c'est un zoom, pas un trait
 function fieldPinch() {
-  if (!S.field || !down || down.type !== 'free') return;
+  if (!down || down.type !== 'free') return;
   const far = Math.max(0, ...down.pts.map(p => Math.hypot((p[0] - down.pts[0][0]) * S.W, (p[1] - down.pts[0][1]) * S.H))) * S.view.s;
   if (far < FIELD_MIN) { freeCancel(); down = null; }
 }
 
 function fieldRouteCard(r) {
   if (r.ext) return [h('p', { class: 'fieldhint' }, tr('Voie d\'un secteur voisin : elle se règle dans son secteur.')), h('div', { class: 'fieldbtns' }, h('button', { class: 'btn primary', type: 'button', onclick: fieldNext }, tr('Voie suivante')))];
-  const pill = h('span', { class: 'pill', style: { background: routeBg(r), color: r.text } }, r.num || '?');
-  const name = h('input', { type: 'text', id: 'f-field-name', 'aria-label': tr('Nom de la voie'), placeholder: tr('Nom (peut attendre)'), autocomplete: 'off', enterkeyhint: 'done',
-    value: r.name === newRouteName() ? '' : r.name, oninput: ev => field(() => { r.name = ev.target.value.trim() || newRouteName(); }),
-    onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } } });
-  const paint = () => { pill.style.background = routeBg(r); pill.style.color = r.text; };
-  const grade = h('input', { type: 'text', id: 'f-field-grade', 'aria-label': tr('Cotation'), placeholder: tr('Cotation'), autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'done', value: r.grade,
-    oninput: async () => { await quickGrade(r, grade); paint(); grade.classList.toggle('bad', gradeState(r.grade) === 'bad'); },
-    onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } } });
-  grade.classList.toggle('bad', gradeState(r.grade) === 'bad');
+  const { pill, name, grade } = routeInputs(r, 'f-field-');
   return [
     h('div', { class: 'fieldroute' }, pill, name, grade),
     gradePad(grade),
@@ -135,6 +127,37 @@ function fieldRouteCard(r) {
       h('button', { class: 'btn danger icon', type: 'button', id: 'f-field-del', title: tr('Supprimer'), 'aria-label': tr('Supprimer'), onclick: async () => { await deleteRoute(); if (S.field && S.sel == null) fieldNext(); } }, svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })])),
       h('button', { class: 'btn primary grow1', type: 'button', id: 'f-field-next', onclick: fieldNext }, tr('Voie suivante')))];
 }
+// Numéro, nom et cotation d'une voie qu'on vient de tracer : carte du mode terrain, question de l'écran normal (renderAsk)
+function routeInputs(r, idp) {
+  const pill = h('span', { class: 'pill', style: { background: routeBg(r), color: r.text } }, r.num || '?');
+  const name = h('input', { type: 'text', id: idp + 'name', 'aria-label': tr('Nom de la voie'), placeholder: tr('Nom (peut attendre)'), autocomplete: 'off', enterkeyhint: 'done',
+    value: r.name === newRouteName() ? '' : r.name, oninput: ev => field(() => { r.name = ev.target.value.trim() || newRouteName(); }),
+    onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } } });
+  const paint = () => { pill.style.background = routeBg(r); pill.style.color = r.text; };
+  const grade = h('input', { type: 'text', id: idp + 'grade', 'aria-label': tr('Cotation'), placeholder: tr('Cotation'), autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'done', value: r.grade,
+    oninput: async () => { await quickGrade(r, grade); paint(); grade.classList.toggle('bad', gradeState(r.grade) === 'bad'); },
+    onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } } });
+  grade.classList.toggle('bad', gradeState(r.grade) === 'bad');
+  return { pill, name, grade };
+}
+
+// Téléphone, écran normal : le tracé d'une voie sans cotation vient d'être terminé (finishDraw). Sa cotation sur de grosses
+// touches, son nom si on le connaît, puis la voie suivante. S.ask : la voie dont on demande la cotation.
+function renderAsk(r) {
+  const old = el.form.querySelector('.askcard');
+  if (old && old.dataset.id === String(r.id) && old.contains(document.activeElement)) return; // saisie en cours
+  if (old && old.dataset.key === askKey(r)) return;
+  const { name, grade } = routeInputs(r, 'f-ask-'), sug = placeNum(r);
+  const card = h('div', { class: 'askcard', 'data-id': r.id }, h('h2', null, tr('Voie {0} tracée. Sa cotation ?', r.num)), grade, gradePad(grade),
+    h('label', null, tr('Nom, si vous le connaissez'), name),
+    sug ? h('button', { class: 'linkbtn', type: 'button', id: 'f-ask-num', onclick: () => takePlaceNum(r) }, tr('Numéroter {0} (à sa place)', sug.num)) : null,
+    h('div', { class: 'askbtns' }, h('button', { class: 'btn', type: 'button', id: 'f-ask-done', onclick: () => setSheet('ferme') }, tr('Terminé')),
+      h('button', { class: 'btn primary', type: 'button', id: 'f-ask-next', onclick: () => { S.ask = null; setMode('draw'); } }, tr('Voie suivante'))));
+  card.addEventListener('input', () => { card.dataset.key = askKey(r); }); // ses propres changements ne la refont pas
+  card.dataset.key = askKey(r);
+  el.sheetSlot.replaceChildren(); el.form.replaceChildren(card);
+}
+const askKey = r => [r.num, r.name, r.grade].join('|');
 
 // voies de la photo, et celles qu'il reste à tracer : les toucher les rouvre
 function fieldChips() {

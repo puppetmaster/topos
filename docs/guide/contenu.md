@@ -185,7 +185,7 @@ secteur ; sa fiche ne garde que son tracé, un lien vers son secteur et « Retir
 photo dans le PDF et la page web la nomment (« Voies voisines : M4 La fissure, 5c — Mur d'échauffement »), avec un lien
 sur la page web.
 
-L'abréviation d'un secteur se règle dans l'onglet Infos (4 caractères au plus) ; sans elle, c'est l'initiale de son nom.
+L'abréviation d'un secteur se règle dans « Infos du secteur », menu ⋯ (4 caractères au plus) ; sans elle, c'est l'initiale de son nom.
 
 ### Le nom le long du tracé
 
@@ -215,7 +215,7 @@ liste », amène à la fiche dans la liste.
 
 ## Mise en page d'un secteur dans le PDF
 
-Dans l'éditeur : onglet **PDF**. Un aperçu cliquable montre les vraies pages du secteur.
+Dans l'éditeur de secteur : menu ⋯ › **Mise en page du PDF**. Un aperçu cliquable montre les vraies pages du secteur.
 
 ### Disposition
 
@@ -293,7 +293,7 @@ foot:     { lat: 47.09934, lon: 4.77705 }   # pied de la falaise
 - **Page web** : une section **Accès**, repliée sur téléphone, avec une ligne par point : ses coordonnées (un toucher
   les copie), un bouton **Itinéraire** (OpenStreetMap) et un menu ⋯ (application de cartes du téléphone, Google Maps,
   voir sur la carte). Ce ne sont que des liens : rien n'est chargé depuis ces services.
-- **Départ d'un secteur** : le champ « Départ du secteur », dans l'onglet Infos du secteur (`foot: { lat, lon }`), ajoute cette
+- **Départ d'un secteur** : le champ « Départ du secteur », dans « Infos du secteur », menu ⋯ (`foot: { lat, lon }`), ajoute cette
   ligne à la page du secteur.
 - **Choisir un point** : « Choisir sur la carte… » garde le repère au centre. On glisse la carte dessous, ou on touche
   l'endroit voulu ; deux doigts, la molette ou les boutons + et − zooment.

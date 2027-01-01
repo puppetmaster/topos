@@ -451,7 +451,7 @@ function setFullscreen(on) {
   S.fs = on;
   el.editor.classList.toggle('sfs', on);
   if (!on) { setFsSide(false); setFsCard(false); }
-  renderFsBtn(); syncFsBar(); placeToolBox(); placeTitle();
+  renderFsBtn(); syncFsBar(); placeToolBox(); placeTitle(); placeToolbar(); applySheet();
   if (!on) phoneHome();
   const d = document, root = d.documentElement;
   if (on && !d.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});

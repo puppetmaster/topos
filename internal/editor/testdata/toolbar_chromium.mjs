@@ -26,7 +26,7 @@ let chrErr = '';
 chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 const portFile = path.join(profile, 'DevToolsActivePort');
 let port = 0;
-for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+for (let i = 0; i < 300 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
 if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 async function openTab(width = 1366, height = 768) {
@@ -82,8 +82,8 @@ try {
   await at(0.56, 0.9); await at(0.57, 0.65); await at(0.58, 0.4);
   await P.press('Escape', 0, 'Escape'); await sleep(500);
   ok('tracé terminé : actions contextuelles visibles', await P.ev(`!!document.querySelector('.toolbar > .ctxacts:not([hidden])')`));
-  const hit = await P.ev(`[...document.querySelectorAll('[role="tab"]')].map(t => { const b = t.getBoundingClientRect(); const e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return [t.id, !!e && (e === t || t.contains(e))]; })`);
-  ok('1280 : tous les onglets du panneau reçoivent le clic', hit.length >= 2 && hit.every(h => h[1]), JSON.stringify(hit));
+  const hit = await P.ev(`[...document.querySelectorAll('.detailhead button')].filter(t => t.offsetWidth).map(t => { const b = t.getBoundingClientRect(); const e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return [t.id, !!e && (e === t || t.contains(e))]; })`);
+  ok('1280 : tous les boutons en tête de la fiche reçoivent le clic', hit.length >= 2 && hit.every(h => h[1]), JSON.stringify(hit));
   const tb = await P.ev(`(()=>{const t=document.querySelector('.toolbar'), b=t.getBoundingClientRect(); return {right:b.right, kids:[...t.children].filter(c=>c.getClientRects().length).map(c=>c.getBoundingClientRect().right)};})()`);
   ok('1280 : rien de la barre ne dépasse son bord droit', tb.kids.every(r => r <= tb.right + 1), JSON.stringify(tb));
   // chaque bouton de la voie choisie est en vue en entier (ni rogné ni poussé dehors), sommet choisi (le cas le plus large)
@@ -95,7 +95,7 @@ try {
     ok(w + ' : tous les boutons de la barre de la voie sont en vue', c === '' && await P.ev(`!document.querySelector('#f-extend').hidden && !!document.querySelector('#f-tracemore').offsetWidth`), c);
   }
   await P.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(200);
-  await P.ev(`document.querySelector('[role="tab"]:not([aria-selected="true"])').click()`); await sleep(200);
+  await P.ev(`${E}.showTab('infos')`); await sleep(200);
   // message « Non enregistré » : le fil d'Ariane garde sa largeur
   const crumbs = () => P.ev(`(()=>{const c=document.querySelector('.apphead > .crumbs'); return c ? c.getBoundingClientRect().width : -1;})()`);
   const w0 = await crumbs();

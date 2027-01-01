@@ -45,7 +45,7 @@ let chrErr = '';
 chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 const portFile = path.join(profile, 'DevToolsActivePort');
 let port = 0;
-for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+for (let i = 0; i < 300 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
 if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();

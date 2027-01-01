@@ -663,14 +663,14 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   intermédiaires de Casteljau). Voisin auto → lisse avec l'autre poignée figée ; symétrique → lisse ; angle reste angle.
   Écart mesuré avec la courbe d'origine < 1e-4 en normalisé. Loin de la courbe : insertion sur le segment de polyligne.
 - Voie choisie dans la barre d'outils (`syncCtxBar`, `sector-handles.js`) : une seule barre au-dessus de la photo,
-  dans les deux modes, rien sur la photo. Après les outils, `.ctxroute` (pastille, nom, cotation ; pastille seule sous
-  600 px) ; les actions de l'outil (`.toolextra`) ; à droite `.ctxacts` (`#f-ctxbar`, outil Sélection seulement, sans
-  panneau d'outil ni calage) : « Prolonger », le type des nœuds (`#f-nodetype`, un menu qui montre le type actuel),
-  « Retirer », et le menu « Tracé » (`#f-ctxmore`, `ctxMoreItems` : Simplifier…, Départ commun…, aimant, positions,
-  effacer) ; puis le nœud partagé (`.sharedgrp`). Avec des actions, la barre reste sur une ligne (`:has`) : le nom
-  s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est au bout de la barre d'outils, sur une ligne (texte entier en infobulle). Les outils du tracé de la voie sélectionnée suivent dans la barre (`el.traceGrp`, tous les outils ; état : `syncBelayBox`) : menu Relais (`relayMenuItems`, un groupe par relais avec ses types), Simplifier, Départ commun, Autre départ en icônes (`runTraceItem` : une action indisponible dit pourquoi), puis un ⋯ avec le reste de `traceItems`. La fiche de la voie tient sur une page : ses données, puis les cartes « Départ », « Grande voie » et « Sur la photo » ; le menu ⋯ de la voie (`routeMenuItems`) ne garde que la liste et Supprimer.
-  Une seule famille de boutons dans la barre (fin d'`edit.css`) : outils en groupe segmenté, seul l'outil actif en
-  couleur ; le reste sans cadre, même hauteur ; « Terminer » seul bouton plein ; enfoncé ou menu ouvert : teinte légère.
+  dans les deux modes, rien sur la photo ; sur téléphone, `placeToolbar` la met en tête de la feuille. `syncToolbar`
+  (`sector-tools.js`) décide de ce qui se voit : au repos `#f-new` et `#f-add` (`addItems`) ; une voie choisie, `.ctxroute`
+  et `el.traceGrp` ; un mode en cours, ses actions (`.toolextra`) et sa sortie (`#f-exit`). `.ctxacts` (`#f-ctxbar`, mode
+  `select` seulement, sans panneau d'outil ni calage) : « Prolonger », le type des nœuds (`#f-nodetype`, un menu qui montre le type actuel),
+  « Retirer » ; puis le nœud partagé (`.sharedgrp`). Avec des actions, la barre reste sur une ligne (`:has`) : le nom
+  s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est au bout de la barre d'outils, sur une ligne (texte entier en infobulle). Les outils du tracé de la voie sélectionnée suivent dans la barre (`el.traceGrp`, mode `select` ; état : `syncBelayBox`) : menu Relais (`relayMenuItems`, un groupe par relais avec ses types), puis un ⋯ (`barItems` : aimant, simplifier, départs, positions, effacer). La fiche de la voie tient sur une page : ses données, puis les cartes « Départ », « Grande voie » et « Sur la photo » ; le menu ⋯ de la voie (`routeMenuItems`) ne garde que la liste et Supprimer.
+  Une seule famille de boutons dans la barre (fin d'`edit.css`) : un seul bouton plein à la fois (« Nouvelle voie » au
+  repos, « Terminer » pendant un tracé) ; le reste sans cadre, même hauteur ; enfoncé ou menu ouvert : teinte légère.
   Ctrl+Z dans `#f-name` pas encore modifié (`!S.typing`, le curseur y est posé à la fin d'un tracé) : annulation de
   l'éditeur.
 
@@ -750,6 +750,11 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   (`freeStart`) ; un second doigt posé avant 32 px de trait en fait un zoom (`fieldPinch`). Sur petit écran tactile
   (`fieldFit`), `toggleFullscreen` l'ouvre à la place du plein écran, sauf si « Tous les outils » a servi en dernier
   (`fieldPref`, localStorage).
+- **Téléphone, écran normal** : le doigt trace aussi par `freeStart` (l'outil Tracer seulement) ; un trait qui continue une voie
+  part du bout le plus proche, quel que soit son sens. `finishDraw` pose `S.ask` quand la voie n'a pas de cotation :
+  `renderForm` rend alors `renderAsk` à la place de la fiche, et fermer la feuille efface la question. L'en-tête du secteur
+  (`.secbar`, `appHeader`) cache ce que le menu ⋯ reprend. Annotations : `S.annotPlace` (une pose demandée par « Ajouter ») et
+  `S.annotOne` (une annotation touchée : `C.card` au lieu du panneau) ramènent aux voies par `annotAfter`.
 - **Photos couchées** (`imgproc.Upright`, à l'envoi) : une orientation EXIF est appliquée aux pixels, car ni le PDF ni les
   images réduites du site ne la lisent. Les photos déjà dans un topo ne sont pas touchées : leurs tracés suivent leurs pixels.
 - **Séance de tracé** (`S.drawMark`, `squashDraw`, `sector-tools.js`) : à la sortie de l'outil Tracer, les étapes
@@ -856,7 +861,7 @@ Au plus 500 annotations par image (`MaxAnnotations`).
   (`photos[].annotations`) ou le panorama (`panorama.annotations`, absent = inchangé) dans les enregistrements existants.
   Le contrôleur tient une sélection multiple (`C.sels`, la dernière est la principale `C.sel`) ; `C.toolbar()` donne
   la barre (types, réglage du prochain objet), `C.panel()` la liste (ordre, masquer `_hid` le temps de la séance,
-  verrouiller `locked`) et les réglages de la sélection : onglet « Annotations » du secteur, colonne de la boîte du
+  verrouiller `locked`) et les réglages de la sélection : panneau « Annotations » du secteur, colonne de la boîte du
   panorama. Presse-papiers (`Ctrl+C` / `Ctrl+V`) dans `localStorage` (`croquis-annot-clip`), d'une photo à l'autre.
   Aimant (10 px d'écran) sur les sommets des autres annotations et, au secteur, les nœuds des voies (`o.snapPts`).
 
@@ -1534,8 +1539,9 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   (classes `c1`…`c4`, `.appbar` dans `edit.css`) ; `statusEl()`/`setStatus()` l'indicateur d'état ; `kebab()` le menu ⋯ ;
   `toggleHelp()` l'aide, commune à toutes les pages (`HELP_COMMON`, complétée par `HELP_SECTOR` sur un secteur). Les
   pages à défilement utilisent `.shell` > `.pagescroll` > `.pagewrap` (largeur maximale commune, 88 rem). Éditeur de secteur :
-  barre sous la photo (`.stagebar`), colonne de droite en onglets ARIA (`showTab`, `TABS`), onglet Voies = liste
-  filtrable (`visibleRoutes`) ou fiche (`syncRoutesView`). Jetons d'espacement `--s1…--s6`, rayons `--r-sm/--r/--radius`,
+  barre sous la photo (`.stagebar`), colonne de droite sans onglets : un panneau à la fois (`showTab`, `openPanel`, `PANELS`, titre et
+  « ‹ Retour » : `panelHead`), ouvert par le menu ⋯ de l'en-tête (`sectorItems`) ; panneau Voies = liste
+  filtrable (`visibleRoutes`, champ à partir de `FILTER_MIN` voies) ou fiche (`syncRoutesView`). Jetons d'espacement `--s1…--s6`, rayons `--r-sm/--r/--radius`,
   hauteurs `--ctl-h`; couleurs de texte sur fond d'alerte `--on-danger/--on-warn` (contraste vérifié clair et sombre).
 - *Navigation* : `NAV` (Topos | Sites), `PAGES`, `crumbBar` et `tabBar` dans `common.js`. Une page = une fonction dans `PAGES[...]` appelée
   par `main()` selon l'adresse (préfixe `_` réservé : jamais un identifiant).
@@ -1654,10 +1660,10 @@ Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers 
   dernier point = Terminer). En `select`, `Maj`+clic insère (`insertOnCurve` / segment le plus proche). Un tracé à un seul
   point est « en cours » : retiré en quittant `draw`, et jamais envoyé au serveur (voir `snapshot`). Fiche : `renderForm`
   en deux parties : données de la voie dans la fiche, rendu sur la photo dans « Sur la photo » (`#f-onphoto`, `S.onphoto` /
-  `pref('onphoto')`, présent seulement avec un tracé ; son contenu n'est construit qu'à l'ouverture). Onglets `infos`
+  `pref('onphoto')`, présent seulement avec un tracé ; son contenu n'est construit qu'à l'ouverture). Panneaux `infos`
   (`#tp-infos` : données du secteur, lien vers la page du site pour gérer les secteurs) et `pdf` (`#tp-pdf` : aperçu,
   mise en page, illustrations) ; photos, affichage et image de référence dans le panneau `#f-photos-panel`, par-dessus
-  la photo, ouvert par `#f-photos` de la barre du bas (`showPhotos`, `showTab('photos' | 'ref')` ; Échap le ferme via
+  la photo, ouvert par le menu ⋯ de l'en-tête, ou par `#f-photos` en plein écran (`showPhotos`, `showTab('photos' | 'ref')` ; Échap le ferme via
   `stepBack`). Ce panneau porte la classe `side` pour les styles des champs : la mise en page de la colonne vise `#f-side`. Page d'un site : `first_untraced` (`/api/topo`, numéro de la première voie sans tracé) alimente « Tracer (k) ». Menus : `kebab(label, items, {text, id})`
   (positionnés en `fixed`, éléments cochables, icônes).
 - **Moteur d'enregistrement** (`Autosave.create({ snapshot, saved, send, onState, onConflict, readOnly })`). La page fournit
