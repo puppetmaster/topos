@@ -1,5 +1,5 @@
-/* partage.js — image à partager d'une voie ou d'une photo de secteur : la photo, les tracés et une légende, dessinés par
-   le navigateur (rien n'est envoyé). Tout vient de la page : tracés, pastilles, relais, noms, cotations, interdictions. */
+/* partage.js — image à partager d'une voie ou d'une photo de secteur : la photo, les tracés et la fiche de la voie
+   comme dans la liste, dessinés par le navigateur (rien n'est envoyé). Tout vient de la page : tracés, fiches, couleurs, polices. */
 (function () {
   'use strict';
   /** @type {(s: string, r?: any) => any} */
@@ -8,51 +8,70 @@
   var conf = $('[data-share-image]');
   if (!conf || !window.HTMLCanvasElement || !HTMLCanvasElement.prototype.toBlob || !window.HTMLDialogElement) return;
 
-  var W = 1080, H = 1350, PAD = 48, DARK = '#201c18', LIGHT = '#fbf7ee', SOFT = '#cfc8b8', ALERT = '#c2261b';
-  var LISTED = 26; // au-delà, la liste des voies serait illisible : la photo prend la place
+  var W = 1080, H = 1350, TALL = 1920, PAD = 48, MELT = 200;
+  var LISTED = 90; // au-delà, la liste des voies serait illisible : la photo seule
   var L = conf.dataset;
   var css = function (el, name) { return getComputedStyle(el).getPropertyValue(name).trim(); };
   var text = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
 
   // ----- ce que la page sait -----
   var inkOf = function (el) { return css(el, '--c') || '#111'; };
-  // cotation d'une voie : ses deux moitiés quand elle hésite entre deux niveaux (« 5c/6a »)
+  // cotation d'une voie : ses deux moitiés quand elle hésite entre deux niveaux (« 6c+/7a »)
   function gradeOf(li) {
-    var g = $('.grade', li);
+    var g = $('.grade', li), hi = g && $('span', g);
     if (!g) return null;
-    return { text: text(g), c: inkOf(g), t: css(g, '--t') || '#fff' };
+    var all = text(g), end = text(hi), c = inkOf(g), t = css(g, '--t') || '#fff', color = getComputedStyle(g).color;
+    return { text: all, lo: all.slice(0, all.length - end.length), hi: end, c: c, t: t, c2: hi ? css(g, '--c2') : '', t2: hi ? css(g, '--t2') || t : t,
+      ink: color, ink2: hi ? getComputedStyle(hi).color : color };
   }
   function routeOf(li) {
-    return { id: li.dataset.route, num: text($('.route-num', li)), name: text($('.route-name', li)), grade: gradeOf(li),
-      meta: text($('.route-meta', li)), warn: text($('.route-warn', li)), closed: text($('.closed-tag', li)) };
+    return { id: li.dataset.route, num: text($('.route-num', li)), name: text($('.route-name', li)), grade: gradeOf(li), c: inkOf(li), c2: css(li, '--c2'), t: css(li, '--t') || '#fff',
+      desc: text($('.route-desc', li)), meta: text($('.route-meta', li)), opener: text($('.route-opener', li)), warn: text($('.route-warn', li)), closed: text($('.closed-tag', li)) };
   }
   var routeLi = function (id) { return $$('.route').filter(function (li) { return li.dataset.route === id; })[0]; };
   // interdictions et avertissements du secteur, tels qu'affichés en tête de page
   var banner = $$('.sector > main .warning li, main > .warning li').map(text);
 
-  // photo affichée (ou dessin 1955, si c'est la vue choisie) : tracés, pastilles et relais, en fraction de l'image
+  // photo affichée (ou dessin 1955, si c'est la vue choisie) : tracés, pieds des voies, pastilles et relais, en fraction de l'image
   function readPhoto(wrap) {
     var svg = $('svg.overlay', wrap), vb = svg.viewBox.baseVal, pos = function (el) {
       return { id: el.dataset.route, x: parseFloat(el.style.left) / 100, y: parseFloat(el.style.top) / 100, c: inkOf(el), text: text(el) };
     };
-    var lines = [];
+    var lines = [], feet = {}, ways = {};
     $$('.line[data-route]', svg).forEach(function (g) {
       $$('path.stroke', g).forEach(function (p) {
-        var b = p.getBBox();
-        lines.push({ id: g.dataset.route, d: p.getAttribute('d'), c: inkOf(p), halo: css(g, '--h') || '#fff',
+        var b = p.getBBox(), id = g.dataset.route;
+        // pied : le bout le plus bas du tracé
+        [0, p.getTotalLength()].forEach(function (at) {
+          var q = p.getPointAtLength(at), y = q.y / vb.height;
+          if (!feet[id] || y > feet[id].y) feet[id] = { x: q.x / vb.width, y: y };
+        });
+        // points du tracé, régulièrement espacés : où il s'écarte des autres (branches)
+        for (var i = 0, n = 48, all = ways[id] = ways[id] || []; i <= n; i++) {
+          var w = p.getPointAtLength(p.getTotalLength() * i / n);
+          all.push({ x: w.x / vb.width, y: w.y / vb.height });
+        }
+        lines.push({ id: id, d: p.getAttribute('d'), c: inkOf(p), halo: css(g, '--h') || '#fff',
           dash: getComputedStyle(p).strokeDasharray !== 'none',
           box: [b.x / vb.width, b.y / vb.height, (b.x + b.width) / vb.width, (b.y + b.height) / vb.height] });
       });
     });
-    var fig = wrap.closest('figure');
-    return { img: $('img', wrap), vbw: vb.width, vbh: vb.height, lines: lines, badges: $$('.badge[data-route]:not(.recall)', wrap).map(pos),
+    var fig = wrap.closest('figure'), names = $$('.zone-name', wrap);
+    // vue d'ensemble : la place de chaque sous-secteur, de gauche à droite
+    var zones = $$('.zone', wrap).map(function (z, i) {
+      var x = parseFloat(z.style.left) / 100;
+      return { name: names[i] ? text(names[i].firstChild) : '', part: names[i] ? names[i].getAttribute('href').slice(1) : '', x0: x, x1: x + parseFloat(z.style.width) / 100 };
+    }).sort(function (a, b) { return a.x0 - b.x0; });
+    return { zones: zones, span: null, img: $('img', wrap), vbw: vb.width, vbh: vb.height, lines: lines, feet: feet, ways: ways, badges: $$('.badge[data-route]:not(.recall)', wrap).map(pos),
       relays: $$('.relay[data-route]', wrap).map(pos), credit: fig ? fig.dataset.credit || '' : '' };
   }
   var visible = function (wrap) { return !wrap.hidden && wrap.offsetWidth > 0; };
-  function wrapOf(id) {
-    return $$('.photo-wrap').filter(function (w) {
-      return visible(w) && $$('.line[data-route]', w).some(function (g) { return g.dataset.route === id; });
-    })[0];
+  // photo d'une voie (li : sa fiche) : celle de son sous-secteur, plus proche, avant la vue d'ensemble
+  function wrapOf(li) {
+    var all = $$('.photo-wrap').filter(function (w) {
+      return visible(w) && $$('.line[data-route]', w).some(function (g) { return g.dataset.route === li.dataset.route; });
+    }), part = li.closest('.part');
+    return all.filter(function (w) { return part && part.contains(w); })[0] || all.filter(function (w) { return !w.closest('.sector-overview'); })[0] || all[0];
   }
 
   // la plus petite image du jeu assez grande pour la carte (sinon la plus grande)
@@ -75,11 +94,11 @@
     });
   }
 
-  // cadre (pixels de l'image) qui montre box, au rapport ar ; il ne sort de l'image que si elle est trop petite pour lui
+  // cadre (pixels de l'image) qui montre box, au rapport ar ; il ne sort de l'image que si box n'y tient pas autrement
   function frame(box, iw, ih, ar, margin, least) {
     var x0 = box[0] * iw, y0 = box[1] * ih, x1 = box[2] * iw, y1 = box[3] * ih;
     var h = Math.max((y1 - y0) * (1 + 2 * margin), (x1 - x0) * (1 + 2 * margin) / ar, least * ih);
-    h = Math.min(h, Math.max(ih, iw / ar));
+    h = Math.min(h, Math.max(Math.min(ih, iw / ar), (y1 - y0) * 1.06, (x1 - x0) * 1.06 / ar));
     var w = h * ar, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     var fit = function (c, size, max) { return size >= max ? (max - size) / 2 : Math.max(0, Math.min(max - size, c - size / 2)); };
     return { x: fit(cx, w, iw), y: fit(cy, h, ih), w: w, h: h };
@@ -108,31 +127,174 @@
     while (s && ctx.measureText(s + '…').width > width) s = s.slice(0, -1);
     return s.trim() + '…';
   }
-  // cotation dans sa couleur ; x : bord droit
-  function pill(ctx, g, x, y, size) {
-    font(ctx, 'title', size);
-    var w = ctx.measureText(g.text).width + size * .7, h = size * 1.35;
-    ctx.fillStyle = g.c; ctx.fillRect(x - w, y - h / 2, w, h);
-    ctx.fillStyle = g.t; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(g.text, x - w / 2, y + size * .06);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    return w;
-  }
   function framed(im, p, only, h) {
     var mine = p.lines.filter(function (l) { return !only || l.id === only; });
-    return frame(union(mine.map(function (l) { return l.box; })), im.naturalWidth, im.naturalHeight, W / h, only ? .1 : .07, only ? .4 : .3);
+    var b = union(mine.map(function (l) { return l.box; }));
+    if (p.span) { // bande d'une vue d'ensemble : toute sa largeur
+      var bw = (p.span[1] - p.span[0]) * im.naturalWidth, bh = bw * h / W, room = im.naturalHeight - bh;
+      return { x: p.span[0] * im.naturalWidth, y: room <= 0 ? room / 2 : Math.max(0, Math.min(room, (b[1] + b[3]) / 2 * im.naturalHeight - bh / 2)), w: bw, h: bh };
+    }
+    b[3] = Math.min(1, b[3] + (b[3] - b[1]) * (only ? .22 : .16)); // de la place au pied, pour le sentier et le fondu
+    return frame(b, im.naturalWidth, im.naturalHeight, W / h, only ? .08 : .07, only ? .4 : .3);
   }
   // hauteur (pixels de la carte) que la photo remplit vraiment dans un cadre haut de h
   function wide(im, p, only, h) {
     var f = framed(im, p, only, h);
     return Math.floor(Math.min(f.h, im.naturalHeight) * W / f.w);
   }
-  function drawPhoto(ctx, im, p, only, h) {
+  // vue d'ensemble : ses sous-secteurs côte à côte, sur une bande, ou deux quand le panorama est trop étiré pour la carte
+  // (null : pas de sous-secteurs côte à côte). Chaque bande a ses voies et leur sous-secteur (zone).
+  function strips(im, p) {
+    var zs = p.zones, n = zs.length;
+    if (!n || zs.some(function (z, i) { return i && zs[i - 1].x1 - z.x0 > .3 * Math.min(z.x1 - z.x0, zs[i - 1].x1 - zs[i - 1].x0); })) return null;
+    var home = {};
+    p.badges.forEach(function (b) {
+      var parts = $$('.part').filter(function (s) { return $$('.route', s).some(function (li) { return li.dataset.route === b.id; }); }).map(function (s) { return s.id; });
+      var away = function (z) { return Math.max(z.x0 - b.x, b.x - z.x1, 0) + (parts.indexOf(z.part) < 0 ? 2 : 0); };
+      home[b.id] = zs.reduce(function (best, z, i) { return away(z) < away(zs[best]) ? i : best; }, 0);
+    });
+    var tall = function (x0, x1) { return im.naturalHeight * W / ((x1 - x0) * im.naturalWidth); };
+    var cut = 0, at = 1, best = 620;
+    if (tall(0, 1) < 250) for (var i = 1; i < n; i++) {
+      var x = (zs[i - 1].x1 + zs[i].x0) / 2, high = Math.max(tall(0, x), tall(x, 1));
+      if (high < best) { best = high; cut = i; at = x; }
+    }
+    return (cut ? [[0, cut, 0, at], [cut, n, at, 1]] : [[0, n, 0, 1]]).map(function (c) {
+      var mine = function (o) { return home[o.id] >= c[0] && home[o.id] < c[1]; };
+      var q = Object.assign({}, p, { span: [c[2], c[3]], lines: p.lines.filter(mine), badges: p.badges.filter(mine), relays: p.relays.filter(mine), home: home });
+      var b = union(q.lines.map(function (l) { return l.box; })), full = tall(c[2], c[3]);
+      return { p: q, h: Math.round(Math.min(full, Math.max(560, (b[3] - b[1]) * full * 1.2))) };
+    }).filter(function (o) { return o.p.badges.length; });
+  }
+  // sous-secteurs, sous la rangée de numéros : une accolade sous les leurs (spans), puis leur nom
+  function zoneNames(ctx, p, spans, y, fg, muted) {
+    var keys = Object.keys(spans).map(Number).sort(function (a, b) { return a - b; });
+    ctx.save(); ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = 'round';
+    keys.forEach(function (k, i) {
+      var s = spans[k], a = s[0] + 5, b = s[1] - 5, mid = (a + b) / 2, size = 36;
+      ctx.strokeStyle = muted; ctx.globalAlpha = .6;
+      ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(a, y + 8); ctx.lineTo(b, y + 8); ctx.lineTo(b, y); ctx.stroke();
+      ctx.globalAlpha = 1;
+      // le nom peut dépasser son accolade, jusqu'à mi-chemin des voisines
+      var left = i ? (spans[keys[i - 1]][1] + s[0]) / 2 : 20, right = i < keys.length - 1 ? (s[1] + spans[keys[i + 1]][0]) / 2 : W - 20;
+      var room = 2 * Math.min(mid - left, right - mid) - 12, name = p.zones[k].name;
+      font(ctx, 'title', size);
+      while (size > 22 && ctx.measureText(name).width > room) font(ctx, 'title', --size);
+      ctx.fillStyle = fg; ctx.fillText(cut(ctx, name, room), mid, y + 48);
+    });
+    ctx.restore();
+  }
+  var fineness = function (p) { return Math.max(3.4, Math.min(5.5, 22 / Math.sqrt(p.badges.length || 1))); };
+  // voies qui partent du même pied, ou d'une autre voie : leur numéro s'écrit sur leur propre branche, à l'endroit le plus
+  // bas où elle est bien à l'écart des autres tracés ; renvoie { id : ce point }
+  function branches(p, to) {
+    var ids = p.badges.map(function (b) { return b.id; }).filter(function (id, i, all) { return p.ways[id] && all.indexOf(id) === i; });
+    var ways = {}, out = {}, put = [], apart = {};
+    p.badges.forEach(function (b) { apart[b.id] = 24 + 6 * b.text.length; });
+    ids.forEach(function (id) { ways[id] = p.ways[id].map(to); });
+    var gap = function (q, way) { return way.reduce(function (m, o) { return Math.min(m, Math.hypot(o.x - q.x, o.y - q.y)); }, 1e9); };
+    var tied = function (a, b) { return Math.min(gap(to(p.feet[a]), ways[b]), gap(to(p.feet[b]), ways[a])) < 12; };
+    ids.forEach(function (id) {
+      if (!ids.some(function (o) { return o !== id && tied(id, o); })) return;
+      var best = null, score = -1;
+      ways[id].forEach(function (q) {
+        if (gap(q, put) < apart[id]) return; // pas sur un autre numéro
+        var room = Math.min(34, ids.reduce(function (m, o) { return o === id ? m : Math.min(m, gap(q, ways[o])); }, 1e9));
+        if (room > score + .01 || (room > score - .01 && q.y > best.y)) { score = room; best = q; }
+      });
+      if (score >= 12) { put.push(best); out[id] = best; } // trop serré (vue d'ensemble) : la rangée seule
+    });
+    return out;
+  }
+  // toutes les voies : leurs numéros en rangée sous la falaise, chacun relié au pied de sa voie par un fil de sa couleur ;
+  // une voie qui part en pleine paroi garde le sien à côté d'elle. to(point) : sa place sur la carte ; y : milieu de la rangée
+  function numbers(ctx, p, to, y, fg) {
+    var size = 27, gap = 13, edge = 26, fine = fineness(p), full = p.span && Object.keys(p.home).length > 40, own = full ? {} : branches(p, to); // full : vue d'ensemble chargée, la rangée seule
+    var side = function (o) { return own[o.b.id] ? own[o.b.id].x : o.x; };
+    var all = p.badges.map(function (b, i) { var q = to(b); return { b: b, x: q.x, y: q.y, w: 0, rank: i, pack: 0, zone: p.span ? p.home[b.id] : 0 }; }), spans = {};
+    var low = function (o) { return full || all.every(function (n) { return Math.abs(n.x - o.x) > W * .14 || n.y - o.y < H * .07; }); };
+    var row = all.filter(low).sort(function (a, b) { return a.zone - b.zone || a.x - b.x; }), up = all.filter(function (o) { return row.indexOf(o) < 0; });
+    // en pleine paroi, un numéro qui en toucherait un autre descend dans la rangée
+    var taken = Object.keys(own).map(function (id) { return own[id]; });
+    up = up.filter(function (o) {
+      if (own[o.b.id]) return true;
+      if (taken.some(function (q) { return Math.abs(q.x - o.x) < 34 && Math.abs(q.y - o.y) < 24; })) { row.push(o); return false; }
+      taken.push(o);
+      return true;
+    });
+    row.sort(function (a, b) { return a.zone - b.zone || a.x - b.x; });
+    // départs presque au même endroit : l'ordre de leurs branches, de gauche à droite
+    row.forEach(function (o, i) { o.pack = i && o.zone === row[i - 1].zone && o.x - row[i - 1].x < 16 ? row[i - 1].pack : i; });
+    row.sort(function (a, b) { return a.pack - b.pack || side(a) - side(b) || a.rank - b.rank; });
+    var total = function () {
+      font(ctx, 'body', size, 700);
+      return row.reduce(function (t, o) { o.w = ctx.measureText(o.b.text).width + gap; return t + o.w; }, 0);
+    };
+    while (total() > W - 2 * edge && size > 11) { size--; gap = Math.max(7, gap - 1); }
+    // chacun sous son pied ; ceux qui se touchent forment un groupe, centré sur leurs pieds
+    var groups = [];
+    row.forEach(function (o) {
+      var g = { list: [o], w: o.w, mid: o.x, x: 0 }, last;
+      var place = function (k) { k.x = Math.max(edge, Math.min(W - edge - k.w, k.mid - k.w / 2)); };
+      place(g);
+      while ((last = groups[groups.length - 1]) && last.x + last.w > g.x) {
+        groups.pop();
+        g = { list: last.list.concat(g.list), w: last.w + g.w, mid: 0, x: 0 };
+        g.mid = g.list.reduce(function (t, q) { return t + q.x; }, 0) / g.list.length;
+        place(g);
+      }
+      groups.push(g);
+    });
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = ctx.lineCap = 'round';
+    groups.forEach(function (g) {
+      var x = g.x;
+      g.list.forEach(function (o) {
+        var cx = x + o.w / 2, f = to(p.feet[o.b.id] || o.b), end = y - size * .78, d = Math.max(10, (end - f.y) * .55);
+        var had = spans[o.zone] || [x, x];
+        spans[o.zone] = [Math.min(had[0], x), Math.max(had[1], x + o.w)];
+        x += o.w;
+        ctx.strokeStyle = o.b.c; ctx.lineWidth = Math.max(2, fine * .5);
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.bezierCurveTo(f.x, f.y + d, cx, end - d, cx, end); ctx.stroke();
+        ctx.fillStyle = fg; ctx.fillText(o.b.text, cx, y);
+      });
+    });
+    font(ctx, 'body', Math.min(size, 21), 700);
+    all.forEach(function (o) {
+      var at = own[o.b.id] || (up.indexOf(o) < 0 ? null : o);
+      if (!at) return;
+      var w = ctx.measureText(o.b.text).width / 2 + 6, x = Math.max(w, Math.min(W - w, at.x));
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.strokeText(o.b.text, x, at.y);
+      ctx.fillStyle = '#111'; ctx.fillText(o.b.text, x, at.y);
+    });
+    ctx.restore();
+    return spans; // place prise par les numéros de chaque sous-secteur
+  }
+  // bas de la photo (h : sa hauteur) fondu dans le papier : de plus en plus flou, puis de plus en plus clair, sur `band` pixels
+  function melt(ctx, h, band, paper) {
+    var cv = ctx.canvas, top = ctx.getTransform().f + h - band, soft = document.createElement('canvas'), small = document.createElement('canvas');
+    var s = soft.getContext('2d'), t = small.getContext('2d');
+    soft.width = W; soft.height = band;
+    // flou par réduction puis agrandissement : le filtre « blur » du canevas manque à certains navigateurs
+    small.width = Math.round(W / 18); small.height = Math.round(band / 18);
+    t.imageSmoothingQuality = 'high'; t.drawImage(cv, 0, top, W, band, 0, 0, small.width, small.height);
+    s.imageSmoothingQuality = 'high'; s.drawImage(small, 0, 0, W, band);
+    var veil = s.createLinearGradient(0, 0, 0, band);
+    veil.addColorStop(0, 'rgba(0,0,0,0)'); veil.addColorStop(.7, '#000');
+    s.globalCompositeOperation = 'destination-in'; s.fillStyle = veil; s.fillRect(0, 0, W, band);
+    ctx.drawImage(soft, 0, h - band);
+    // papier : un voile opaque en bas, percé en dégradé vers le haut
+    s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, W, band); s.fillStyle = paper; s.fillRect(0, 0, W, band);
+    veil = s.createLinearGradient(0, 0, 0, band);
+    [0, .02, .1, .26, .5, .74, .9, .98, 1].forEach(function (a, i) { veil.addColorStop(.3 + i * .085, 'rgba(0,0,0,' + a + ')'); });
+    s.globalCompositeOperation = 'destination-in'; s.fillStyle = veil; s.fillRect(0, 0, W, band);
+    ctx.drawImage(soft, 0, h - band);
+  }
+  function drawPhoto(ctx, im, p, only, h, paper) {
     var mine = p.lines.filter(function (l) { return !only || l.id === only; }), f = framed(im, p, only, h);
     var k = W / f.w, X = function (v) { return (v * im.naturalWidth - f.x) * k; }, Y = function (v) { return (v * im.naturalHeight - f.y) * k; };
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, h); ctx.clip();
-    ctx.fillStyle = DARK; ctx.fillRect(0, 0, W, h);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(im, X(0), Y(0), im.naturalWidth * k, im.naturalHeight * k);
     var sx = im.naturalWidth * k / p.vbw, sy = im.naturalHeight * k / p.vbh;
@@ -149,24 +311,16 @@
       p.lines.forEach(function (l) { if (l.id !== only) trace(l, 3.5); });
       ctx.globalAlpha = 1;
     }
-    mine.forEach(function (l) { trace(l, only ? 9 : 5.5); });
+    ctx.setLineDash([]);
+    melt(ctx, h, only ? MELT : Math.round(Math.min(MELT * .6, h * .4)), paper);
+    var fine = only ? 9 : fineness(p); // tracés plus fins quand ils sont nombreux
+    mine.forEach(function (l) { trace(l, fine); });
     ctx.setLineDash([]);
     p.relays.forEach(function (r) {
       if (only && r.id !== only) return;
-      ctx.beginPath(); ctx.arc(X(r.x), Y(r.y), only ? 14 : 8, 0, 7);
+      ctx.beginPath(); ctx.arc(X(r.x), Y(r.y), fine * 1.5, 0, 7);
       var li = mine.filter(function (l) { return l.id === r.id; })[0];
-      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = only ? 7 : 4; ctx.strokeStyle = li ? li.c : '#111'; ctx.stroke();
-    });
-    var r = only ? 32 : 19;
-    p.badges.forEach(function (b) {
-      if (only && b.id !== only) return;
-      // une pastille près du bord reste entière
-      var x = Math.max(r + 6, Math.min(W - r - 6, X(b.x))), y = Math.max(r + 6, Math.min(h - r - 6, Y(b.y)));
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
-      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = r * .22; ctx.strokeStyle = b.c; ctx.stroke();
-      font(ctx, 'title', b.text.length > 2 ? r * .85 : r * 1.1);
-      ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.text, x, y + r * .08);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = fine * .75; ctx.strokeStyle = li ? li.c : '#111'; ctx.stroke();
     });
     ctx.restore();
   }
@@ -181,74 +335,279 @@
     return good ? (good.host + good.pathname).replace(/\/$/, '') : '';
   }
 
+  // ----- la fiche, comme dans la liste des voies : marque, nom, points, cotation (le style vient de la page) -----
+  var plain = function (c) { return !c || c === 'transparent' || /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(c); };
+  // couleur d'une variable du thème, résolue (color-mix compris)
+  function ink(name) {
+    var el = /** @type {any} */ (document.createElement('i'));
+    el.style.color = 'var(' + name + ')'; document.body.appendChild(el);
+    var c = getComputedStyle(el).color;
+    el.remove();
+    return c;
+  }
+  var face = function (el) { var s = getComputedStyle(el); return { style: s.fontStyle, weight: s.fontWeight, family: s.fontFamily }; };
+  var set = function (ctx, f, size) { ctx.font = f.style + ' ' + f.weight + ' ' + size + 'px ' + f.family; };
+  // fiche toujours sur papier clair, même sur un appareil en mode sombre : le temps de lire la page, ses variables reprennent
+  // leur valeur claire (celles des règles :root hors @media) ; rien ne s'affiche entre-temps
+  function inLight(read) {
+    var root = document.documentElement.style, before = root.cssText;
+    Array.prototype.forEach.call(document.styleSheets, function (sheet) {
+      var rules;
+      try { rules = sheet.cssRules; } catch (e) { return; } // feuille illisible (page ouverte depuis le disque) : couleurs affichées
+      Array.prototype.forEach.call(rules, function (r) {
+        if (r.selectorText !== ':root') return;
+        Array.prototype.forEach.call(r.style, function (n) { if (n.indexOf('--') === 0) root.setProperty(n, r.style.getPropertyValue(n)); });
+      });
+    });
+    try { return read(); } finally { root.cssText = before; }
+  }
+  // façon de la liste, lue sur une de ses voies
+  function looks(li) {
+    var num = getComputedStyle($('.route-num', li)), grade = $('.grade', li), g = grade && getComputedStyle(grade);
+    var cut = (num.clipPath.match(/polygon\((.*)\)/) || ['', ''])[1].split(',').map(function (p) { return p.trim().split(/\s+/).map(parseFloat); });
+    return { name: face($('.route-name', li)), num: face($('.route-num', li)), grade: face(grade || li), cut: cut.length > 2 ? cut : null,
+      boxed: !!g && !(plain(g.backgroundColor) && g.backgroundImage === 'none'),
+      // coins : en fraction du corps
+      round: g ? (parseFloat(g.borderTopLeftRadius) || 0) / parseFloat(g.fontSize) : 0,
+      painted: !(plain(num.backgroundColor) && num.backgroundImage === 'none'),
+      layout: document.body.dataset.layout };
+  }
+  function box(ctx, x, y, w, h, radii) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, radii); else ctx.rect(x, y, w, h); }
+  function halves(ctx, c, c2, x, w) {
+    if (!c2) return c;
+    var g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(.3, c); g.addColorStop(.7, c2);
+    return g;
+  }
+  // numéro : marque peinte du thème, sinon la pastille de la photo
+  function mark(ctx, look, r, x, y, w, h) {
+    ctx.fillStyle = halves(ctx, r.c, r.c2, x, w);
+    if (!look.painted) {
+      x += (w - h) / 2; w = h;
+      box(ctx, x, y, w, h, h * .22); ctx.fill();
+      ctx.fillStyle = '#fff'; box(ctx, x + h * .07, y + h * .07, w - h * .14, h - h * .14, h * .16); ctx.fill();
+    } else if (look.cut) {
+      ctx.beginPath();
+      look.cut.forEach(function (p, i) { ctx[i ? 'lineTo' : 'moveTo'](x + p[0] * w / 100, y + p[1] * h / 100); });
+      ctx.closePath(); ctx.fill();
+    } else ctx.fillRect(x, y, w, h);
+    var size = h * .64;
+    set(ctx, look.num, size);
+    size *= Math.min(1, w * .84 / ctx.measureText(r.num).width);
+    set(ctx, look.num, size);
+    ctx.fillStyle = look.painted ? r.t : '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(r.num, x + w / 2, y + h * .54);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+  function gradeWidth(ctx, look, g, size) {
+    set(ctx, look.grade, size);
+    var w = ctx.measureText(g.text).width;
+    return look.boxed ? Math.max(size * 2.2, w + size * 1.1) : w;
+  }
+  // cotation ; right : bord droit, cy : milieu
+  function tag(ctx, look, g, right, cy, size) {
+    var w = gradeWidth(ctx, look, g, size), h = size * 1.62, x = right - w, r = Math.min(h / 2, size * look.round);
+    if (look.boxed) {
+      ctx.fillStyle = halves(ctx, g.c, g.c2, x, w);
+      box(ctx, x, cy - h / 2, w, h, look.layout === 'classic' ? [r, r, 0, 0] : r); ctx.fill();
+      x += (w - ctx.measureText(g.text).width) / 2;
+    }
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = look.boxed ? g.t : g.ink; ctx.fillText(g.lo, x, cy + size * .05);
+    ctx.fillStyle = look.boxed ? g.t2 : g.ink2; ctx.fillText(g.hi, x + ctx.measureText(g.lo).width, cy + size * .05);
+    ctx.textBaseline = 'alphabetic';
+    return w;
+  }
+  // du nom à la cotation : points, ou trait de la couleur du niveau (disposition classique)
+  function leader(ctx, look, r, x, xn, right, w, cy, size, muted) {
+    if (look.layout === 'classic') {
+      var b = Math.max(2, size * .1);
+      ctx.fillStyle = halves(ctx, r.c, r.c2, right - w, w || 1); ctx.fillRect(x, cy + size * .81 - b / 2, right - x, b);
+    } else if (look.layout === 'trail' || look.layout === 'legend') {
+      var s = Math.max(3, Math.round(size * .11));
+      ctx.globalAlpha = .7; ctx.fillStyle = muted;
+      for (var q = right - w - size * .5 - s; q >= xn + size * .5; q -= s * 2) ctx.fillRect(q, cy + size * .09, s, s);
+      ctx.globalAlpha = 1;
+    }
+  }
+  // sentier en pointillé, du pied de la voie (b) à la marque de sa fiche, puis vers la voie suivante (trail)
+  function trail(ctx, look, b, mx, my, mh, edge, high, muted) {
+    var way = new Path2D(), d = Math.max(70, (my - b.y) * .62);
+    way.moveTo(b.x, b.y); way.bezierCurveTo(b.x, b.y + d, mx, my - d, mx, my - 6);
+    var tint = function (on, off) {
+      var g = ctx.createLinearGradient(0, edge - MELT * .52, 0, edge - MELT * .24);
+      g.addColorStop(0, on); g.addColorStop(1, off);
+      return g;
+    };
+    ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([.1, 17]);
+    ctx.strokeStyle = tint('rgba(0,0,0,.55)', 'rgba(0,0,0,0)'); ctx.lineWidth = 13; ctx.stroke(way);
+    ctx.strokeStyle = tint('#fff', muted); ctx.lineWidth = 9; ctx.stroke(way);
+    if (look.layout === 'trail') {
+      ctx.globalAlpha = .65; ctx.strokeStyle = muted; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(mx, my + mh + 14); ctx.lineTo(mx, high + 10); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // liste en colonnes de même hauteur, sous-secteur par sous-secteur ; un intertitre ne reste pas seul en bas de colonne
+  function columns(groups, cols, lineH) {
+    var HEAD = 58, all = [], high = 0;
+    groups.forEach(function (g) {
+      if (g.name) all.push({ head: g.name, h: HEAD });
+      g.list.forEach(function (o) { all.push({ o: o, h: lineH }); });
+    });
+    var place = function () {
+      var col = 0, y = 0;
+      all.forEach(function (it, i) {
+        if (y && y + it.h + (it.head && all[i + 1] ? all[i + 1].h : 0) > high) { col++; y = 0; }
+        it.col = col; it.y = y; y += it.h;
+      });
+      return col < cols;
+    };
+    high = Math.max(lineH, all.reduce(function (t, it) { return t + it.h; }, 0) / cols);
+    while (all.length && !place()) high += 2;
+    // un peu plus haut, si chaque colonne commence alors par un sous-secteur
+    var least = high, neat = function () { return all.every(function (it) { return it.head || it.y > 0; }); };
+    if (groups.length > 1) {
+      while (!neat() && high < least + 3 * lineH) { high += 2; place(); }
+      if (!neat()) { high = least; place(); }
+    }
+    return { items: all, high: all.reduce(function (m, it) { return Math.max(m, it.y + it.h); }, 0) };
+  }
+
   // carte : id = la voie mise en avant ; null = toutes les voies de la photo
   function card(wrap, id) {
-    var head = $('.sector-title h1');
-    var p = readPhoto(wrap), r = id ? routeOf(routeLi(id)) : null, sector = text(head), site = L.site || '';
-    var shown = [];
-    if (!r) $$('.route').forEach(function (li) {
-      if (p.lines.some(function (l) { return l.id === li.dataset.route; }) && !shown.some(function (s) { return s.id === li.dataset.route; })) shown.push(routeOf(li));
+    var head = $('.sector-title h1'), own = id ? routeLi(id) : null;
+    var site = L.site || '', sector = text(head), part = wrap.closest('.part'), shown = [], groups = [], p, r, look, BG, FG, MUTED, WARN;
+    inLight(function () {
+      p = readPhoto(wrap); r = own ? routeOf(own) : null;
+      if (!r) $$('.route').forEach(function (li) {
+        if (!p.lines.some(function (l) { return l.id === li.dataset.route; }) || shown.some(function (s) { return s.id === li.dataset.route; })) return;
+        var o = routeOf(li), sec = part ? null : li.closest('.part'), last = groups[groups.length - 1];
+        shown.push(o);
+        if (!last || last.sec !== sec) groups.push(last = { sec: sec, name: sec ? text($('.part-title', sec)) : '', list: [] });
+        last.list.push(o);
+      });
+      look = looks(own || $('.route'));
+      BG = ink('--bg'); FG = ink('--fg'); MUTED = ink('--muted'); WARN = ink('--warning');
     });
     fonts.title = getComputedStyle(head).fontFamily;
     fonts.body = getComputedStyle($('body')).fontFamily;
-    var words = [sector, site, r ? r.name : ''].join(' ');
+    var words = [sector, site, groups.map(function (g) { return g.name; }).join(' '), r ? [r.name, r.desc, r.opener].join(' ') : shown.map(function (o) { return o.name; }).join(' ')].join(' ');
+    var faces = [look.name, look.num, look.grade].map(function (f) { return f.style + ' ' + f.weight + ' 40px ' + f.family; })
+      .concat('700 40px ' + fonts.title, '400 40px ' + fonts.body, '700 40px ' + fonts.body, 'italic 700 40px ' + fonts.body);
     return Promise.all([load(sourceOf(p.img, r ? 2400 : 1600)),
-      document.fonts ? Promise.all([document.fonts.load('700 40px ' + fonts.title, words), document.fonts.load('400 40px ' + fonts.body, words),
-        document.fonts.load('700 40px ' + fonts.body, words)]).catch(function () {}) : null]).then(function (got) {
+      document.fonts ? Promise.all(faces.map(function (f) { return document.fonts.load(f, words); })).catch(function () {}) : null]).then(function (got) {
       var cv = document.createElement('canvas'), ctx = cv.getContext('2d'), inner = W - 2 * PAD;
       cv.width = W;
-      var grade = r && r.grade, size = 84, gw = 0;
-      if (grade) { font(ctx, 'title', size); gw = ctx.measureText(grade.text).width + size * .7 + 32; }
+      var MW = 104, MH = 78, tx = r ? PAD + MW + 34 : PAD, tw = W - PAD - tx, gs = 44;
+      var gw = r && r.grade ? gradeWidth(ctx, look, r.grade, gs) + 28 : 0;
       // titre : une ligne si possible, plus petit puis sur deux lignes sinon
-      var title = r ? r.name : sector;
-      font(ctx, 'title', size);
-      while (size > 56 && ctx.measureText(title).width > inner - gw) { size -= 4; font(ctx, 'title', size); }
-      var titles = wrapText(ctx, title, inner - gw, 2);
-      var where = [r && r.num ? L.route + ' ' + r.num : '', r ? sector : '', site].filter(Boolean).join(', ');
-      var count = r ? r.meta : p.lines.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : '';
-      var subs = (r ? [where, count] : [[where, count].filter(Boolean).join(', ')]).filter(Boolean);
-      var list = !r && shown.length > 1 && shown.length <= LISTED ? shown : [], rows = Math.ceil(list.length / 2);
-      var foot = [address(), p.credit ? L.photo + ' : ' + p.credit : ''];
+      var title = r ? r.name : sector, tface = r ? look.name : { style: 'normal', weight: 700, family: fonts.title }, size = r ? 66 : 76;
+      set(ctx, tface, size);
+      while (size > 48 && ctx.measureText(title).width > tw - gw) { size -= 3; set(ctx, tface, size); }
+      var titles = wrapText(ctx, title, tw - gw, 2), tl = size * 1.12, air = titles.length > 1 ? 12 : 0;
+      font(ctx, 'body', 34);
+      var desc = r && r.desc ? wrapText(ctx, r.desc, tw, 4) : [], by = r && (r.meta || r.opener);
+      // plus de 44 voies : trois colonnes, en plus petit
+      var cols = shown.length > 44 ? 3 : 2, lineH = cols > 2 ? 40 : shown.length > 28 ? 44 : 50;
+      var list = columns(!r && shown.length > 1 && shown.length <= LISTED ? groups : [], cols, lineH);
       font(ctx, 'body', 29, 700);
       var alerts = [];
       (r ? [r.closed, r.warn] : []).concat(banner).filter(Boolean).forEach(function (a) { if (alerts.indexOf(a) < 0) alerts.push(a); });
-      var warn = alerts.length ? wrapText(ctx, alerts.join(' · '), inner, 3) : [];
-      var lineH = 41, panel = 34 + titles.length * size * 1.08 + 8 + subs.length * 44 + (rows ? 14 + rows * lineH : 0) + (foot[0] || foot[1] ? 58 : 0) + 26;
-      var warnH = warn.length ? warn.length * 38 + 26 : 0, photoH = Math.round(H - panel - warnH);
-      // photo tout en largeur : la carte raccourcit plutôt que d'encadrer la photo de noir
-      photoH = Math.min(photoH, Math.max(420, wide(got[0], p, id, photoH)));
-      var high = cv.height = photoH + warnH + Math.round(panel);
-      ctx.fillStyle = DARK; ctx.fillRect(0, 0, W, high);
-      drawPhoto(ctx, got[0], p, id, photoH);
-      if (warnH) {
-        ctx.fillStyle = ALERT; ctx.fillRect(0, photoH, W, warnH);
-        font(ctx, 'body', 29, 700); ctx.fillStyle = '#fff';
-        warn.forEach(function (l, i) { ctx.fillText(l, PAD, photoH + 42 + i * 38); });
+      var warn = alerts.length ? wrapText(ctx, alerts.join(' · '), inner, 3) : [], warnH = warn.length ? warn.length * 38 + 26 : 0;
+      var bands = r ? null : strips(got[0], p), UNDER = 92;
+      var lead = r ? 40 : bands ? 66 + 56 : 66; // au-dessus du titre ; la rangée de numéros y tient, et les noms des sous-secteurs
+      var panel = lead + titles.length * tl + air + (r ? (desc.length ? 10 + desc.length * 48 : 0) + (by ? 58 : 0) + 128 : 46 + (list.high ? 22 + list.high : 0) + 106);
+      var photoH = Math.round(H - panel - warnH);
+      // photo tout en largeur : la carte raccourcit plutôt que de laisser un vide autour de la photo
+      if (bands) photoH = bands.reduce(function (t, b) { return t + b.h + UNDER; }, -UNDER);
+      else {
+        photoH = Math.max(420, photoH);
+        photoH = Math.min(photoH, Math.max(r ? 420 : 180, wide(got[0], p, id, photoH)));
       }
-      var y = photoH + warnH + 34;
-      if (grade) pill(ctx, grade, W - PAD, y + size * .56, 84 * Math.min(1, size / 70));
-      font(ctx, 'title', size); ctx.fillStyle = LIGHT;
-      titles.forEach(function (l) { y += size * 1.08; ctx.fillText(l, PAD, y - size * .24); });
-      y += 8;
-      font(ctx, 'body', 33); ctx.fillStyle = LIGHT;
-      subs.forEach(function (s) { y += 44; ctx.fillText(cut(ctx, s, inner), PAD, y - 11); });
-      if (rows) {
-        y += 14;
-        var col = (inner - 44) / 2;
-        list.forEach(function (o, i) {
-          var x = PAD + (i >= rows ? col + 44 : 0), cy = y + (i % rows) * lineH + lineH / 2, w = o.grade ? pill(ctx, o.grade, x + col, cy, 23) : 0;
-          ctx.textBaseline = 'middle'; ctx.fillStyle = LIGHT;
-          font(ctx, 'body', 25, 700); ctx.textAlign = 'right'; ctx.fillText(o.num, x + 34, cy); ctx.textAlign = 'left';
-          font(ctx, 'body', 25); ctx.fillText(cut(ctx, o.name, col - 48 - w - 12), x + 48, cy);
-          ctx.textBaseline = 'alphabetic';
+      // longue liste : la carte s'allonge plutôt que de laisser la photo flotter entre deux marges
+      while (!bands && photoH + warnH + panel < TALL && framed(got[0], p, id, photoH).w > got[0].naturalWidth + 1) photoH += 10;
+      var edge = warnH + photoH, high = cv.height = edge + Math.round(panel);
+      ctx.fillStyle = BG; ctx.fillRect(0, 0, W, high);
+      // place d'un point de la photo sur la carte ; la photo p, haute de h, commence à top
+      var onto = function (p, top, h) {
+        var f = framed(got[0], p, id, h), k = W / f.w;
+        return function (q) { return { x: (q.x * got[0].naturalWidth - f.x) * k, y: Math.min(top + h - 24, top + (q.y * got[0].naturalHeight - f.y) * k) }; };
+      };
+      var top = warnH;
+      (bands || [{ p: p, h: photoH }]).forEach(function (b) {
+        ctx.save(); ctx.translate(0, top); drawPhoto(ctx, got[0], b.p, id, b.h, BG); ctx.restore();
+        if (!r) {
+          var spans = numbers(ctx, b.p, onto(b.p, top, b.h), top + b.h + 8, FG);
+          if (bands) zoneNames(ctx, b.p, spans, top + b.h + 28, FG, MUTED);
+        }
+        top += b.h + UNDER;
+      });
+      if (warnH) {
+        ctx.fillStyle = WARN; ctx.fillRect(0, 0, W, warnH);
+        font(ctx, 'body', 29, 700); ctx.fillStyle = '#fff';
+        warn.forEach(function (l, i) { ctx.fillText(l, PAD, 42 + i * 38); });
+      }
+      var y = edge + lead, mid = y + tl / 2;
+      if (r) {
+        var foot = p.feet[r.id];
+        if (foot) trail(ctx, look, onto(p, warnH, photoH)(foot), PAD + MW / 2, mid - MH / 2, MH, edge, high, MUTED);
+        mark(ctx, look, r, PAD, mid - MH / 2, MW, MH);
+      }
+      set(ctx, tface, size); ctx.fillStyle = FG;
+      titles.forEach(function (l, i) { ctx.fillText(l, tx, y + i * tl + tl * .74); });
+      var end = tx + ctx.measureText(titles[titles.length - 1]).width;
+      y += titles.length * tl;
+      if (r) {
+        var cy = y - tl / 2;
+        leader(ctx, look, r, tx, end, W - PAD, gw ? gw - 28 : 0, cy, gs, MUTED);
+        if (r.grade) tag(ctx, look, r.grade, W - PAD, cy, gs);
+        y += air + (desc.length ? 10 : 0);
+        font(ctx, 'body', 34); ctx.fillStyle = FG; ctx.globalAlpha = .87;
+        desc.forEach(function (l) { y += 48; ctx.fillText(l, tx, y - 12); });
+        ctx.globalAlpha = 1;
+        if (by) {
+          y += 58;
+          font(ctx, 'body', 30); ctx.fillStyle = MUTED;
+          var meta = cut(ctx, r.meta, r.opener ? tw * .55 : tw), mw = meta ? ctx.measureText(meta).width + 30 : 0;
+          ctx.fillText(meta, tx, y - 14);
+          ctx.font = 'italic 700 30px ' + fonts.body; ctx.fillStyle = FG; ctx.textAlign = 'right';
+          ctx.fillText(cut(ctx, r.opener, tw - mw), W - PAD, y - 14); ctx.textAlign = 'left';
+        }
+        font(ctx, 'title', 32); ctx.fillStyle = FG;
+        ctx.fillText(cut(ctx, [sector, site].filter(Boolean).join(', '), tw), tx, high - 76);
+      } else {
+        y += air + 46;
+        font(ctx, 'body', 32); ctx.fillStyle = MUTED;
+        ctx.fillText(cut(ctx, [part ? text($('.part-title', part)) : '', site, shown.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : ''].filter(Boolean).join(', '), inner), PAD, y - 12);
+        y += 22;
+        var small = cols > 2, space = small ? 32 : 48, col = (inner - space * (cols - 1)) / cols, mw2 = small ? 42 : 48, gs2 = small ? 19 : 22, nx = mw2 + (small ? 10 : 14);
+        list.items.forEach(function (it) {
+          var x = PAD + it.col * (col + space), c = y + it.y + it.h / 2, o = it.o;
+          if (!o) {
+            font(ctx, 'title', 34); ctx.fillStyle = FG;
+            ctx.fillText(cut(ctx, it.head, col), x, c + 14);
+            return;
+          }
+          var w = o.grade ? gradeWidth(ctx, look, o.grade, gs2) : 0;
+          set(ctx, look.name, small ? 24 : 28);
+          var n = cut(ctx, o.name, col - nx - w - 14), xn = x + nx + ctx.measureText(n).width;
+          ctx.fillStyle = FG; ctx.fillText(n, x + nx, c + (small ? 8 : 9));
+          leader(ctx, look, o, x + nx, xn, x + col, w, c, gs2, MUTED);
+          mark(ctx, look, o, x, c - (small ? 16 : 18), mw2, small ? 32 : 36);
+          if (o.grade) tag(ctx, look, o.grade, x + col, c, gs2);
         });
       }
-      font(ctx, 'body', 25); ctx.fillStyle = SOFT;
-      var fw = foot[1] ? Math.min(ctx.measureText(foot[1]).width, inner * .55) : 0;
-      if (foot[0]) ctx.fillText(cut(ctx, foot[0], inner - fw - 30), PAD, high - 34);
-      if (foot[1]) { ctx.textAlign = 'right'; ctx.fillText(cut(ctx, foot[1], inner * .55), W - PAD, high - 34); }
+      // adresse du topo et crédit de la photo
+      var credit = p.credit ? L.photo + ' : ' + p.credit : '';
+      font(ctx, 'body', 25); ctx.fillStyle = MUTED;
+      credit = cut(ctx, credit, tw * .55);
+      ctx.fillText(cut(ctx, address(), tw - (credit ? ctx.measureText(credit).width + 30 : 0)), tx, high - 36);
+      ctx.textAlign = 'right'; ctx.fillText(credit, W - PAD, high - 36); ctx.textAlign = 'left';
+      var alt = [title, r && r.grade ? r.grade.text : '', r && r.num ? L.route + ' ' + r.num : '', r ? sector : '', site].filter(Boolean).join(', ');
       return new Promise(function (ok, no) {
-        cv.toBlob(function (b) { if (b) ok({ view: cv, blob: b, name: title, alt: [title, grade ? grade.text : '', where].filter(Boolean).join(', ') }); else no(new Error('canvas')); }, 'image/jpeg', .9);
+        cv.toBlob(function (b) { if (b) ok({ view: cv, blob: b, name: title, alt: alt }); else no(new Error('canvas')); }, 'image/jpeg', .9);
       });
     });
   }
@@ -269,14 +628,25 @@
   document.body.appendChild(dlg);
   var file = null, link = '', turn = 0;
   var drop = function () { if (link) URL.revokeObjectURL(link); link = ''; file = null; pic.textContent = ''; };
-  dlg.addEventListener('close', function () { turn++; drop(); });
+  // « close » arrive après coup : si la fenêtre est déjà rouverte, l'image en cours n'est pas la sienne
+  dlg.addEventListener('close', function () { if (dlg.open) return; turn++; drop(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   closeB.addEventListener('click', function () { dlg.close(); });
+  // application Android : sa WebView n'a ni téléchargement de fichier fabriqué dans la page, ni navigator.share ; elle
+  // reçoit l'image (MainActivity, ImageBridge)
+  var app = /** @type {any} */ (window).croquisApp;
+  function toApp(share) {
+    var r = new FileReader(), name = file.name;
+    r.onload = function () { app.image(name, String(r.result).split(',')[1], share); };
+    r.readAsDataURL(file);
+  }
   saveB.addEventListener('click', function () {
+    if (app) { toApp(false); return; }
     var a = document.createElement('a');
     a.href = link; a.download = file.name; a.click();
   });
   sendB.addEventListener('click', function () {
+    if (app) { toApp(true); return; }
     navigator.share({ files: [file] }).catch(function (e) { if (e && e.name !== 'AbortError') { msg.hidden = false; msg.textContent = L.lError; } });
   });
   function open(wrap, id) {
@@ -291,7 +661,7 @@
       link = URL.createObjectURL(out.blob);
       out.view.setAttribute('role', 'img'); out.view.setAttribute('aria-label', out.alt); pic.appendChild(out.view);
       msg.hidden = true; saveB.hidden = false;
-      sendB.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+      sendB.hidden = !app && !(navigator.canShare && navigator.canShare({ files: [file] }));
       (sendB.hidden ? saveB : sendB).focus();
     }).catch(function () { if (mine === turn) msg.textContent = L.lError; });
   }
@@ -308,7 +678,7 @@
     var foot = $('.route-foot', li), log = $('.route-log', foot), b = button(L.lTitle + ', ' + text($('.route-name', li)), 'route-share');
     b.addEventListener('click', function (e) {
       e.stopPropagation(); // la fiche ne se met pas en évidence
-      var w = wrapOf(li.dataset.route);
+      var w = wrapOf(li);
       if (w) open(w, li.dataset.route);
     });
     if (log) log.insertBefore(b, log.firstChild); else foot.appendChild(b);
@@ -325,4 +695,18 @@
     var after = $$('.photo-wrap', fig).pop();
     after.parentNode.insertBefore(b, after.nextSibling);
   });
+
+  // ouverte par l'éditeur (« Image à partager ») : #partager=voie:<numéro> ou #partager=photo:<identifiant> montre aussitôt
+  // l'image ; la fermer ramène à l'éditeur
+  var want = location.hash.match(/^#partager=(voie|photo):(.+)$/);
+  if (want) {
+    var key = '', from;
+    try { key = decodeURIComponent(want[2]); } catch (e) { /* ancre abîmée : la page seule */ }
+    if (want[1] === 'voie') from = $$('.route.has-line').filter(function (li) { return text($('.route-num', li)) === key; }).map(function (li) { return $('.route-share', li); })[0];
+    else from = $$('figure.photo').filter(function (f) { return f.dataset.photo === key; }).map(function (f) { return $('.photo-share', f); })[0];
+    if (from) {
+      dlg.addEventListener('close', function () { if (history.length > 1) history.back(); else window.close(); }, { once: true });
+      from.click();
+    }
+  }
 })();

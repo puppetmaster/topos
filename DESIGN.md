@@ -1069,7 +1069,7 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
     (`site`, `slug`, `API`, `data`) :
     `sector-state.js` (état `S`, enregistrement automatique `payload`/`send`, historique), `sector-dom.js` (construction du
     DOM, barre d'outils, colonne de droite), `sector-view.js` (statut, zoom/panoramique, géométrie serveur), `sector-nodes.js`
-    (relais typés, nœuds à poignées), `sector-render.js` (rendu SVG, nœuds partagés, aimant), `sector-list.js` (liste et
+    (relais typés, nœuds à poignées), `sector-render.js` (rendu SVG, nœuds partagés, aimant), `sector-overview.js` (vue d'ensemble : numéros et zones sous la falaise), `sector-list.js` (liste et
     formulaire d'une voie), `sector-pitches.js` (départ commun, grande voie), `sector-photos.js` (Photos, Illustrations),
     `sector-tools.js` (outils de la photo, actions sur les voies et les points, renumérotation), `sector-handles.js` (glisser
     une poignée, Simplifier, Départ commun avec…, type du nœud), `sector-pointer.js` (pointeur, glisser des nœuds, clavier),

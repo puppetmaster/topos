@@ -403,9 +403,29 @@ function routeMenuItems() {
     r && r.choice && r.choice.draws > 0
       ? { label: tr('Retirer des voies choisies'), note: tr('la fiche détaillée n\'est plus au PDF'), onclick: () => unchooseRoute(r) }
       : { label: tr('Voie choisie…'), note: tr('fiche détaillée dans le PDF'), onclick: () => chooseRoute(r) },
+    { label: tr('Image à partager'), note: tr('la photo, le tracé et la fiche de la voie'), disabled: !(r && r.line && r.line.points.length > 1), onclick: () => shareImage(r) },
     '-',
     { label: tr('Supprimer la voie…'), danger: true, onclick: () => deleteRoute() },
   ];
+}
+
+// « Image à partager » : la page web du secteur, construite seule (share_page.go), s'ouvre directement sur l'image de la
+// voie r, ou de la photo affichée (r nul). Application Android : dans la même fenêtre, Retour ou Fermer ramène ici.
+async function shareImage(r) {
+  const p = photo();
+  if (!r && !p) return;
+  const same = noBuild(), tab = same ? null : window.open('', '_blank'); // ouvert dès le clic, sinon le navigateur le bloque
+  if (tab) tab.opener = null;
+  toast(tr('Préparation de l\'image…'));
+  if (!await flushAll()) { // l'image montre le secteur enregistré
+    if (tab) tab.close();
+    toast(tr('Image à partager : le secteur n\'est pas encore enregistré.'), 'err');
+    return;
+  }
+  const url = previewURL('/_partage/' + enc(site) + '/' + enc(slug) + previewSectorPath(site, slug)) + '#partager=' + (r ? 'voie:' + enc(r.num) : 'photo:' + enc(p.id));
+  if (same) location.href = url;
+  else if (tab && !tab.closed) tab.location.href = url;
+  else window.open(url, '_blank', 'noopener');
 }
 
 // « Voie choisie… » : la voie prend une dégaine et sa carte s'ouvre, prête à être remplie (une étape d'annulation)

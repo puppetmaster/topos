@@ -151,10 +151,11 @@ function renderSvg() {
   // tracés déduits des zooms (vue d'ensemble) : au style effectif, comme le PDF et la page web (tirets par défaut sur
   // une vue d'ensemble, voir effLineStyle), un peu pâles car non modifiables ici ; un clic choisit la voie, ce qui
   // ouvre le zoom où elle est tracée (selectRoute)
-  const ghosts = [];
-  for (const r of S.routes) {
-    const dl = derivedLine(r);
-    if (!dl) continue;
+  const ghosts = [], drawn = S.routes.map(r => ({ r, dl: derivedLine(r) })).filter(o => o.dl);
+  const colorOf = r => r.status === 'closed' ? CLOSED_COLOR : r.color || unknownBand().color;
+  const foot = overviewRow(drawn.map(({ r, dl }) => ({ r, x: dl.points[0][0] * S.W, y: dl.points[0][1] * S.H, mx: dl.points.reduce((t, p) => t + p[0], 0) / dl.points.length, col: colorOf(r) })), k); // numéros sous la falaise
+  if (foot) ghosts.push(foot.under);
+  for (const { r, dl } of drawn) {
     const d = polyD(dl), col = r.status === 'closed' ? CLOSED_COLOR : r.color || unknownBand().color;
     const ls = effLineStyle({ line: dl, status: r.status }, photo()), lwr = lw * ls.w;
     const dash = r.status === 'closed' || ls.dash === 'dashed' ? `${lwr * 2.6} ${lwr * 2.8}` : ls.dash === 'dotted' ? `0 ${lwr * 2.4}` : null;
@@ -166,13 +167,13 @@ function renderSvg() {
       sv('path', { d, fill: 'none', stroke: to ? `url(#${gid})` : col, 'stroke-width': lwr, 'stroke-dasharray': dash, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
       sv('path', { class: 'derived-hit', d, fill: 'none', stroke: 'transparent', 'stroke-width': 14 * k, 'pointer-events': 'stroke', style: 'cursor:pointer' }));
     const [fx, fy] = dl.points[0];
-    const t = sv('text', { x: fx * S.W, y: fy * S.H + 16 * k, 'font-size': 13 * k, 'text-anchor': 'middle', fill: col, stroke: '#fff', 'stroke-width': 3 * k, 'paint-order': 'stroke', 'font-weight': 700, 'pointer-events': 'none' });
-    t.textContent = r.num;
-    g.append(t);
+    const t = foot ? '' : sv('text', { x: fx * S.W, y: fy * S.H + 16 * k, 'font-size': 13 * k, 'text-anchor': 'middle', fill: col, stroke: '#fff', 'stroke-width': 3 * k, 'paint-order': 'stroke', 'font-weight': 700, 'pointer-events': 'none' });
+    if (t) { t.textContent = r.num; g.append(t); }
     const ttl = sv('title', {}); ttl.textContent = tr('Voie {0} : tracée sur le zoom (cliquer pour l\'y modifier)', r.num); g.append(ttl);
     g.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); selectRoute(r.id); });
     ghosts.push(g);
   }
+  if (foot) ghosts.push(foot.over);
   const badgeAt = badgePlaces(routes);
   const bsc = badgeScale(), bw = 5.4 * MM * pk * bsc * u;          // côté d'une pastille
   const bsz = 4.4 * MM * pk * bsc * u, dots = belayAsDot(bsz);      // symbole d'un relais ; en gros plan, un point

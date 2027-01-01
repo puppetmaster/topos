@@ -38,9 +38,12 @@ func TestRouteIndexChromium(t *testing.T) {
 	// un second topo, sous /1955/ : la version « 1955 » proposée en plus (bouton photo / dessin)
 	drawn, _ := renderDir(t, writeTree(t, map[string]string{"topo.yaml": "format: 13\ntitle: T\nlang: fr\nversion_1955: true\n",
 		"sectors/01-b.yaml": drawnTree1955, "images/p.jpg": "", "images/q.jpg": ""}))
+	// un troisième, sous /zones/ : vue d'ensemble d'un secteur en sous-secteurs
+	zones, _ := renderDir(t, writeTree(t, map[string]string{"topo.yaml": "title: T\nlang: fr\n", "images/p.jpg": "", "sectors/01-x.yaml": zonesSector}))
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServer(http.Dir(out)))
 	mux.Handle("/1955/", http.StripPrefix("/1955/", http.FileServer(http.Dir(drawn))))
+	mux.Handle("/zones/", http.StripPrefix("/zones/", http.FileServer(http.Dir(zones))))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", CSP) // celle des sites servis par croquis
 		mux.ServeHTTP(w, r)
@@ -57,3 +60,14 @@ func TestRouteIndexChromium(t *testing.T) {
 		t.Fatalf("parcours Chromium : %v", err)
 	}
 }
+
+const zonesSector = `name: X
+photos:
+  - { id: tout, file: ../images/p.jpg }
+  - { id: o, file: ../images/p.jpg, part: Gauche, zoom: { of: tout, rect: [0, 0, 0.5, 1] } }
+  - { id: e, file: ../images/p.jpg, part: Droite, zoom: { of: tout, rect: [0.5, 0, 0.5, 1] } }
+routes:
+  - { num: "1", name: Un, grade: 5a, line: { photo: o, points: [[0.2, 0.9], [0.2, 0.1]] } }
+  - { num: "2", name: Deux, grade: 5b, line: { photo: o, points: [[0.8, 0.9], [0.8, 0.1]] } }
+  - { num: "3", name: Trois, grade: 6a, line: { photo: e, points: [[0.5, 0.9], [0.5, 0.1]] } }
+`
