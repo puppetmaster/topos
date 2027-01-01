@@ -418,6 +418,9 @@ Ces panneaux s'ouvrent par le menu ⋯ de l'en-tête ; « ‹ Retour » ramène 
   gauche ou la droite (l'ordre des parties dans le PDF et la page web) ou la **supprime** : ses vues zoomées sont
   retirées et les tracés qu'elles portaient reviennent sur la vue d'ensemble (l'image reste sur le disque ; Ctrl+Z
   annule). Sans zone, la barre n'apparaît pas.
+- Sur la vue d'ensemble, les numéros des voies tracées dans les zones sont en rangée sous la falaise, reliés au pied de leur
+  voie, et le nom de chaque zone est dessous. S'ils sont trop serrés, seules les zones s'affichent : les numéros
+  reviennent en zoomant. Touchez un numéro pour ouvrir la voie, un nom pour ouvrir la zone.
 - **Nouvelle zone** : « + Zone » au bout de la barre des zones, ou « **Découper en zones…** » dans le menu ⋯ de
   l'en-tête pour la première (ou **Créer un sous-secteur…** dans les réglages d'une vue d'ensemble). Tirez un cadre sur la zone, puis donnez-lui un
   nom (« Toute la hauteur de la photo », coché par défaut, en fait une bande verticale). L'éditeur découpe la zone dans

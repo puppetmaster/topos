@@ -150,10 +150,28 @@ try {
     return c;
   };
   const one = await share('.route-share'), all = await share('.photo-share');
-  ok('partage : la carte d\'une voie', one.w === 1080 && one.h > 700 && one.h <= 1350 && one.foot === '32,28,24,255' && one.save >= 2, JSON.stringify(one));
+  const paper = await P.ev(`getComputedStyle(document.body).backgroundColor.match(/\\d+/g).join() + ',255'`);
+  ok('partage : la carte d\'une voie', one.w === 1080 && one.h > 700 && one.h <= 1350 && one.foot === paper && one.save >= 2, JSON.stringify(one));
   ok('partage : la carte de la photo', all.w === 1080 && all.h > 700 && all.h <= 1350 && all.label !== one.label, JSON.stringify(all));
-  ok('partage : la fenêtre fermée ne garde pas l\'image', await P.ev(`!document.querySelector('.share-view canvas')`));
+  await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  const night = await share('.route-share');
+  ok('partage : fiche sur papier clair, même en mode sombre', night.foot === paper && await P.ev(`getComputedStyle(document.body).backgroundColor.match(/\\d+/g).join() + ',255' !== '${paper}' && !document.documentElement.getAttribute('style')`), JSON.stringify([night, paper]));
+  await P.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await P.waitFor(`!document.querySelector('.share-view canvas')`); // « close » arrive après coup
+  ok('partage : la fenêtre fermée ne garde pas l\'image', true);
   ok('1955 : retour à la photo', await P.ev(views) === 'photo,dessin caché,photo', await P.ev(views));
+  // vue d'ensemble : chaque sous-secteur nommé sous ses numéros, puis en tête de sa part de la liste
+  await P.goto(BASE + 'zones/secteurs/x.html');
+  await P.ev(`(() => { const x = CanvasRenderingContext2D.prototype, f = x.fillText; window.drawnText = []; x.fillText = function (s) { window.drawnText.push(s); return f.apply(this, arguments); }; })()`);
+  const over = await share('.sector-overview .photo-share'), said = await P.ev(`window.drawnText.filter(s => s === 'Gauche' || s === 'Droite').join()`);
+  ok('partage : vue d\'ensemble et ses sous-secteurs', over.w === 1080 && over.foot === paper && said === 'Gauche,Droite,Gauche,Droite', JSON.stringify([over, said]));
+  // ouverte par l'éditeur : l'ancre montre aussitôt l'image demandée ; dans l'application Android, elle lui est remise
+  await P.goto(BASE + 'secteurs/a.html');
+  await P.goto(BASE + 'zones/secteurs/x.html#partager=voie:3');
+  await P.waitFor(`!!document.querySelector('.share-dialog[open] .share-view canvas')`);
+  ok('partage : image ouverte par l\'éditeur', await P.ev(`document.querySelector('.share-view canvas').getAttribute('aria-label').startsWith('Trois, 6a')`));
+  await P.ev(`document.querySelector('.share-dialog').close()`);
+  await P.waitFor(`location.pathname === '/secteurs/a.html'`);
   ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   await P.close();
 

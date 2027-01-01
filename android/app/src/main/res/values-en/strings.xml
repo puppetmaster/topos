@@ -5,6 +5,8 @@
     <string name="page_crash_text">Android stops it, probably for lack of memory. Close other applications, then Back.</string>
     <string name="page_reloaded">The page was reloaded (phone memory full)</string>
     <string name="starting">Starting…</string>
+    <string name="image_saved">Image saved to the gallery (Croquis)</string>
+    <string name="image_failed">Image not saved: %1$s</string>
     <string name="download_refused">Download refused: %1$s</string>
     <string name="downloads_missing">Downloads folder not found</string>
     <string name="downloaded">Saved in Downloads: %1$s</string>

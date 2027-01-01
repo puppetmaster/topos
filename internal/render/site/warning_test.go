@@ -33,7 +33,7 @@ func TestSiteWarningBanners(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("bandeau absent :\n%s", page)
 	}
-	if j := strings.Index(page, `<figure class="photo">`); j < i {
+	if j := strings.Index(page, `<figure class="photo"`); j < i {
 		t.Error("le bandeau doit précéder la photo")
 	}
 	if strings.Contains(page[i:i+400], " hidden") {

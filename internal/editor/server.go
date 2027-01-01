@@ -136,6 +136,7 @@ type Server struct {
 
 	viewMu sync.Mutex
 	views  map[string]*topoView
+	share  sharePages // pages d'un seul secteur, pour l'image à partager (share_page.go)
 
 	dirtyMu sync.Mutex
 	dirty   map[string]bool // vues à reconstruire (page web, PDF)
@@ -764,6 +765,7 @@ func (s *Server) PreviewHandler() http.Handler {
 	})
 	if s.standalone {
 		mux.HandleFunc("GET /topo.pdf", s.handlePDF)
+		mux.HandleFunc("GET /"+sharePath+"/{site}/{sector}/{path...}", s.handleSharePage)
 	} else {
 		mux.HandleFunc("GET /{topo}/_events", s.handleEvents)
 		mux.HandleFunc("GET /{topo}/_reload.js", func(w http.ResponseWriter, r *http.Request) {
@@ -777,6 +779,7 @@ func (s *Server) PreviewHandler() http.Handler {
 			_, _ = w.Write([]byte(s.reloadScriptFor(key)))
 		})
 		mux.HandleFunc("GET /{topo}/topo.pdf", s.handlePDF)
+		mux.HandleFunc("GET /{topo}/"+sharePath+"/{site}/{sector}/{path...}", s.handleSharePage)
 	}
 	mux.HandleFunc("GET /", s.handleSite)
 	return s.active(s.guard(m, s.previewHosts, s.previewPort, true))
