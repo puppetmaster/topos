@@ -379,6 +379,13 @@
     g.addColorStop(.3, c); g.addColorStop(.7, c2);
     return g;
   }
+  // écrit s au milieu de (cx, cy), d'après l'encre des lettres : une police manuscrite n'est centrée ni en largeur ni en
+  // hauteur dans sa propre case
+  function middle(ctx, s, cx, cy) {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    var m = ctx.measureText(s);
+    ctx.fillText(s, cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  }
   // numéro : marque peinte du thème, sinon la pastille de la photo
   function mark(ctx, look, r, x, y, w, h) {
     ctx.fillStyle = halves(ctx, r.c, r.c2, x, w);
@@ -395,27 +402,27 @@
     set(ctx, look.num, size);
     size *= Math.min(1, w * .84 / ctx.measureText(r.num).width);
     set(ctx, look.num, size);
-    ctx.fillStyle = look.painted ? r.t : '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(r.num, x + w / 2, y + h * .54);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = look.painted ? r.t : '#111';
+    middle(ctx, r.num, x + w / 2, y + h / 2);
   }
   function gradeWidth(ctx, look, g, size) {
     set(ctx, look.grade, size);
     var w = ctx.measureText(g.text).width;
     return look.boxed ? Math.max(size * 2.2, w + size * 1.1) : w;
   }
-  // cotation ; right : bord droit, cy : milieu
-  function tag(ctx, look, g, right, cy, size) {
-    var w = gradeWidth(ctx, look, g, size), h = size * 1.62, x = right - w, r = Math.min(h / 2, size * look.round);
+  // cotation ; right : bord droit, cy : milieu ; slot : largeur commune des cases d'une liste
+  function tag(ctx, look, g, right, cy, size, slot) {
+    var own = gradeWidth(ctx, look, g, size), w = slot || own, h = size * 1.62, x = right - w, r = Math.min(h / 2, size * look.round);
     if (look.boxed) {
       ctx.fillStyle = halves(ctx, g.c, g.c2, x, w);
       box(ctx, x, cy - h / 2, w, h, look.layout === 'classic' ? [r, r, 0, 0] : r); ctx.fill();
-      x += (w - ctx.measureText(g.text).width) / 2;
+      var room = w - size * .5, full = ctx.measureText(g.text).width;
+      if (full > room) { set(ctx, look.grade, size * room / full); full = room; }
+      x += (w - full) / 2;
     }
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = look.boxed ? g.t : g.ink; ctx.fillText(g.lo, x, cy + size * .05);
-    ctx.fillStyle = look.boxed ? g.t2 : g.ink2; ctx.fillText(g.hi, x + ctx.measureText(g.lo).width, cy + size * .05);
-    ctx.textBaseline = 'alphabetic';
+    var digit = ctx.measureText('8'), base = cy + (digit.actualBoundingBoxAscent - digit.actualBoundingBoxDescent) / 2; // milieu des chiffres
+    ctx.fillStyle = look.boxed ? g.t : g.ink; ctx.fillText(g.lo, x, base);
+    ctx.fillStyle = look.boxed ? g.t2 : g.ink2; ctx.fillText(g.hi, x + ctx.measureText(g.lo).width, base);
     return w;
   }
   // du nom à la cotation : points, ou trait de la couleur du niveau (disposition classique)
@@ -583,6 +590,8 @@
         ctx.fillText(cut(ctx, [part ? text($('.part-title', part)) : '', site, shown.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : ''].filter(Boolean).join(', '), inner), PAD, y - 12);
         y += 22;
         var small = cols > 2, space = small ? 32 : 48, col = (inner - space * (cols - 1)) / cols, mw2 = small ? 42 : 48, gs2 = small ? 19 : 22, nx = mw2 + (small ? 10 : 14);
+        // cases de même largeur, celle de la plus longue cotation (« 6c+/7a » écrit un peu plus petit s'il le faut)
+        var slot = look.boxed ? Math.min(gs2 * (small ? 3.4 : 4), list.items.reduce(function (m, it) { return it.o && it.o.grade ? Math.max(m, gradeWidth(ctx, look, it.o.grade, gs2)) : m; }, 0)) : 0;
         list.items.forEach(function (it) {
           var x = PAD + it.col * (col + space), c = y + it.y + it.h / 2, o = it.o;
           if (!o) {
@@ -590,13 +599,13 @@
             ctx.fillText(cut(ctx, it.head, col), x, c + 14);
             return;
           }
-          var w = o.grade ? gradeWidth(ctx, look, o.grade, gs2) : 0;
+          var w = o.grade ? slot || gradeWidth(ctx, look, o.grade, gs2) : 0;
           set(ctx, look.name, small ? 24 : 28);
           var n = cut(ctx, o.name, col - nx - w - 14), xn = x + nx + ctx.measureText(n).width;
           ctx.fillStyle = FG; ctx.fillText(n, x + nx, c + (small ? 8 : 9));
           leader(ctx, look, o, x + nx, xn, x + col, w, c, gs2, MUTED);
           mark(ctx, look, o, x, c - (small ? 16 : 18), mw2, small ? 32 : 36);
-          if (o.grade) tag(ctx, look, o.grade, x + col, c, gs2);
+          if (o.grade) tag(ctx, look, o.grade, x + col, c, gs2, slot);
         });
       }
       // adresse du topo et crédit de la photo

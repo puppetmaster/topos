@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Image à partager : les numéros sont au milieu de leur vignette, et les cases de cotation d'une liste ont toutes la même
+  largeur.
+
 ## [0.40.3] - 2027-01-01
 
 ### Modifié
