@@ -9,11 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.40.0] - 2027-01-01
+
 ### Ajouté
 - **Affiche d'un site** : une page A3 à imprimer pour le parking, le gîte ou le club, avec la falaise et ses secteurs
   numérotés, leurs voies et cotations, les interdictions, l'accès et le code QR du topo. Informations du site, carte
   « Affiche » : on choisit l'image, puis on pose chaque numéro en touchant la falaise. Deux styles, la photo aux couleurs du
-  topo ou 1955 pour un dessin à l'encre. Publiée avec les PDF, sur la page du site (`poster:`, format 14).
+  topo ou 1955 pour un dessin à l'encre. Publiée avec les PDF, sur la page du site (`poster:`, format 14 : un topo qui a une
+  affiche ne s'ouvre plus avec les versions précédentes de croquis, à mettre à jour sur tous vos appareils).
 - Page web : **image à partager**. Sur la page d'un secteur, un bouton sur chaque voie et un autre sous chaque photo font une
   image prête à envoyer : la photo avec le tracé et, dessous, la fiche de la voie comme dans la liste du topo (numéro, nom,
   cotation, description, ouvreur), reliée au pied de la voie par un pointillé ; ou tous les tracés, leurs numéros
@@ -1552,7 +1555,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.34.4...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/puppetmaster/topos/compare/v0.34.4...v0.40.0
 [0.34.4]: https://github.com/puppetmaster/topos/compare/v0.34.3...v0.34.4
 [0.34.3]: https://github.com/puppetmaster/topos/compare/v0.34.2...v0.34.3
 [0.34.2]: https://github.com/puppetmaster/topos/compare/v0.34.1...v0.34.2
