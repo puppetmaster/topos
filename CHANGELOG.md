@@ -9,6 +9,15 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.40.1] - 2027-01-01
+
+### Sécurité
+- Version hébergée : pgx, qui parle à la base de données, passe à la 5.14.1 et corrige quatre failles de sécurité.
+  L'éditeur, les applications et les sites publiés ne s'en servent pas.
+
+### Modifié
+- Application de bureau : Wails 3.2.0, qui affiche la fenêtre.
+
 ## [0.40.0] - 2027-01-01
 
 ### Ajouté
@@ -1555,7 +1564,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.40.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.40.1...HEAD
+[0.40.1]: https://github.com/puppetmaster/topos/compare/v0.40.0...v0.40.1
 [0.40.0]: https://github.com/puppetmaster/topos/compare/v0.34.4...v0.40.0
 [0.34.4]: https://github.com/puppetmaster/topos/compare/v0.34.3...v0.34.4
 [0.34.3]: https://github.com/puppetmaster/topos/compare/v0.34.2...v0.34.3
