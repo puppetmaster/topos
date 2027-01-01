@@ -40,7 +40,7 @@
 <section class="hero">
   <div class="wrap hero-in">
     <div class="hero-txt">
-      <p class="kicker">Libre · gratuit · v0.34.4</p>
+      <p class="kicker">Libre · gratuit · v0.40.0</p>
       <h1>Le topo de ta falaise, <span class="hand">sans y passer l'hiver</span></h1>
       <p class="lead">Tu prends la falaise en photo, tu traces les voies au doigt, à la souris ou au stylet, tu ajoutes
         cotes et petits mots. croquis te sort <strong>un PDF qui a de l'allure</strong> et <strong>un site</strong> qui
@@ -165,7 +165,7 @@
       <li><h3>Ça sèche ou pas ?</h3><p>Sur le site, si tu veux : une note du jour sur 10, l'heure où le rocher devrait être sec et quand la paroi prend le soleil. Une estimation, à vérifier sur place.</p></li>
       <li><h3>Un topo façon 1955</h3><p>Tu redessines la falaise par-dessus la photo, au trait : crête, forêt, dièdres, vires. Ta photo reste intacte, et tu peux proposer les deux : un bouton passe de l'une à l'autre sur le site. L'éditeur aussi peut s'habiller comme ça.</p></li>
       <li><h3>L'affiche du site</h3><p>Une page A3 pour le parking, le gîte ou le club&nbsp;: la falaise, ses secteurs numérotés, les voies et le code QR du topo. Tu touches la falaise pour poser chaque numéro.</p></li>
-      <li><h3>Une voie à partager</h3><p>Depuis le site, une image prête à envoyer : la photo, le tracé, le nom et la cote. De quoi motiver les copains pour dimanche.</p></li>
+      <li><h3>Une voie à partager</h3><p>Depuis le site ou l'appli, une image prête à envoyer : la photo, le tracé, le nom et la cote. De quoi motiver les copains pour dimanche.</p></li>
       <li><h3>Cotes à ta sauce</h3><p>Française, UIAA, YDS ou Fontainebleau, une cote par longueur, et les projets bien marqués.</p></li>
       <li><h3>Bibliothèques</h3><p>Plusieurs topos qui partagent les mêmes falaises : tu corriges une fois, tout le monde suit.</p></li>
       <li><h3>En ligne en un clic</h3><p>Avec un compte GitHub ou Codeberg, gratuit. À plusieurs, avec l'historique de qui a touché quoi.</p></li>
@@ -202,28 +202,28 @@
 <section id="telecharger" class="band dl" aria-labelledby="dl-t">
   <div class="wrap">
     <h2 id="dl-t">Embarque croquis</h2>
-    <p class="intro">Version 0.34.4. Typst, qui fabrique le PDF, est déjà dans le sac. Pour publier depuis un ordi, il faut aussi git : s'il manque, croquis te dit comment l'installer.</p>
+    <p class="intro">Version 0.40.0. Typst, qui fabrique le PDF, est déjà dans le sac. Pour publier depuis un ordi, il faut aussi git : s'il manque, croquis te dit comment l'installer.</p>
     <ul class="dl-grid">
       <li class="dl-card">
         <h3>Windows</h3>
         <p>Tu décompresses, tu lances <code>Croquis.exe</code>.</p>
-        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.34.4/Croquis-v0.34.4-windows-x86_64.zip">Windows x64</a>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.40.0/Croquis-v0.40.0-windows-x86_64.zip">Windows x64</a>
       </li>
       <li class="dl-card">
         <h3>macOS</h3>
         <p>Tu glisses <code>Croquis.app</code> dans Applications.</p>
-        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.34.4/Croquis-v0.34.4-macos-arm64.zip">Apple Silicon</a>
-        <a class="link" href="https://github.com/puppetmaster/topos/releases/download/v0.34.4/Croquis-v0.34.4-macos-x86_64.zip">Mac Intel</a>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.40.0/Croquis-v0.40.0-macos-arm64.zip">Apple Silicon</a>
+        <a class="link" href="https://github.com/puppetmaster/topos/releases/download/v0.40.0/Croquis-v0.40.0-macos-x86_64.zip">Mac Intel</a>
       </li>
       <li class="dl-card">
         <h3>Linux</h3>
         <p>Tu décompresses, tu lances <code>./install.sh</code> (GTK 4, WebKitGTK 6).</p>
-        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.34.4/croquis-desktop-v0.34.4-linux-x86_64.tar.gz">Linux x86_64</a>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.40.0/croquis-desktop-v0.40.0-linux-x86_64.tar.gz">Linux x86_64</a>
       </li>
       <li class="dl-card">
         <h3>Android</h3>
         <p>Téléphone ou tablette arm64, Android 11 ou plus. Tu traces sur place ; le site et le PDF, c'est GitHub qui les construit. Aperçu PDF, impression et publication sur Codeberg : depuis un ordi.</p>
-        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.34.4/croquis-v0.34.4-android-arm64.apk">Fichier APK</a>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.40.0/croquis-v0.40.0-android-arm64.apk">Fichier APK</a>
       </li>
     </ul>
 
@@ -246,7 +246,7 @@ sudo pacman -Syu croquis</code></pre>
 croquis serve        # l'éditeur sur http://127.0.0.1:8080</code></pre>
       <p>Avec Docker, Typst compris :</p>
 <pre><code>docker run --rm -p 8080:8080 -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croquis</code></pre>
-      <p>Archives du binaire seul pour Linux, macOS et Windows : <a href="https://github.com/puppetmaster/topos/releases/tag/v0.34.4">page de la version</a>.</p>
+      <p>Archives du binaire seul pour Linux, macOS et Windows : <a href="https://github.com/puppetmaster/topos/releases/tag/v0.40.0">page de la version</a>.</p>
     </details>
     <p class="small">Les applis ne sont pas encore signées : Windows et macOS te demanderont confirmation au premier lancement
       (<a href="https://github.com/puppetmaster/topos/blob/main/desktop/README.md">mode d'emploi</a>).
