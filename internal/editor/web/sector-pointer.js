@@ -211,6 +211,7 @@ const endPointer = ev => {
   if (d.type === 'free') { // stylet, outil Tracer : trait à main levée ; un simple toucher pose un point, comme un clic
     if (d.moved) { freeFinish(d); return; }
     freeCancel(); d.type = 'bg';
+    if (d.end) { finishDraw(); return; } // toucher le bout du tracé : terminé
   }
   if (d.type === 'pan' || d.moved) return;
   // clic sur le fond ou sur un tracé
@@ -244,7 +245,9 @@ const endPointer = ev => {
       if (hitId != null) { if (hitId !== S.sel) selectRoute(hitId); else if (d.shift) shiftInsert(d); else pickPitchAt(d); return; }
       if (d.shift && S.sel != null) { shiftInsert(d); return; }
       if (S.selPts.length) { setSelPts([]); S.magnet = null; renderSvg(); updateHint(); return; }
-      if (S.sel != null) deselect();
+      if (S.sel != null) { deselect(); return; }
+      const an = t.closest('[data-an]');
+      if (an) editAnnot(+an.dataset.an);
     }
   }
 };
@@ -350,7 +353,10 @@ function initPointer() {
       const lab = nt || bd || gt;
       if (lab && +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag || gt.dataset.pltag) !== S.sel) bd = gt = nt = null;
     }
-    if (S.field && m === 'draw') bd = gt = nt = null; // mode terrain : un trait peut partir du pied d'une autre voie
+    const finger = m === 'draw' && !S.startDraw && (ev.pointerType === 'touch' || S.field);
+    if (finger) bd = gt = nt = null; // un trait au doigt peut partir du pied d'une autre voie
+    const ln = finger && pt && selRoute() && selRoute().line;
+    if (ln && !S.hideLines && +pt.dataset.pt === (S.extendEnd === 'foot' ? 0 : ln.points.length - 1)) { down.end = true; freeStart(down); return; } // du bout du tracé : on le continue
     if (hd && m !== 'belay') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
     else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag || gt.dataset.pltag); }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
@@ -373,7 +379,7 @@ function initPointer() {
     else if (gt && gt.dataset.pltag) { down.type = 'pltag'; down.id = +gt.dataset.pltag; down.pitch = +gt.dataset.pitch; } // étiquette d'une longueur
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
     else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey || !!S.multi; } // Ctrl + glisser sur le fond (ou Multi) : rectangle de sélection
-    else if (m === 'draw' && (ev.pointerType === 'pen' || S.field) && !S.hideLines) freeStart(down); // stylet, mode terrain : glisser trace à main levée (sector-tools.js)
+    else if (m === 'draw' && !S.startDraw && (ev.pointerType === 'pen' || finger) && !S.hideLines) freeStart(down); // stylet, doigt : glisser trace à main levée (sector-tools.js)
   });
   el.stage.addEventListener('pointermove', ev => {
     S.ptr = photo() ? toNorm(ev) : null;
@@ -504,7 +510,7 @@ function initPointer() {
     if (S.mode === 'annot' && photo() && annotC().key(ev)) return;
     if ((k === 'm' || k === 'M') && !ev.repeat) { setNoMagnet(true); return; }
     if (ev.code === 'Space') { ev.preventDefault(); S.space = true; el.stage.classList.add('pan'); return; }
-    if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.focus(); el.filter.select(); return; }
+    if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.hidden = el.listTools.hidden = false; el.filter.focus(); el.filter.select(); return; }
     if (k === 'Escape') { if (stepBack()) ev.preventDefault(); return; } // même ordre que Retour (sector-view.js)
     if (k === 'Enter') {
       if (S.startDraw) { joinStart(null); return; }

@@ -215,10 +215,8 @@ a.card:focus-visible { outline-offset: -2px; }
 /* place étroite : les actions du tracé sur une ligne qui défile (le menu ⋯ est posé à l'écran, jamais rogné) */
 /* une voie choisie : la barre reste sur une ligne ; les actions du tracé prennent la place qui reste et défilent */
 .toolbar:has(> .ctxacts:not([hidden])) { flex-wrap: nowrap; }
-.toolbar:has(> .ctxacts:not([hidden])) > .toolgrp { flex: none; }
 /* téléphone : outils en icônes et pastille seule (le nom est dans le panneau sous la photo) */
 @media (max-width: 600px) {
-  .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb, .toolbar:has(> .tracegrp:not([hidden])) .btn.tool .lb { display: none; }
   .ctxname { display: none; }
   .ctxroute { min-width: 0; padding-left: var(--s2); }
 }
@@ -240,13 +238,6 @@ button.chip.warnchip { cursor: pointer; }
 
 /* colonne de droite : onglets, une seule zone de défilement par onglet */
 .side { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--border); }
-.tablist { flex: none; display: flex; padding: 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
-.tab { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; padding: .7rem .35rem .55rem; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.tab:hover { color: var(--fg); }
-.tab:focus-visible { outline-offset: -2px; }
-.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
-.tab .badge { min-width: 1.3rem; padding: 0 .3rem; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; line-height: 1.3; }
-.tab[aria-selected="true"] .badge { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .tabpanel { flex: 1 1 0; min-height: 0; overflow: auto; padding: var(--s3) var(--s4) var(--s5); }
 .tabpanel.flush { padding: 0; }
 .side label { display: block; font-size: 12px; color: var(--muted); margin-top: var(--s3); }
@@ -621,7 +612,7 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
   .apphead > .sp { flex: 1 1 0; }
   .apphead .brand .brandname, .apphead .placesbtn .placesname, .apphead .placesbtn .caret { display: none; }
 }
-@container (max-width: 800px) { .main { grid-template-columns: minmax(0, 1fr) 340px; } .tab { padding-left: .25rem; padding-right: .25rem; font-size: 12px; } }
+@container (max-width: 800px) { .main { grid-template-columns: minmax(0, 1fr) 340px; } }
 
 /* sites : blocs de l'accueil, page d'un site */
 .siteblock { margin-bottom: var(--s6); }
@@ -843,14 +834,8 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .calbox[hidden] { display: none; }
 .caltitle { font-weight: 700; font-size: 13px; }
 .toolbar.mode .calbox .btn { background: var(--accent-fg); color: var(--accent); border-color: var(--accent-fg); font-weight: 700; }
-.toolgrp { display: inline-flex; gap: var(--s1); flex: none; }
-.btn.tool { gap: .4rem; padding: 0 var(--s3); font-weight: 600; }
-.btn.tool .ico { flex: none; }
-.btn.tool[aria-pressed="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
 .toolhelp { padding: .3rem var(--s3); font-size: 13px; line-height: 1.35; color: var(--fg); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-bottom: 1px solid var(--border); } /* bandeau sous la barre d'outils */
 .toolhelp:empty { display: none; }
-.magnetbtn[aria-pressed=true], .chainbtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
-.magnetslot { display: contents; }
 /* ‹ voie › sous la photo : en plein écran (pas de liste) et sur téléphone (liste sous la photo) ; ailleurs la liste et
    ‹ › de la fiche suffisent */
 @media (min-width: 601px) { .editor:not(.sfs) .fsgrp .fsnav { display: none; } }
@@ -859,7 +844,6 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .belaymenu { gap: .4rem; }
 .belaymenu .belayico { background: #fff; border-radius: 4px; flex: none; }
 /* peu de place (colonne de la photo étroite, quel que soit le mode) : icônes seules, sauf l'outil actif qui garde son mot */
-@container stagecol (max-width: 700px) { .btn.tool:not([aria-pressed="true"]) .lb { display: none; } .btn.tool { padding: 0 var(--s2); } }
 #stage { cursor: default; }
 #stage.m-select { cursor: default; }
 #stage.m-draw { cursor: crosshair; }
@@ -1064,14 +1048,12 @@ details.sect details.sect { border-top-style: dashed; }
   #f-side { border-left: 0; border-top: 1px solid var(--border); min-width: 0; }
   .sidegrip { display: flex; align-items: center; gap: var(--s2); flex: none; padding: 0 var(--s2); background: var(--surface2); border-bottom: 1px solid var(--border); }
   #f-side.collapsed { overflow: hidden; }
-  #f-side.collapsed .tablist, #f-side.collapsed .tabpanel { display: none; }
+  #f-side.collapsed .tabpanel { display: none; }
   .gripbar { flex: 1; display: grid; place-items: center; min-height: 2.5rem; cursor: row-resize; touch-action: none; border-radius: var(--r); }
   .gripbar > span { display: block; width: 3.2rem; height: 5px; border-radius: 3px; background: var(--input-border); }
   .gripbar:focus-visible > span, .gripbar:hover > span { background: var(--accent); }
   .sidetoggle { flex: none; }
   /* les outils gardent leur mot (icône + mot), sur plusieurs lignes si besoin */
-  .btn.tool .lb { display: inline; }
-  .btn.tool { padding: 0 var(--s3); }
   .toolbar { gap: var(--s1) var(--s2); }
   .stagebar { gap: var(--s1) var(--s2); }
   .hint { display: none; }
@@ -1106,9 +1088,8 @@ details.sect details.sect { border-top-style: dashed; }
 }
 /* cibles tactiles : 40 px au moins pour tout ce qu'on touche (petit écran ou écran tactile) */
 @media (max-width: 900px), (pointer: coarse) {
-  .btn, .btn.sm, .btn.icon, .btn.sm.icon, .tab, .menuitem, .draghandle, .mainnav .navlink, .headctl select, .photobox select, .crumb select { min-height: 40px; }
+  .btn, .btn.sm, .btn.icon, .btn.sm.icon, .menuitem, .draghandle, .mainnav .navlink, .headctl select, .photobox select, .crumb select { min-height: 40px; }
   .btn.icon, .btn.sm.icon, .draghandle { min-width: 40px; }
-  .tab { padding-top: .6rem; padding-bottom: .5rem; }
   #routes li { min-height: 44px; }
   .side input[type=text], .side input[type=number], .side select, .side textarea, .tcard input[type=text], .tcard select { min-height: 40px; }
   .infobtn { width: 2.25rem; height: 2.25rem; }
@@ -1138,12 +1119,11 @@ details.sect details.sect { border-top-style: dashed; }
 }
 @media (max-width: 380px) { .apphead .btn.pubbtn { padding: 0 var(--s1); } } /* 360 px : le menu ⋯ tient sur la ligne */
 @media (max-width: 360px) { .apphead > .sp { display: none; } }
-@media (max-width: 900px) { .toolgrp { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
 /* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
 .hico { flex: none; display: block; }
 .histbtn, .previewbtn { gap: .4rem; }
 .pvtoggle[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); } /* sans color : texte blanc de [aria-pressed] sur fond clair */
-@media (max-width: 600px) { .btn.tool { padding: 0 var(--s2); gap: .25rem; } .toolgrp { gap: 4px; } .toolbar { padding-left: var(--s2); padding-right: var(--s2); } }
+@media (max-width: 600px) { .toolbar { padding-left: var(--s2); padding-right: var(--s2); } }
 @media (max-width: 900px), (pointer: coarse) {
   .apphead .brand, .crumb > a, .crumb > span, .crumbbar a, .tabbar a { min-height: 40px; }
   .zoomrange { min-height: 40px !important; }
@@ -1151,7 +1131,7 @@ details.sect details.sect { border-top-style: dashed; }
   #routes .draghandle, .cardfoot .draghandle { min-height: 40px; min-width: 40px; }
   .side .thumbitem .draghandle { width: 2.2rem; height: 2.2rem; min-width: 0; min-height: 0; }
   .side .itemhead .draghandle { min-width: 36px; }
-  .btn.sm, .btn.tool, .tab, .nodegrp .btn.nb { min-height: 40px; }
+  .btn.sm, .nodegrp .btn.nb { min-height: 40px; }
 }
 /* téléphone (≤ 600 px) : en-tête sur une ligne, fil d'Ariane sur une ligne, la photo garde sa place */
 @media (max-width: 600px) {
@@ -1665,7 +1645,6 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .editor.sfs.sfs-side .fsvhead { display: flex; align-items: center; flex: none; gap: var(--s2); padding: var(--s1) var(--s2) 0; }
 .editor.sfs.sfs-side .fsvhead .fsgrip { flex: 1; align-self: stretch; }
 /* la feuille du mode normal, repliée sur téléphone, masque son contenu : pas dans le panneau du plein écran */
-.editor.sfs #f-side.collapsed .tablist { display: flex; }
 .editor.sfs #f-side.collapsed .tabpanel:not([hidden]) { display: block; }
 @media (max-width: 900px) {
   .editor.sfs.sfs-side #f-side { left: 0; right: 0; top: auto; bottom: var(--fsv-bot, 5rem); width: auto; height: var(--fsv-h, 40%);
@@ -1702,8 +1681,6 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .editor.sfs .toolbar > .toolhelp { flex: 1 1 0; min-width: 0; }
 .editor.sfs .toolbar { box-sizing: border-box; height: 3.1rem; } /* hauteur fixe : un bouton un peu plus haut (⋯ du tracé) ne la change pas */
 @media (pointer: coarse) { .editor.sfs .toolbar { height: 3.5rem; } }
-.editor.sfs .btn.tool .lb { display: none; }
-.editor.sfs .btn.tool { padding: 0 var(--s2); }
 @media (max-width: 600px) {
   .editor.sfs .stagebar { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "main extra" "fs fs"; gap: var(--s1) var(--s2); overflow: hidden; }
   .editor.sfs .barmain { grid-area: main; display: flex; align-items: center; gap: var(--s1) var(--s2); }
@@ -1884,12 +1861,6 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .card .meta.shared { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* téléphone : les outils de la photo sur une ligne ; seul l'outil actif garde son mot (les autres : icône,
    nom accessible et infobulle) */
-@media (max-width: 600px) {
-  .toolgrp { flex-wrap: nowrap; }
-  .btn.tool .lb { display: none; }
-  .btn.tool[aria-pressed="true"] .lb { display: inline; }
-  .btn.tool { min-width: 40px; justify-content: center; }
-}
 .btn.resetbtn.isdefault { visibility: hidden; }
 /* rythme des pages : un même écart entre les blocs (alerte, Premiers pas, résumé, aide, cartes), le même rayon et
    le même retrait intérieur pour les bandeaux */
@@ -2041,14 +2012,11 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
    Les outils forment un groupe segmenté (un cadre commun), seul l'outil actif est en couleur ; tout le reste (voie,
    actions du tracé, menus, actions de l'outil) : boutons sans cadre, même hauteur, survol teinté. Seul « Terminer »
    (tracé en cours) est un bouton plein. Un bouton enfoncé hors outils (Prolonger) : teinte légère, pas de bleu plein. */
-.toolbar .toolgrp { gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: calc(var(--r) + 2px); background: var(--bg); }
 .toolbar .btn { min-height: 2rem; border-color: transparent; background: transparent; box-shadow: none; font-size: 13px; font-weight: 500; }
 .toolbar .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); filter: none; }
 .toolbar .btn:disabled { border-color: transparent; }
-.toolbar .btn.tool { font-weight: 600; }
-.toolbar .btn.tool[aria-pressed="true"], .toolbar .btn.tool[aria-pressed="true"]:hover { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
 .toolbar .btn.primary, .toolbar .btn.primary:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); }
-.toolbar .btn[aria-pressed="true"]:not(.tool), .toolbar .btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--fg); }
+.toolbar .btn[aria-pressed="true"], .toolbar .btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--fg); }
 .toolbar .caret { font-size: 10px; opacity: .65; }
 .toolbar .menubtn { gap: .35rem; }
 
@@ -2158,7 +2126,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 
 /* écran tactile : cibles de 44 px au moins (outils, barre sous la photo, ‹ › de la fiche, liens d'ajout) */
 @media (pointer: coarse) {
-  .toolbar .btn.tool, .stagebar .btn, .stagebar select, .ctxacts .btn, .detailhead .btn, .borderbox .btn, .borderbox button { min-height: 44px; min-width: 44px; }
+  .toolbar .btn, .stagebar .btn, .stagebar select, .ctxacts .btn, .detailhead .btn, .borderbox .btn, .borderbox button { min-height: 44px; min-width: 44px; }
 }
 
 /* éditeur compact (description d'un secteur, d'une voie) : un champ aux couleurs de l'éditeur, pas la feuille d'une page */
@@ -2280,9 +2248,6 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .toolbar > .sharedgrp { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 }
 /* écran de portable : les outils d'une voie choisie passent en icônes (infobulle et nom accessible gardés) */
-@media (min-width: 601px) and (max-width: 1900px) {
-  .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb, .toolbar:has(> .tracegrp:not([hidden])) .btn.tool .lb { display: none; }
-}
 /* Aucun bouton rogné ou poussé hors de vue : la consigne ne prend que la place qui reste, puis les libellés « Aimant »,
    « Retirer » et « Relais de la voie » s'effacent (icône, infobulle et nom accessible gardés), puis le nom de la voie. */
 @media (min-width: 601px) {
@@ -2292,7 +2257,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .toolbar > .sharedgrp .btn { flex: none; }
 }
 @container stagecol (min-width: 561px) and (max-width: 1500px) {
-  .toolbar > .ctxacts .magnetbtn .lb, .toolbar > .ctxacts #f-removept .lb, .toolbar > .tracegrp #f-relaymenu .lb, .toolbar > .sharedgrp .btn .lb { display: none; }
+  .toolbar > .ctxacts #f-removept .lb, .toolbar > .sharedgrp .btn .lb { display: none; }
   /* point partagé : « Partagé avec … » est dans l'infobulle du bouton, le nom de la voie dans le panneau */
   .toolbar > .ctxacts:not([hidden]) ~ .sharedgrp .sharedtxt, .toolbar:has(> .sharedgrp:not([hidden])) > .ctxroute .ctxname { display: none; }
   .toolbar:has(> .ctxacts:not([hidden])):has(> .sharedgrp:not([hidden])) > .ctxroute { min-width: 0; }
@@ -2360,17 +2325,16 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
   .minimap .minibox { position: absolute; background: none; border: 2px solid #ffd43b; box-shadow: 0 0 0 100px rgb(0 0 0 / .45); pointer-events: none; }
 
   /* barre d'outils d'une voie choisie : tout tient sur l'écran, sans défiler. Des icônes ; Aimant, Simplifier, Départ
-     commun, Autre départ, Prolonger et Déplacer ensemble sont dans ⋯ (phoneTraceItems). Des points choisis : leur type et
+     commun, Autre départ, Prolonger et Déplacer ensemble sont dans ⋯ (traceItems). Des points choisis : leur type et
      Retirer prennent la place du numéro et de l'aimant. */
   .toolbar .ctxacts .lb, .toolbar .tracegrp .lb, .toolbar .ctxacts .caret, .toolbar .tracegrp .caret { display: none; }
-  .toolbar .tracegrp #f-simplify, .toolbar .tracegrp #f-common, .toolbar .tracegrp #f-addstart, .toolbar .ctxacts #f-extend, .toolbar > .sharedgrp { display: none; }
-  .toolbar:has(#f-nodetype, #f-removept):has(.nodegrp:not([hidden])) :is(.ctxroute, #f-magnet) { display: none; }
+  .toolbar .ctxacts #f-extend, .toolbar > .sharedgrp { display: none; }
+  .toolbar:has(#f-nodetype, #f-removept):has(.nodegrp:not([hidden])) .ctxroute { display: none; }
   .toolbar:has(> .ctxacts:not([hidden])) { gap: var(--s1); }
   .toolbar .ctxacts, .toolbar .tracegrp { flex: none; overflow: visible; gap: 2px; }
   .toolbar .tracegrp { padding-left: 0; border-left: 0; }
   .toolbar .nodegrp { padding: 0; border: 0; }
   .toolbar .ctxacts .btn, .toolbar .tracegrp .btn { min-width: 40px; padding: 0; justify-content: center; }
-  .toolbar .toolgrp .btn.tool { min-width: 40px; }
   .toolbar .ctxroute { padding-left: 0; border-left: 0; }
 
   /* en-tête de la feuille ouverte sur une voie : numéro, nom et ⋯ (placeTitle) ; fermée : la ligne qui l'ouvre */
@@ -2418,7 +2382,6 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
   .tabbar > .tabnav > * { flex: none; }
 }
 @media (max-width: 360px) {
-  .toolbar .toolgrp .btn.tool, .toolbar .ctxacts .btn, .toolbar .tracegrp .btn { min-width: 34px; }
   .toolbar:has(> .ctxacts:not([hidden])) .ctxroute { display: none; }
 }
 
@@ -2473,3 +2436,71 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
   .toolbar .toolextra:has(> .schseg) .btn { flex: none; padding: 0 .5rem; }
   .stagewrap > .schcard { left: var(--s2); right: var(--s2); bottom: auto; top: 52px; max-width: none; }
 }
+
+/* ----- barre de la photo d'un secteur : ce qu'on peut faire maintenant (sector-tools.js, syncToolbar) ----- */
+.toolbar [hidden], .listtools[hidden], .quickbar[hidden] { display: none; }
+.toolbar .btn.newroute { padding: 0 var(--s4); font-weight: 700; }
+.toolbar .btn.newroute:not(.primary) { border-color: var(--input-border); margin-left: var(--s2); }
+.toolbar > .toolextra:empty, .toolbar > .fichebtn { display: none; }
+.toolbar > .ctxroute { padding-left: 0; border-left: 0; }
+.toolbar > #f-exit { order: 100; }
+.toolbar > #f-exit:not(.primary) { border-color: var(--input-border); }
+.editor:not(.sfs) .photosbtn { display: none; } /* le menu ⋯ de l'en-tête l'ouvre ; en plein écran, l'en-tête est masqué */
+.panelhead { position: sticky; top: calc(-1 * var(--s3)); z-index: 3; display: flex; align-items: center; gap: var(--s3); margin: calc(-1 * var(--s3)) calc(-1 * var(--s4)) var(--s3); padding: var(--s2) var(--s4); background: var(--surface); border-bottom: 1px solid var(--border); }
+.panelhead h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.panelhead h2:focus { outline: none; }
+/* menu « + Ajouter » : les annotations courantes en grandes cases (dessin et mot), le reste en lignes */
+#f-add + .menu .menurow { margin-bottom: var(--s1); }
+#f-add + .menu .menurow .menuitem { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1 1 0; min-width: 0; min-height: 56px; padding: var(--s1); border: 1px solid var(--border); text-align: center; line-height: 1.15; }
+#f-add + .menu .anico { width: 24px; height: 24px; border-radius: 3px; }
+:root[data-dark] #f-add + .menu .anico { background: #e9e6dd; }
+@media (max-width: 600px) {
+  /* en haut de la feuille, sous le pouce : une seule rangée, sans cadre */
+  .sidegrip > .toolbar { min-height: 48px; padding: 0 0 var(--s1); border-bottom: 0; gap: var(--s2); }
+  .sidegrip > .toolbar.mode { padding: 0 var(--s2); border-radius: var(--r); }
+  .sidegrip > .toolbar .btn { min-height: 44px; }
+  .sidegrip > .toolbar > .newroute { flex: 1 1 auto; justify-content: center; font-size: 15px; }
+  .sidegrip > .toolbar > .ctxacts { margin-left: 0; }
+  .sidegrip > .toolbar > .kebabbox #f-add { border-color: var(--input-border); font-size: 15px; }
+  .sidegrip > .toolbar > .ctxroute { display: none; } /* juste au-dessus, dans la ligne de la feuille */
+  .sidegrip > .toolbar #f-relaymenu .lb { display: inline; }
+  .sidegrip > .toolbar > #f-exit, .sidegrip > .toolbar #f-finish { margin-left: auto; padding: 0 var(--s4); font-size: 15px; }
+  .sidegrip > .toolbar > .toolextra { flex: 1 1 auto; min-width: 0; }
+  /* des points choisis : leurs commandes prennent la place de « Nouvelle voie » */
+  .sidegrip > .toolbar:has(> .ctxacts:not([hidden]) > .nodegrp:not([hidden])) > :is(.newroute, .fichebtn) { display: none; }
+  .sidegrip > .toolbar > .fichebtn:not([hidden]) { display: inline-flex; flex: 1 1 auto; justify-content: center; order: -1; border-color: var(--input-border); font-size: 15px; font-weight: 700; }
+  .sidegrip > .toolbar > .fichebtn:not(.primary) { order: 1; flex: none; padding: 0 var(--s4); }
+  .sidegrip > .toolbar > .newroute.late { display: none; }
+  .sidegrip > .toolbar :is(#f-relaymenu, #f-tracemore) { border-color: var(--input-border); min-width: 48px; padding: 0 var(--s3); }
+  .sidegrip > .toolbar .btn.newroute { padding: 0 var(--s2); white-space: nowrap; margin-left: 0; }
+  /* Infos, PDF : rien à tracer, la barre laisse la place */
+  #f-side:is([data-tab="infos"], [data-tab="pdf"]) .sidegrip > .toolbar { display: none; }
+  /* ses menus passent devant la feuille ; fermés, il laisse passer devant lui ceux de la feuille, qui s'ouvrent vers le haut */
+  .editor:not(.sfs) > .appbar:has([aria-haspopup="menu"][aria-expanded="true"]) { position: relative; z-index: 30; }
+  .sheettitle .shhint { font-size: 14px; color: var(--fg); }
+}
+@media (max-width: 359px) { .sidegrip > .toolbar #f-relaymenu .lb { display: none; } .sidegrip > .toolbar { gap: var(--s1); } }
+.toolbar #f-add { border-color: var(--input-border); }
+.secback { display: none; }
+@media (max-width: 600px) {
+  /* secteur : retour, nom, annuler, ⋯ ; rétablir, aperçu, publier dans ⋯ (appHeader) */
+  .secbar .secback { display: inline-flex; flex: none; justify-content: center; font-size: 1.5rem; line-height: 1; border-color: transparent; }
+  .secbar .apphead { flex-wrap: nowrap; }
+  .secbar .apphead > :is(.brand, .sp, .hg-view, .pubbtn), .secbar .apphead > .kebabbox:has(> .placesbtn), .secbar .placesbtn, .secbar .hg-edit > .btn ~ .btn { display: none; }
+  .secbar .apphead > .crumbs { order: 0; flex: 1 1 0; min-width: 0; padding: 0; }
+  .secbar .crumb:not(:last-child), .secbar .crumb:last-child::before, .secbar .crumb:last-child .lvico-wrap { display: none; }
+  .secbar .crumb:last-child { flex: 1 1 auto; }
+  .secbar .crumb:last-child > span { flex: 1 1 auto; max-width: none; padding: 0; }
+  .secbar .crumb select { width: auto; max-width: 100%; border-color: transparent; font-size: 1.05rem; font-weight: 700; text-overflow: ellipsis; }
+  /* la fiche ouverte et la question de la cotation ont leurs propres boutons */
+  #f-side:not([data-sheet="ferme"]) .sheethead.sel ~ .toolbar, #f-side.asking .sidegrip > :is(.toolbar, .sheethead) { display: none !important; }
+}
+.askcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.askcard h2 { margin: 0; font-size: 1.05rem; }
+.askcard label { margin: 0; }
+.askcard > #f-ask-grade { width: 100%; min-height: 44px; margin: 0; padding: 0 var(--s3); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; font-weight: 700; }
+.askcard > #f-ask-grade.bad { border-color: var(--danger); }
+.askcard .gradepad { display: flex; margin: 0; }
+.askbtns { display: flex; gap: var(--s2); margin-top: var(--s2); }
+.askbtns .btn { flex: 1 1 0; justify-content: center; min-height: 48px; font-size: 15px; }
+.anmore > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--link); }

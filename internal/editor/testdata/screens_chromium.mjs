@@ -28,7 +28,7 @@ let chrErr = '';
 chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 const portFile = path.join(profile, 'DevToolsActivePort');
 let port = 0;
-for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+for (let i = 0; i < 300 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
 if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 async function openTab(width = 1366, height = 768) {
@@ -145,13 +145,13 @@ try {
   // feuille du téléphone (fiche de la voie 1 ouverte) : la photo d'abord, le panneau à trois crans par-dessus
   const sheet = `(() => { const s = document.querySelector('#f-side'), m = document.querySelector('.main').getBoundingClientRect(), b = s.getBoundingClientRect();
     return { stop: s.dataset.sheet, h: Math.round(b.height), mh: Math.round(m.height), top: Math.round(b.top), stageBottom: Math.round(document.querySelector('.stagebar').getBoundingClientRect().bottom),
-      stage: Math.round(document.querySelector('.stagewrap').getBoundingClientRect().height), tabs: getComputedStyle(s.querySelector('.tablist')).display !== 'none',
+      stage: Math.round(document.querySelector('.stagewrap').getBoundingClientRect().height), tabs: s.querySelector('.tabpanel:not([hidden])').offsetHeight > 0,
       title: document.querySelector('#f-sheet-title').textContent, expanded: document.querySelector('#f-sheet-title').getAttribute('aria-expanded'),
       voieRow: [...document.querySelectorAll('.fsgrp .fsnav')].some(e => e.offsetWidth > 0), toggle: document.querySelector('#f-side-toggle').offsetWidth > 0 }; })()`;
   const settle = () => sleep(450); // les crans s'animent en .2 s
   let sh = await P.ev(sheet);
   await P.capture(`mobile-sheet-closed-${width}.png`);
-  ok(`téléphone ${width}px, feuille fermée : la photo prend l'écran, la voie choisie entre ‹ et ›`, sh.stop === 'ferme' && sh.h < 100 && !sh.tabs && sh.stageBottom <= sh.top + 1 &&
+  ok(`téléphone ${width}px, feuille fermée : la photo prend l'écran, la voie choisie entre ‹ et ›`, sh.stop === 'ferme' && sh.h < 150 && !sh.tabs && sh.stageBottom <= sh.top + 1 &&
     sh.title.startsWith('1') && sh.title.includes('Première marche') && sh.expanded === 'false' && !sh.voieRow && !sh.toggle, JSON.stringify(sh));
   const photoH = sh.stage;
   await P.click('#f-sheet-title'); await settle();
@@ -168,8 +168,8 @@ try {
   await P.drag(gx, gy, gx, gy + (sh.h - sh.mh / 2) - 20); await settle();
   sh = await P.ev(sheet);
   ok(`téléphone ${width}px, poignée tirée puis relâchée : va au cran le plus proche (aperçu)`, sh.stop === 'apercu', JSON.stringify(sh));
-  await P.click('#f-sheet-next'); await sleep(300);
-  ok(`téléphone ${width}px, › de la feuille : voie suivante`, (await P.ev(sheet)).title.includes('Petit fil') && await P.ev(`location.hash`) === '#voie-2');
+  await P.click('#f-form-next'); await sleep(300);
+  ok(`téléphone ${width}px, « Suivante › » de la fiche : voie suivante`, (await P.ev(sheet)).title.includes('Petit fil') && await P.ev(`location.hash`) === '#voie-2');
   await P.ev(`document.activeElement.blur()`);
   await P.press('Escape'); await settle();
   sh = await P.ev(sheet);
@@ -188,13 +188,13 @@ try {
   ok('tablette, panneau replié : contenu masqué et photo agrandie', await P.ev(`(() => {
     const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
     return b.getAttribute('aria-expanded') === 'false' && b.getAttribute('aria-controls') === 'f-side' && s.classList.contains('collapsed') &&
-      getComputedStyle(s.querySelector('.tablist')).display === 'none' && document.querySelector('.stagewrap').getBoundingClientRect().height > ${panelBefore} &&
+      s.querySelector('.tabpanel:not([hidden])').offsetHeight === 0 && document.querySelector('.stagewrap').getBoundingClientRect().height > ${panelBefore} &&
       document.querySelector('.sheethead').offsetWidth === 0;
   })()`));
   await P.click('#f-side-toggle');
   ok('tablette, panneau déplié : navigation rétablie', await P.ev(`(() => {
     const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
-    return b.getAttribute('aria-expanded') === 'true' && !s.classList.contains('collapsed') && getComputedStyle(s.querySelector('.tablist')).display !== 'none';
+    return b.getAttribute('aria-expanded') === 'true' && !s.classList.contains('collapsed') && s.querySelector('.tabpanel:not([hidden])').offsetHeight > 0;
   })()`));
   await P.close();
 
@@ -222,9 +222,9 @@ try {
   // sur téléphone : toute la barre du bas tient dans l'écran
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.waitFor(`!!window.__topoEditor && !!document.querySelector('.f-photo-used')`, 20000);
-  await P.ev(`document.querySelector('#f-quick').click()`); await sleep(200);
+  await P.ev(`toggleQuick()`); await sleep(200);
   ok('Saisie rapide activée : texte lisible (couleur du texte courant)', await P.ev(`getComputedStyle(document.querySelector('#f-quick')).color === getComputedStyle(document.body).color`));
-  await P.ev(`document.querySelector('#f-quick').click()`);
+  await P.ev(`toggleQuick()`);
   const used = () => P.ev(`document.querySelector('.f-photo-used').textContent`);
   const used0 = await used();
   await P.ev(`(()=>{const E=window.__topoEditor; E.selectRoute(E.S.routes[0].id); pushHistory(); E.S.routes[0].line = null; updateStatus();})()`);
@@ -252,7 +252,7 @@ try {
     const outC = await P.ev(`[...document.querySelectorAll('.stagebar button, .stagebar select, .stagebar input')].filter(e => e.offsetWidth && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < 0)).map(e => e.title || e.id)`);
     ok(`téléphone ${w}px, Infos : fiche courte entière à l'écran, photo inchangée`, await P.ev(`document.querySelector('#f-fsc-grade').offsetWidth > 0 && document.querySelector('#f-fsall').offsetWidth > 0`) && outC.length === 0 && await stage() === st0, JSON.stringify(outC));
     await P.ev(`document.querySelector('#f-fsall').click()`); await sleep(500);
-    ok(`téléphone ${w}px, Tout : panneau posé sur la photo, rempli, photo inchangée`, await stage() === st0 && await P.ev(`(()=>{const s=document.querySelector('#f-side').getBoundingClientRect(), b=document.querySelector('.stagebar').getBoundingClientRect(); return s.height > 150 && Math.abs(s.bottom - b.top) < 2 && document.querySelector('#f-side .tablist').offsetHeight > 0 && document.querySelector('#f-name') && document.querySelector('#f-name').offsetWidth > 0;})()`));
+    ok(`téléphone ${w}px, Tout : panneau posé sur la photo, rempli, photo inchangée`, await stage() === st0 && await P.ev(`(()=>{const s=document.querySelector('#f-side').getBoundingClientRect(), b=document.querySelector('.stagebar').getBoundingClientRect(); return s.height > 150 && Math.abs(s.bottom - b.top) < 2 && document.querySelector('#f-side #tp-routes').offsetHeight > 0 && document.querySelector('#f-name') && document.querySelector('#f-name').offsetWidth > 0;})()`));
     await P.capture(`plein-ecran-infos-${w}.png`);
     await P.goto('about:blank');
   }

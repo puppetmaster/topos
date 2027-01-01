@@ -228,6 +228,8 @@ const undoLast = () => { S.undo.pop(); updateStatus(); };
 function schemaCancel() { if (SCH.stroke) { SCH.stroke = null; schemaLive(); } }
 
 async function schemaWord(at, it) {
+  // au doigt, la souris simulée suit le toucher : elle retirerait le curseur du champ, ou fermerait la fenêtre (focusField)
+  if (at && lastPointer === 'touch') { await new Promise(r => setTimeout(r, 350)); if (!schemaOn()) return; }
   const r = await dialog({ title: it ? tr('Modifier le mot') : tr('Écrire un mot sur le dessin'), confirm: it ? tr('Modifier') : tr('Poser'), fields: [{ label: tr('Mot'), value: it ? it.text : '', maxlength: SCH_WORD_MAX, placeholder: tr('ex. vire, dalle, grande arche') }], valid: v => !!v[0].trim() });
   if (!r || !schemaOn()) return;
   pushHistory();

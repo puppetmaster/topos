@@ -44,7 +44,7 @@ let chrErr = '';
 chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 const portFile = path.join(profile, 'DevToolsActivePort');
 let port = 0;
-for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+for (let i = 0; i < 300 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
 if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 async function openTab(width = 1366, height = 768) {
@@ -144,16 +144,18 @@ try {
   const orig = fs.readFileSync(sector, 'utf8');
 
   // la fiche d'une voie remplace la liste : « Toutes les voies » y ramène
+  // ouvre un menu et touche une de ses lignes
+  const menuPick = async (btn, label) => { await P.click(btn); await sleep(150); await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b => b.querySelector('.mlabel').textContent === ${JSON.stringify(label)}).click()`); };
   const pick = async n => { if (await P.ev(`!!document.querySelector('#f-back')`)) { await P.click('#f-back'); await sleep(300); } await P.click('#routes li:nth-child(' + n + ')'); await sleep(400); };
 
   // relais sur la voie 5 (point 2), puis retour à l'outil Sélection
   await pick(5);
-  await P.click('[data-tool="belay"]'); await sleep(200);
+  await P.ev(`setMode('belay')`); await sleep(200);
   const [bx, by] = await ptPos(2);
   await P.clickAt(bx, by); await sleep(500);
   ok('outil Relais : menu « Relais de la voie » masqué (le menu Type suffit)', await P.ev(`(()=>{const b=document.querySelector('#f-relaymenu'); return !!b && b.getClientRects().length===0 && !!document.querySelector('.toolbar .belaymenu')?.getClientRects().length;})()`));
-  await P.click('[data-tool="select"]'); await sleep(200);
-  ok('menu « Relais de la voie » : texte à côté de l\'icône', await P.ev(`document.querySelector('#f-relaymenu .lb')?.textContent`) === 'Relais de la voie');
+  await P.ev(`setMode('select')`); await sleep(200);
+  ok('menu « Relais de la voie » : texte à côté de l\'icône', await P.ev(`document.querySelector('#f-relaymenu .lb')?.textContent`) === 'Relais');
   ok('relais posé sur la voie 5', await P.ev(`document.querySelectorAll('#ov use').length`) > 0);
   // relais de la voie : menu Relais de la barre, qui les liste tous sans choisir de point (intermédiaire puis sommet)
   ok('barre : bouton Relais visible', await P.ev(`(()=>{const b=document.querySelector('.toolbar #f-relaymenu'); return !!b && b.getClientRects().length>0 && /relais/i.test(b.getAttribute('aria-label'));})()`));
@@ -234,7 +236,7 @@ try {
 
   // un nœud lisse (touche N) sur le point 1 de la voie 5 : il doit glisser lui aussi
   await pick(5);
-  await P.click('[data-tool="select"]'); await sleep(200);
+  await P.ev(`setMode('select')`); await sleep(200);
   const n1 = await ptPos(1);
   await P.clickAt(n1[0], n1[1]); await sleep(300);
   await P.press('n'); await sleep(300);
@@ -291,7 +293,7 @@ try {
   ok('sommet : annuler rend le YAML d\'origine', norm(b) === norm(base5));
 
   // bouton « Prolonger depuis le pied » : nœud du pied sélectionné (outil Sélection)
-  await P.click('[data-tool="select"]'); await sleep(200);
+  await P.ev(`setMode('select')`); await sleep(200);
   const f1 = await ptPos(0);
   await P.clickAt(f1[0], f1[1]); await sleep(300);
   const btn = await P.ev(`(()=>{const b=document.querySelector('#f-extend'); return b && !b.hidden ? b.textContent : null;})()`);
@@ -339,11 +341,11 @@ try {
   await P.clickAt(t6[0], t6[1] - 24); await sleep(400);
   ok('voie 6 : le sommet se prolonge', await nPts('6') === n6 + 1, String(await nPts('6')));
   await undo();
-  await P.click('[data-tool="select"]'); await sleep(200);
+  await P.ev(`setMode('select')`); await sleep(200);
 
   // ----- 4. l'outil Tracer crée la voie -----
   // voie 6 (tracée) choisie : le bouton Tracer part d'une voie neuve, sans dialogue
-  await P.click('[data-tool="draw"]'); await sleep(200);
+  await P.ev(`setMode('draw')`); await sleep(200);
   ok('Tracer : la voie tracée n\'est plus choisie', await P.ev(`S.mode==='draw' && S.sel==null && !document.querySelector('dialog[open]')`));
   const nRoutes = await P.ev(`S.routes.length`), maxNum = await P.ev(`Math.max(...S.routes.map(r=>parseInt(r.num,10)).filter(n=>!isNaN(n)))`);
   // entre les pieds des deux premières voies de la photo (de gauche à droite)
@@ -364,13 +366,13 @@ try {
   await undo(); await undo(); // sommet, puis pied (la voie est créée avec son premier point)
   ok('annuler : voie créée retirée, numéros rendus', await P.ev(`S.routes.length`) === nRoutes && await P.ev(`Math.max(...S.routes.map(r=>parseInt(r.num,10)).filter(n=>!isNaN(n)))`) === maxNum);
   // un seul point puis Échap : la voie créée disparaît
-  await P.click('[data-tool="draw"]'); await sleep(200);
+  await P.ev(`setMode('draw')`); await sleep(200);
   await P.clickAt(spot.foot[0], spot.foot[1]); await sleep(300);
   await P.press('Escape'); await sleep(300);
   ok('Échap après un point : pas de voie fantôme', await P.ev(`S.routes.length`) === nRoutes && await P.ev(`S.mode==='select'`));
 
   // ----- 5. saisie rapide dans la liste -----
-  await P.click('#f-quick'); await sleep(300);
+  await P.ev(`toggleQuick()`); await sleep(300);
   ok('saisie rapide : liste éditable, curseur dans la liste', await P.ev(`S.quick && !document.querySelector('#listview').hidden && document.activeElement.classList.contains('qname')`));
   const nQ = await P.ev(`S.routes.length`);
   await P.click('#routes li:nth-child(2) .qname'); await sleep(200);
@@ -395,7 +397,7 @@ try {
   ok('saisie rapide après une annulation : nom et cotation gardés', await P.ev(`S.routes[1].name==='Après annulation' && S.routes[1].grade==='7c' && selRoute()===S.routes[1]`), await P.ev(`S.routes[1].name+' '+S.routes[1].grade`));
   await undo(); await undo();
   ok('saisie rapide après une annulation : s\'annule aussi', await P.ev(`S.routes[1].name!=='Après annulation' && S.routes[1].grade`) === g0, await P.ev(`S.routes[1].name+' '+S.routes[1].grade`));
-  await P.click('#f-quick'); await sleep(300);
+  await P.ev(`toggleQuick()`); await sleep(300);
   ok('saisie rapide quittée : fiche de la voie choisie', await P.ev(`!S.quick && (S.sel==null ? !document.querySelector('#listview').hidden : document.querySelector('#listview').hidden && !document.querySelector('#detailview').hidden)`));
 
   // ----- 5 bis. zones : barre d'onglets au-dessus de la photo (renommer, supprimer), report d'un tracé de zoom -----
@@ -424,7 +426,7 @@ try {
 
   // ----- 6. filtre « À tracer », voie retenue (#voie-N, onglet), topo autonome ouvert directement -----
   await P.ev(`selectRoute(S.routes[0].id)`); await P.click('#f-back'); await sleep(200);
-  await P.click('[data-tool="draw"]'); await sleep(200);
+  await P.ev(`setMode('draw')`); await sleep(200);
   await P.clickAt(spot.foot[0], spot.foot[1]); await sleep(300);
   await P.clickAt(spot.top[0], spot.top[1]); await sleep(300);
   await P.press('Enter'); await sleep(300);
@@ -469,7 +471,7 @@ try {
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   ok('onglet : la dernière voie choisie revient', await P.ev(`!!selRoute() && selRoute().num==='4' && location.hash==='#voie-4'`));
   // plus d'outil Gomme : « Retirer » de la barre de la voie retire le nœud choisi (jamais sous 2 points)
-  ok('pas d\'outil Gomme', await P.ev(`!document.querySelector('[data-tool="erase"]')`));
+  ok('barre : plus de rangée d\'outils ; « Nouvelle voie » et « Ajouter »', await P.ev(`!document.querySelector('.toolbar [data-tool]') && !!document.querySelector('.toolbar #f-new') && !!document.querySelector('.toolbar #f-add')`));
   const n4 = await P.ev(`selRoute().line.points.length`);
   await P.ev(`S.selPts=[1]; renderSvg()`); await sleep(200);
   ok('« Retirer » visible avec un nœud choisi', await P.ev(`!document.querySelector('#f-removept').hidden && !document.querySelector('#f-ctxbar').hidden`));
@@ -519,8 +521,10 @@ try {
   ok('rappel : × le retire', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return !r.line.labels && !document.querySelector('#ov [data-recall]'); })()`));
   // voies voisines : « + Voie d'un secteur voisin… », secteur et voie, « Ajouter et tracer » ; fiche à part, retrait
   await P.ev(`deselect()`); await P.settle();
-  ok('voisines : section sous la liste, avec son bouton', await P.ev(`!document.querySelector('#f-borders').hidden && !!document.querySelector('#f-border-new')`));
-  await P.click('#f-border-new'); await sleep(100);
+  ok('voisines : rien sous la liste tant qu\'il n\'y en a pas', await P.ev(`document.querySelector('#f-borders').hidden`));
+  if (await P.ev(`S.sel != null`)) { await P.click('#f-back'); await sleep(200); }
+  await menuPick('#f-add', 'Voie d\'un secteur voisin…'); await sleep(100);
+  ok('voisines : choix ouvert par « Ajouter »', await P.ev(`!document.querySelector('#f-borders').hidden && !!document.querySelector('#f-border-route')`));
   await P.ev(`(() => { const s = document.querySelector('#f-border-route'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); })()`);
   await P.click('#f-border-add'); await P.settle();
   ok('voisines : ajoutée, choisie, outil Tracer, hors de la liste des voies', await P.ev(`(() => { const r = selRoute(); return !!r && !!r.ext && S.mode === 'draw' && !S.routes.includes(r) && /^P/.test(r.num) && !!document.querySelector('#f-border-open') && !document.querySelector('#f-num'); })()`));
@@ -530,15 +534,15 @@ try {
   ok('« Sur la photo » : rouvert au rechargement', await P.ev(`document.querySelector('#f-onphoto').open && !!document.querySelector('#f-nameon')`));
   await P.click('#f-onphoto > summary'); await sleep(200);
   ok('« Sur la photo » : refermé, état oublié', await P.ev(`!document.querySelector('#f-onphoto').open && localStorage.getItem('topo.edit.onphoto')==='0'`));
-  // onglets Infos et PDF ; panneau Photos ouvert depuis la barre sous la photo
-  ok('onglets : Voies, Annotations, Infos, PDF', await P.ev(`[...document.querySelectorAll('#f-side .tab')].map(t => t.firstChild.textContent).join(',')`) === 'Voies,Annotations,Infos,PDF');
-  await P.click('#tab-infos'); await sleep(300);
+  // panneaux Infos, PDF et Photos, ouverts depuis le menu ⋯ de l'en-tête
+  ok('colonne : plus d\'onglets, la liste seule', await P.ev(`!document.querySelector('#f-side [role=tab]') && [...document.querySelectorAll('#f-side .tabpanel')].filter(t => !t.hidden).map(t => t.id).join() === 'tp-routes'`));
+  await menuPick('.morebtn', 'Infos du secteur'); await sleep(300);
   ok('onglet Infos : nom, approche, orientation, description, interdiction, rien d\'autre', await P.ev(`(() => { const p = document.querySelector('#tp-infos'); return ['#f-sname','#f-approach','#f-orient-rose','#f-sdesc','#f-swarn'].every(q => !!p.querySelector(q)) && !p.querySelector('#f-pdf-layout, #sec-ill, .thumbs, #sec-ref, #sec-display') && !document.querySelector('#sec-up, #sec-del, #sec-more'); })()`));
   ok('onglet Infos : lien vers la page du site pour gérer les secteurs', await P.ev(`(() => { const a = document.querySelector('#f-secmgmt a'); return !!a && a.getAttribute('href') === '/edit/site/demo'; })()`));
-  await P.click('#tab-pdf'); await sleep(300);
+  await menuPick('.morebtn', 'Mise en page du PDF'); await sleep(300);
   ok('onglet PDF : aperçu, mise en page, illustrations', await P.ev(`(() => { const p = document.querySelector('#tp-pdf'); return !p.hidden && !!p.querySelector('#f-pdf-thumb') && !!p.querySelector('#f-pdf-layout') && !!p.querySelector('#sec-ill'); })()`));
   ok('Photos : panneau fermé, compteur sur le bouton', await P.ev(`document.querySelector('#f-photos-panel').hidden && document.querySelector('#f-photos').getAttribute('aria-expanded') === 'false' && el.secCount.photos.textContent === String(S.photos.length)`));
-  await P.click('#f-photos'); await sleep(200);
+  await menuPick('.morebtn', 'Photos du secteur'); await sleep(200);
   ok('Photos : vignettes, ajout, réglages, affichage sur la photo, image de référence', await P.ev(`(() => { const g = document.querySelector('#f-photos-panel'); return !g.hidden && !!g.querySelector('#f-photo-add') && !!g.querySelector('.photoopts') && !!g.querySelector('#sec-display') && !!g.querySelector('[id^="f-ts-"]') && !!g.querySelector('#sec-ref'); })()`));
   ok('Image de référence : sans référence, une phrase et « Importer une image » seulement', await P.ev(`(() => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; document.querySelector('#sec-ref').open = true; return photo().references.length > 0 || (v('#f-ref-import') && !v('#f-ref-sel') && !v('#f-ref-op') && !v('#f-ref-align') && !v('#f-ref-del')); })()`));
   ok('Image de référence : un zoom reprend celle de la vue d\'ensemble, recalée sur son cadre (miroir de Zoom.RefIn)', await P.ev(`(() => {

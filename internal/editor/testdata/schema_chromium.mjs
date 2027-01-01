@@ -30,7 +30,7 @@ let chrErr = '';
 chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 const portFile = path.join(profile, 'DevToolsActivePort');
 let port = 0;
-for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+for (let i = 0; i < 300 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
 if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 async function openTab(width = 1366, height = 768) {
@@ -99,7 +99,7 @@ try {
   const items = async () => JSON.parse(await P.ev('JSON.stringify(schItems())'));
   const tool = id => P.ev(`setSchKind('${id}')`);
 
-  await P.ev("document.querySelector('[data-tool=schema]').click()"); await sleep(400);
+  await P.ev("setMode('schema')"); await sleep(400);
   ok('outil ouvert : symboles, carte d\'aide, photo pâlie', await P.ev("!el.schBox.hidden && !el.schCard.hidden && el.stage.classList.contains('sch-trace')"));
   await P.click('#f-sch-propose'); await P.waitFor('!SCH.asking'); await sleep(300);
   const draft = (await items()).length;

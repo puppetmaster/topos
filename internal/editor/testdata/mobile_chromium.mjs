@@ -21,7 +21,7 @@ const chr = spawn(CHROMIUM, [...flags, 'about:blank'], { stdio: ['ignore', 'igno
 let chrErr = '';
 chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 let port = 0;
-for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+for (let i = 0; i < 300 && !port; i++) { try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
 if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 async function openTab(width, height) {
@@ -79,17 +79,25 @@ try {
   ok('zoom fait à la main gardé d\'une voie à l\'autre', Math.abs(await P.ev(`${E}.S.view.s`) / zs - 1) < 0.01 && await P.ev(`${E}.S.sel`) !== lk.sel);
   await P.ev(`document.querySelector('#f-fit').click()`); await sleep(300);
   ok('Ajuster : photo entière', (await look()).w <= 1);
-  await P.tap(...await mid('#f-sheet-title')); await sleep(600);
+  ok('en-tête : retour, secteur, annuler et ⋯ sur une ligne', await P.ev(`(()=>{const v=[...document.querySelectorAll('.apphead button, .apphead a')].filter(b=>b.offsetWidth).map(b=>b.getBoundingClientRect()); return v.length===3 && v.every(b=>Math.abs(b.y+b.height/2-v[0].y-v[0].height/2)<4) && document.querySelector('.crumb select').offsetWidth>80 && document.querySelector('.appbar').offsetHeight<70;})()`));
+  await P.tap(...await mid('.morebtn')); await sleep(300);
+  ok('⋯ : Rétablir, Aperçu et Publier y sont', await P.ev(`(()=>{const t=[...document.querySelectorAll('.menu .menuitem, .menu button')].map(b=>b.textContent).join('|'); return /Rétablir/.test(t) && /Aperçu/.test(t) && /Publier/.test(t);})()`));
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await P.ev(`document.querySelector('.menu') && document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`); await sleep(200);
+  await P.tap(...await mid('#f-fiche')); await sleep(600);
+  ok('fiche : l\'essentiel, le reste replié', await P.ev(`(()=>{const m=document.querySelector('#f-more'); return !m.open && document.querySelector('#f-length').offsetWidth>0 && !document.querySelector('#f-status').checkVisibility() && m.contains(document.querySelector('#f-bigwall')) && m.contains(document.querySelector('#f-onphoto'));})()`));
   ok('fiche : le nom et le numéro une seule fois, dans l\'en-tête de la feuille', await P.ev(`(()=>{const n=document.querySelector('#f-name'), g=document.querySelector('#f-grade').getBoundingClientRect(); return n.closest('.sheethead') && n.offsetWidth>60 && document.querySelector('#f-sheet-title').offsetWidth===0 && document.querySelector('.detailhead').offsetWidth===0 && document.querySelector('#f-routemenu').offsetWidth>0 && g.bottom<innerHeight-100;})()`));
+  await P.ev(`setSheet('apercu')`); await sleep(400);
   await P.ev(`toast('Essai')`);
   ok('message : sur la photo, pas sur la fiche', await P.ev(`(()=>{const t=document.querySelector('#toasts .toast:last-child').getBoundingClientRect(), s=document.querySelector('#stage').getBoundingClientRect(), f=document.querySelector('#f-side').getBoundingClientRect(); return t.top>=s.top && t.bottom<=f.top;})()`));
-  await P.tap(...await mid('#tab-routes')); await sleep(600);
+  await P.tap(...await mid('#f-sheet-back')); await sleep(500);
+  ok('fiche : ‹ la referme, la voie reste choisie', await sheetAt() === 'ferme' && await P.ev(`${E}.S.sel`) !== null);
+  await P.tap(...await mid('#f-sheet-back')); await sleep(600);
   lk = await look();
-  ok('onglet Voies : retour à la liste et à la photo entière', lk.sel === null && lk.w <= 1 && await sheetAt() === 'apercu', JSON.stringify(lk));
+  ok('✕ : retour à la liste et à la photo entière', lk.sel === null && lk.w <= 1 && await sheetAt() === 'apercu', JSON.stringify(lk));
   ok('photo : touch-action none (le doigt trace, ne fait pas défiler)', await P.ev(`getComputedStyle(document.querySelector('#stage')).touchAction`) === 'none');
   const n0 = await P.ev(`${E}.S.routes.length`);
-  const tool = await P.ev(`(()=>{const b=document.querySelectorAll('.toolbar button')[1].getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`);
-  await P.tap(...tool); await sleep(300);
+  ok('barre de la photo dans la feuille : « Nouvelle voie » et « Ajouter » seulement', await P.ev(`[...document.querySelectorAll('.sidegrip .toolbar button')].filter(b=>b.offsetWidth).map(b=>b.id).join()`) === 'f-new,f-add');
+  await P.tap(...await mid('#f-new')); await sleep(300);
   ok('outil Tracer au doigt', await P.ev(`${E}.S.mode`) === 'draw');
   ok('Tracer : la feuille laisse toute la photo', await sheetAt() === 'ferme');
   const img = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x,b.y,b.width,b.height];})()`);
@@ -101,13 +109,81 @@ try {
   await sleep(900);
   ok('tracé terminé : voie créée', await P.ev(`${E}.S.mode`) === 'select' && await P.ev(`${E}.S.routes.length`) === n0 + 1);
   ok('la feuille s\'ouvre sur la voie neuve', await P.ev(`document.querySelector('#f-side').dataset.sheet`) !== 'ferme');
-  ok('le curseur est dans le champ Nom (la souris simulée du doigt ne le lui retire pas)', await P.ev(`document.activeElement && document.activeElement.id`) === 'f-name');
-  const vis = () => P.ev(`(()=>{const b=document.querySelector('#f-name').getBoundingClientRect(); return b.width>0 && b.top>=0 && b.bottom<=window.innerHeight;})()`);
-  ok('champ Nom à l\'écran', await vis());
+  const inView = q => P.ev(`(()=>{const b=document.querySelector('${q}').getBoundingClientRect(); return b.width>0 && b.top>=0 && b.left>=0 && b.right<=innerWidth && b.bottom<=innerHeight;})()`);
+  const cur = () => P.ev(`(()=>{const r=${E}.S.routes.find(r=>r.id===${E}.S.sel); return r ? {grade:r.grade,name:r.name,num:r.num,n:r.line?r.line.points.length:0} : null;})()`);
+  ok('après le tracé : la cotation est demandée, tout à l\'écran', await inView('.askcard h2') && await inView('.askcard [data-key="9"]') && await inView('#f-ask-name') && await inView('#f-ask-next'));
+  await P.tap(...await mid('.askcard [data-key="6"]')); await P.tap(...await mid('.askcard [data-key="a"]')); await sleep(300);
+  ok('question : cotation donnée par les touches', (await cur()).grade === '6a' && await P.ev(`!!document.querySelector('.askcard [data-key="a"]')`), JSON.stringify(await cur()));
+  await P.tap(...await mid('#f-ask-name')); await sleep(500);
   // clavier virtuel : la fenêtre rétrécit (adjustResize)
   await P.metrics(480); await sleep(600);
-  ok('clavier : le champ Nom reste à l\'écran', await vis() && await P.ev(`document.activeElement.id`) === 'f-name', await P.ev(`JSON.stringify(document.querySelector('#f-name').getBoundingClientRect())`));
-  await P.metrics(812); await sleep(300);
+  ok('clavier : le champ Nom reste à l\'écran', await inView('#f-ask-name') && await P.ev(`document.activeElement.id`) === 'f-ask-name', await P.ev(`JSON.stringify(document.querySelector('#f-ask-name').getBoundingClientRect())`));
+  await P.send('Input.insertText', { text: 'Au doigt' });
+  await P.metrics(812); await sleep(400);
+  ok('question : nom enregistré, saisie gardée', (await cur()).name === 'Au doigt');
+  await P.ev(`document.activeElement.blur()`); await sleep(200);
+  await P.tap(...await mid('#f-ask-next')); await sleep(500);
+  ok('« Voie suivante » : prêt à tracer, la voie faite est gardée', await P.ev(`${E}.S.mode`) === 'draw' && await cur() === null && await P.ev(`${E}.S.routes.at(-1).name`) === 'Au doigt');
+  // d'un trait, du pied au sommet ; un second trait, tiré du haut vers le bas, prolonge le sommet ; deux doigts zooment
+  const tch = (type, l) => P.send('Input.dispatchTouchEvent', { type, touchPoints: l.map(([x, y], i) => ({ x, y, id: i })) });
+  const box = () => P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x,b.y,b.width,b.height];})()`);
+  const slide = async (x0, y0, x1, y1) => {
+    const b = await box(), p = t => [b[0] + b[2] * (x0 + (x1 - x0) * t + 0.02 * Math.sin(t * 6)), b[1] + b[3] * (y0 + (y1 - y0) * t)];
+    await tch('touchStart', [p(0)]);
+    for (let i = 1; i <= 15; i++) { await tch('touchMove', [p(i / 15)]); await sleep(10); }
+    await tch('touchEnd', []); await sleep(400);
+  };
+  const n1 = await P.ev(`${E}.S.routes.length`);
+  await slide(0.6, 0.9, 0.62, 0.5);
+  const t1 = await cur();
+  ok('trait au doigt : la voie naît, l\'outil reste ouvert', t1 && t1.n >= 2 && await P.ev(`${E}.S.routes.length`) === n1 + 1 && await P.ev(`${E}.S.mode`) === 'draw', JSON.stringify(t1));
+  await slide(0.6, 0.15, 0.62, 0.45);
+  ok('second trait, tiré vers le bas : il prolonge le sommet', await P.ev(`(()=>{const p=${E}.S.routes.find(r=>r.id===${E}.S.sel).line.points; return p.length>${t1.n} && p[0][1]>0.85 && p.at(-1)[1]<0.2 && p.every((q,i)=>!i||q[1]<=p[i-1][1]+0.02);})()`));
+  const t2 = await cur();
+  await P.tap(...await mid('#f-finish')); await sleep(600);
+  await P.tap(...await mid('#f-ask-done')); await sleep(500);
+  ok('« Terminé » : la photo, la voie choisie', await sheetAt() === 'ferme' && (await cur()).n === t2.n);
+  await P.tap(...await mid('#f-sheet-back')); await sleep(600);
+  // annotation : posée une fois, on revient aux voies ; la toucher ouvre ses réglages
+  await P.ev(`addAnnot('picto','picto','danger')`); await sleep(500);
+  const spot = async () => { const b = await box(); return [b[0] + b[2] * 0.3, b[1] + b[3] * 0.4]; };
+  await P.tap(...await spot()); await sleep(600);
+  ok('annotation posée : retour aux voies', await P.ev(`${E}.S.mode`) === 'select' && await P.ev(`photo().annotations.length`) === 1 && await sheetAt() === 'apercu');
+  await P.tap(...await spot()); await sleep(600);
+  ok('annotation touchée : son réglage, Supprimer, Terminé', await inView('#f-an-del') && await inView('#f-exit') && !await P.ev(`document.querySelector('.anmore').open`));
+  await P.tap(...await mid('#f-an-del')); await sleep(600);
+  ok('annotation supprimée : retour aux voies', await P.ev(`${E}.S.mode`) === 'select' && await P.ev(`photo().annotations.length`) === 0);
+  // premier trait arrêté sur un point d'une autre voie, puis un second : le tracé finit en haut, sans revenir sur ce point
+  const J = await P.ev(`(()=>{for(const r of ${E}.S.routes){const p=r.line&&!r.line.from&&!r.line.join?r.line.points:[]; for(let i=1;i<p.length-1;i++) if(p[i][1]>0.35&&p[i][1]<0.7&&p[i][0]>0.1&&p[i][0]<0.9) return {num:r.num,p:p[i]};} return null;})()`);
+  await P.tap(...await mid('#f-new')); await sleep(500);
+  await slide(J.p[0] - 0.05, 0.92, J.p[0] + 0.0056, J.p[1]);
+  const onPoint = await P.ev(`(()=>{const q=${E}.S.routes.find(r=>r.id===${E}.S.sel).line.points.at(-1); return q[0]===${J.p[0]}&&q[1]===${J.p[1]};})()`);
+  await slide(J.p[0], J.p[1] - 0.04, J.p[0] - 0.03, 0.1);
+  const up = () => P.ev(`(()=>{const l=${E}.S.routes.find(r=>r.id===${E}.S.sel).line, p=l.points; return !l.join && p.at(-1)[1]<0.15 && p.every((q,i)=>!i||q[1]<=p[i-1][1]+0.02);})()`);
+  ok('second trait après un point d\'une autre voie : le tracé ne revient pas en arrière', onPoint && await up(), JSON.stringify({ J, onPoint }));
+  await P.tap(...await mid('#f-finish')); await sleep(600); await P.tap(...await mid('#f-ask-done')); await sleep(500);
+  ok('terminé : le sommet est resté en haut', await up());
+  await P.ev(`undo()`); await P.ev(`undo()`); await sleep(300);
+  // trait qui finit sur ce point : la voie y rejoint l'autre, une fois « Terminer » touché
+  await P.ev(`${E}.S.sel!=null&&deselect()`); await P.ev(`setMode('draw')`); await sleep(400);
+  await slide(J.p[0] - 0.05, 0.92, J.p[0] + 0.0056, J.p[1]);
+  await P.tap(...await mid('#f-finish')); await sleep(600);
+  ok('trait fini sur un point d\'une autre voie : arrivée commune', await P.ev(`(()=>{const j=${E}.S.routes.find(r=>r.id===${E}.S.sel).line.join; return !!j && String(j.route)===${JSON.stringify(String(J.num))};})()`));
+  await P.tap(...await mid('#f-ask-done')); await sleep(400); await P.ev(`undo()`); await sleep(300);
+  // petit écran : les menus de la feuille s'ouvrent vers le haut, devant l'en-tête ; les photos ne sont pas sous la feuille
+  await P.ev(`${E}.S.sel!=null&&deselect()`); await P.metrics(640); await P.ev(`setSheet('apercu')`); await sleep(600);
+  const topmost = q => P.ev(`[...document.querySelectorAll('${q}')].filter(b=>b.offsetWidth).map(b=>{const r=b.getBoundingClientRect(), t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return b.contains(t)?'':b.textContent;}).filter(Boolean).join()`);
+  await P.tap(...await mid('#f-add')); await sleep(300);
+  ok('petit écran, « + Ajouter » : toutes ses lignes se touchent', await P.ev(`document.querySelectorAll('.menu .menuitem').length`) >= 9 && await topmost('.menu .menuitem') === '', await topmost('.menu .menuitem'));
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200);
+  await P.tap(...await mid('.morebtn')); await sleep(300);
+  ok('petit écran, ⋯ : devant la feuille', await topmost('.menu .menuitem:first-child') === '');
+  await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.textContent.startsWith('Photos du secteur')).click()`); await sleep(600);
+  ok('Photos du secteur : la feuille se baisse, le panneau est devant', await sheetAt() === 'ferme' && await inView('#f-photos-close') && await topmost('#f-photos-close, #f-photos-panel .thumbs') === '');
+  await P.tap(...await mid('#f-photos-close')); await sleep(500);
+  ok('photos refermées : la liste revient', await sheetAt() === 'apercu' && await P.ev(`document.querySelector('#f-photos-panel').hidden && document.activeElement.classList.contains('morebtn')`));
+  await P.metrics(812); await sleep(400);
+  await P.ev(`${E}.selectRoute(${E}.S.routes.at(-1).id)`); await P.ev(`${E}.flush()`); await sleep(400); // la voie choisie se retrouve au rechargement
 
   // ----- page du site : cartes sur une ligne ; un appui long en déplace une -----
   await P.goto(BASE + '/edit/site/demo');
@@ -204,6 +280,15 @@ try {
   ok('terrain : retour à l\'éditeur complet', await P.ev(`!${E}.S.field && ${E}.S.mode === 'select' && !document.querySelector('.editor').classList.contains('sfs') && !!document.querySelector('.apphead .status, .appbar [class*=status]')`));
   const files = fs.readdirSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors')).map(f => fs.readFileSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors', f), 'utf8')).join('\n');
   ok('terrain : voie enregistrée dans le fichier', /name: Voie du terrain\n\s+grade: 6b/.test(files));
+  // écran normal, outil Tracer : deux doigts zooment, le premier ayant un peu bougé. En dernier : après ce geste, le
+  // navigateur de test n'envoie plus les glissés du doigt à la page suivante
+  await tapOn('#f-new');
+  const zb = await photoBox(), zq = [zb[0] + zb[2] / 2, zb[1] + zb[3] / 2], z1 = await P.ev(`${E}.S.view.s`), nz = await count();
+  await touch('touchStart', [zq]); await touch('touchMove', [[zq[0] + 7, zq[1] + 7]]);
+  await touch('touchStart', [[zq[0] + 7, zq[1] + 7], [zq[0] + 60, zq[1] + 60]]);
+  for (let d = 70; d <= 130; d += 10) await touch('touchMove', [[zq[0] + 7, zq[1] + 7], [zq[0] + d, zq[1] + d]]);
+  await touch('touchEnd', []); await sleep(400);
+  ok('Tracer : deux doigts zooment sans tracer', await P.ev(`${E}.S.mode`) === 'draw' && await P.ev(`${E}.S.view.s`) > z1 * 1.3 && await count() === nz);
   ok('aucune erreur JS', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

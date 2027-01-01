@@ -98,7 +98,8 @@ function lineCap(lw) {
   return Math.min(1, Math.max(LINE_MAX, lw * fitS) / (lw * S.view.s));
 }
 
-// calque des annotations de la photo : éditable avec l'outil Annoter, sinon inerte. Inerte, il est gardé tant que
+// calque des annotations de la photo : éditable avec l'outil Annoter ; sans outil ni voie choisie, en toucher une l'ouvre
+// (editAnnot) ; sinon inerte. Hors de l'outil, il est gardé tant que
 // les annotations, la taille et le zoom ne changent pas : glisser un nœud ou une étiquette ne le refait pas (des
 // centaines d'éléments sur une photo très annotée).
 let annotsMemo = { key: '', node: null };
@@ -106,10 +107,11 @@ function annotsLayer(k) {
   if (S.mode === 'annot') return annotC().layer(S.W, S.H, k);
   const anns = photo().annotations || [];
   if (!anns.length) return null;
+  const inert = g => (S.mode === 'select' && S.sel == null ? g.removeAttribute('pointer-events') : g.setAttribute('pointer-events', 'none'));
   const key = JSON.stringify([anns, S.W, S.H, k, fontsKey()]);
-  if (annotsMemo.key === key) return annotsMemo.node;
-  const a = annotLayer(anns, S.W, S.H, k);
-  a.setAttribute('pointer-events', 'none');
+  if (annotsMemo.key === key) { inert(annotsMemo.node); return annotsMemo.node; }
+  const a = annotLayer(anns, S.W, S.H, k, { pick: true });
+  inert(a);
   annotsMemo = { key, node: a };
   return a;
 }
@@ -495,7 +497,6 @@ function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toas
 function toggleMagnet() {
   S.magnetOn = !S.magnetOn; S.magnet = null;
   try { localStorage.setItem('topo.edit.magnet', S.magnetOn ? '1' : '0'); } catch (e) { /* ignoré */ }
-  el.magnetBtn.setAttribute('aria-pressed', String(S.magnetOn));
   renderSvg(); toast(S.magnetOn ? tr('Aimant actif') : tr('Aimant désactivé'));
 }
 
