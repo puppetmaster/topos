@@ -241,11 +241,19 @@ function openSect(id) {
 
 // Photos : panneau par-dessus la photo, ouvert par le bouton « Photos » de la barre du bas (Échap ou × le ferme)
 function showPhotos(on, sect) {
-  el.photosPanel.hidden = !on;
+  el.photosPanel.hidden = !on; S.photosFrom = null;
   el.photosBtn.setAttribute('aria-expanded', String(on));
   if (!on) return;
+  if (phone() && !S.fs && sheetStop !== 'ferme') { S.photosFrom = S.tab === 'routes' ? sheetStop : 'apercu'; setSheet('ferme'); } // la feuille le couvrirait
   if (sect) openSect(sect);
   el.photosPanel.focus();
+}
+// fermé par × ou Échap : la feuille revient où elle était, le clavier au bouton qui l'ouvre
+function closePhotos() {
+  const back = S.photosFrom;
+  showPhotos(false);
+  if (back && phone() && !S.fs && sheetStop === 'ferme') setSheet(back);
+  (el.photosBtn.offsetWidth ? el.photosBtn : $('.morebtn')).focus();
 }
 
 // panneaux de la colonne : routes (la liste des voies ou la fiche de celle choisie), annots, infos, pdf. Un seul est
@@ -730,10 +738,10 @@ function initDom() {
     el.photoPdf,
     section('ill', tr('Illustrations'), [el.illBody, el.illFile])];
   el.photosPanel = h('section', { class: 'side photopanel', id: 'f-photos-panel', role: 'dialog', 'aria-labelledby': 'f-photos-title', tabindex: -1, hidden: true,
-    onkeydown: ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); showPhotos(false); el.photosBtn.focus(); } } },
+    onkeydown: ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePhotos(); } } },
     h('div', { class: 'photopanelhead' },
       h('h2', { id: 'f-photos-title' }, tr('Photos du secteur')),
-      h('button', { class: 'btn sm icon', type: 'button', id: 'f-photos-close', title: tr('Fermer (Échap)'), 'aria-label': tr('Fermer les photos'), onclick: () => { showPhotos(false); el.photosBtn.focus(); } }, '×')),
+      h('button', { class: 'btn sm icon', type: 'button', id: 'f-photos-close', title: tr('Fermer (Échap)'), 'aria-label': tr('Fermer les photos'), onclick: () => closePhotos() }, '×')),
     el.photosBody, el.replaceFile,
     section('display', tr('Affichage sur la photo'), [el.overlayBox, el.textBox, el.lineBox]),
     section('ref', tr('Image de référence'), [buildRefPanel()]));

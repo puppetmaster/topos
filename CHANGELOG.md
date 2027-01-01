@@ -30,6 +30,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ### Corrigé
 - Éditeur, dessin de la falaise au doigt : la fenêtre « Écrire un mot » pouvait perdre le curseur ou se refermer aussitôt.
+- Éditeur de secteur : prolonger une voie au-delà de son arrivée commune ramenait son tracé en arrière, sur ce point.
 
 ## [0.34.4] - 2026-12-31
 

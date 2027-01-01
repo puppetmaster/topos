@@ -153,6 +153,36 @@ try {
   ok('annotation touchée : son réglage, Supprimer, Terminé', await inView('#f-an-del') && await inView('#f-exit') && !await P.ev(`document.querySelector('.anmore').open`));
   await P.tap(...await mid('#f-an-del')); await sleep(600);
   ok('annotation supprimée : retour aux voies', await P.ev(`${E}.S.mode`) === 'select' && await P.ev(`photo().annotations.length`) === 0);
+  // premier trait arrêté sur un point d'une autre voie, puis un second : le tracé finit en haut, sans revenir sur ce point
+  const J = await P.ev(`(()=>{for(const r of ${E}.S.routes){const p=r.line&&!r.line.from&&!r.line.join?r.line.points:[]; for(let i=1;i<p.length-1;i++) if(p[i][1]>0.35&&p[i][1]<0.7&&p[i][0]>0.1&&p[i][0]<0.9) return {num:r.num,p:p[i]};} return null;})()`);
+  await P.tap(...await mid('#f-new')); await sleep(500);
+  await slide(J.p[0] - 0.05, 0.92, J.p[0] + 0.0056, J.p[1]);
+  const onPoint = await P.ev(`(()=>{const q=${E}.S.routes.find(r=>r.id===${E}.S.sel).line.points.at(-1); return q[0]===${J.p[0]}&&q[1]===${J.p[1]};})()`);
+  await slide(J.p[0], J.p[1] - 0.04, J.p[0] - 0.03, 0.1);
+  const up = () => P.ev(`(()=>{const l=${E}.S.routes.find(r=>r.id===${E}.S.sel).line, p=l.points; return !l.join && p.at(-1)[1]<0.15 && p.every((q,i)=>!i||q[1]<=p[i-1][1]+0.02);})()`);
+  ok('second trait après un point d\'une autre voie : le tracé ne revient pas en arrière', onPoint && await up(), JSON.stringify({ J, onPoint }));
+  await P.tap(...await mid('#f-finish')); await sleep(600); await P.tap(...await mid('#f-ask-done')); await sleep(500);
+  ok('terminé : le sommet est resté en haut', await up());
+  await P.ev(`undo()`); await P.ev(`undo()`); await sleep(300);
+  // trait qui finit sur ce point : la voie y rejoint l'autre, une fois « Terminer » touché
+  await P.ev(`${E}.S.sel!=null&&deselect()`); await P.ev(`setMode('draw')`); await sleep(400);
+  await slide(J.p[0] - 0.05, 0.92, J.p[0] + 0.0056, J.p[1]);
+  await P.tap(...await mid('#f-finish')); await sleep(600);
+  ok('trait fini sur un point d\'une autre voie : arrivée commune', await P.ev(`(()=>{const j=${E}.S.routes.find(r=>r.id===${E}.S.sel).line.join; return !!j && String(j.route)===${JSON.stringify(String(J.num))};})()`));
+  await P.tap(...await mid('#f-ask-done')); await sleep(400); await P.ev(`undo()`); await sleep(300);
+  // petit écran : les menus de la feuille s'ouvrent vers le haut, devant l'en-tête ; les photos ne sont pas sous la feuille
+  await P.ev(`${E}.S.sel!=null&&deselect()`); await P.metrics(640); await P.ev(`setSheet('apercu')`); await sleep(600);
+  const topmost = q => P.ev(`[...document.querySelectorAll('${q}')].filter(b=>b.offsetWidth).map(b=>{const r=b.getBoundingClientRect(), t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return b.contains(t)?'':b.textContent;}).filter(Boolean).join()`);
+  await P.tap(...await mid('#f-add')); await sleep(300);
+  ok('petit écran, « + Ajouter » : toutes ses lignes se touchent', await P.ev(`document.querySelectorAll('.menu .menuitem').length`) >= 9 && await topmost('.menu .menuitem') === '', await topmost('.menu .menuitem'));
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200);
+  await P.tap(...await mid('.morebtn')); await sleep(300);
+  ok('petit écran, ⋯ : devant la feuille', await topmost('.menu .menuitem:first-child') === '');
+  await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.textContent.startsWith('Photos du secteur')).click()`); await sleep(600);
+  ok('Photos du secteur : la feuille se baisse, le panneau est devant', await sheetAt() === 'ferme' && await inView('#f-photos-close') && await topmost('#f-photos-close, #f-photos-panel .thumbs') === '');
+  await P.tap(...await mid('#f-photos-close')); await sleep(500);
+  ok('photos refermées : la liste revient', await sheetAt() === 'apercu' && await P.ev(`document.querySelector('#f-photos-panel').hidden && document.activeElement.classList.contains('morebtn')`));
+  await P.metrics(812); await sleep(400);
   await P.ev(`${E}.selectRoute(${E}.S.routes.at(-1).id)`); await P.ev(`${E}.flush()`); await sleep(400); // la voie choisie se retrouve au rechargement
 
   // ----- page du site : cartes sur une ligne ; un appui long en déplace une -----

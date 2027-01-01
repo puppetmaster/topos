@@ -284,7 +284,7 @@ function finishDraw(force) {
     return;
   }
   const fresh = n >= 2 && r.id === S.drawnNew, ask = n >= 2 && phone() && !S.fs && !r.grade && !r.ext;
-  if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
+  if (S.chain && !force && n >= 2) { if (!r.line.join) autoJoin(r, ptKey(r.line.points[n - 1])); chainNext(r, fresh); return; }
   if (ask) S.ask = r.id; // téléphone : la cotation, sur de grosses touches (renderAsk)
   setMode('select');
   const joined = n >= 2 && !r.line.join && autoJoin(r, ptKey(r.line.points[n - 1])); // fini sur un point d'une autre voie : il la rejoint
@@ -823,7 +823,7 @@ async function addPoint(ev, shift, draw) {
     }
   }
   if (end === 'foot') { PointMath.prependPoint(line, p, { W: S.W, H: S.H }, normalizeNodes); at = 0; } // pied : tout glisse d'un cran
-  else insertPoint(line, at, p);
+  else { if (at === line.points.length) line.join = null; insertPoint(line, at, p); } // au-delà d'une arrivée commune : elle n'en est plus une
   if (mkey && line.points.length === 1) autoFrom(r, mkey); // premier point sur une autre voie : la variante en part
   S.selPt = at; S.lastAdd = Date.now();
   if (!hadLine || line.points.length <= 2) renderForm(); // la voie vient d'avoir un tracé : sa fiche s'en ressent
@@ -994,9 +994,10 @@ function freeFinish(d) {
   // trait qui repart du sommet : son premier point est ce sommet, pas un doublon
   const last = line.points[foot ? 0 : line.points.length - 1];
   if (last && Math.hypot((last[0] - simp[0][0]) * S.W, (last[1] - simp[0][1]) * S.H) * S.view.s < 12) simp.shift();
+  if (!foot) line.join = null; // il continue au-delà de l'arrivée commune, qui ramènerait son dernier point en arrière
   for (const p of simp) insertPoint(line, foot ? 0 : line.points.length, p);
   if (mkey) autoFrom(r, mkey); // trait commencé sur une autre voie : la variante en part
-  if (ekey && !foot && !line.join) autoJoin(r, ekey); // trait fini sur une autre voie : la variante la rejoint
+  if (ekey && !foot && !hand) autoJoin(r, ekey); // stylet, trait fini sur une autre voie : la variante la rejoint ; au doigt, un autre trait peut suivre (finishDraw)
   S.selPt = foot ? 0 : line.points.length - 1; S.lastAdd = 0; S.magnet = null; S.insHover = null;
   renderForm(); renderList(); renderSvg(); updateStatus(); syncMode();
   if (S.field) finishDraw();

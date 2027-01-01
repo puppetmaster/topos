@@ -2325,7 +2325,7 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
   .minimap .minibox { position: absolute; background: none; border: 2px solid #ffd43b; box-shadow: 0 0 0 100px rgb(0 0 0 / .45); pointer-events: none; }
 
   /* barre d'outils d'une voie choisie : tout tient sur l'écran, sans défiler. Des icônes ; Aimant, Simplifier, Départ
-     commun, Autre départ, Prolonger et Déplacer ensemble sont dans ⋯ (phoneTraceItems). Des points choisis : leur type et
+     commun, Autre départ, Prolonger et Déplacer ensemble sont dans ⋯ (traceItems). Des points choisis : leur type et
      Retirer prennent la place du numéro et de l'aimant. */
   .toolbar .ctxacts .lb, .toolbar .tracegrp .lb, .toolbar .ctxacts .caret, .toolbar .tracegrp .caret { display: none; }
   .toolbar .ctxacts #f-extend, .toolbar > .sharedgrp { display: none; }
@@ -2475,7 +2475,8 @@ body:has(.editor.field) #toasts { top: calc(3.75rem + env(safe-area-inset-top));
   .sidegrip > .toolbar .btn.newroute { padding: 0 var(--s2); white-space: nowrap; margin-left: 0; }
   /* Infos, PDF : rien à tracer, la barre laisse la place */
   #f-side:is([data-tab="infos"], [data-tab="pdf"]) .sidegrip > .toolbar { display: none; }
-  .editor:not(.sfs) > .appbar { position: relative; z-index: 30; } /* ses menus passent devant la feuille */
+  /* ses menus passent devant la feuille ; fermés, il laisse passer devant lui ceux de la feuille, qui s'ouvrent vers le haut */
+  .editor:not(.sfs) > .appbar:has([aria-haspopup="menu"][aria-expanded="true"]) { position: relative; z-index: 30; }
   .sheettitle .shhint { font-size: 14px; color: var(--fg); }
 }
 @media (max-width: 359px) { .sidegrip > .toolbar #f-relaymenu .lb { display: none; } .sidegrip > .toolbar { gap: var(--s1); } }

@@ -104,7 +104,10 @@ try {
   await P.click('#f-tracemore'); await sleep(200);
   const moreTxt = await P.ev(`[...document.querySelectorAll('.menu .menuitem')].map(b=>b.querySelector('.mlabel').textContent).join('|')`);
   ok('barre, menu ⋯ : aimant, simplifier, départs, positions automatiques, puis Effacer le tracé en dernier', /^Aimant\|Simplifier…\|Départ commun…\|\+ Autre départ\|.*Cotation : position automatique/.test(moreTxt) && /\|Effacer le tracé$/.test(moreTxt), moreTxt);
+  await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.textContent.startsWith('Simplifier')).click()`); await sleep(400);
+  const simpl = await P.ev(`${E}.S.tool && ${E}.S.tool.kind`);
   await P.press('Escape', 0, 'Escape'); await sleep(150);
+  ok('Simplifier refermé : le clavier revient au menu ⋯ du tracé', simpl === 'simplify' && await P.ev(`document.activeElement.id`) === 'f-tracemore', await P.ev(`document.activeElement.id`));
   ok('fiche : plus de boîte à outils', await P.ev(`!document.querySelector('#f-toolbox')`));
   ok('fiche : plus d\'onglets', await P.ev(`!document.querySelector('.formtabs, #f-tab-infos')`));
   // mode normal : la liste et ‹ › de la fiche choisissent la voie ; pas de ‹ voie › en double sous la photo, ni Infos
