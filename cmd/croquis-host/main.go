@@ -381,10 +381,10 @@ func printReset(ctx context.Context, a *auth.Service, u auth.User) error {
 func cmdMember(ctx context.Context, pool *pgxpool.Pool, cmd string, args []string) error {
 	use := i18n.Errorf("usage : croquis-host %s <espace> <adresse> <rôle> [--topo t | --site s]", map[string]string{"member": "member add", "invite": "invite"}[cmd])
 	if cmd == "member" {
-		if len(args) == 0 || args[0] != "add" {
+		if len(args) == 0 || args[0] != "add" { //nolint:gosec // G602
 			return use
 		}
-		args = args[1:]
+		args = args[1:] //nolint:gosec // G602
 	}
 	if len(args) != 3 && len(args) != 5 {
 		return use

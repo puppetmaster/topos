@@ -131,6 +131,35 @@
   (inner, rebuild)
 }
 
+#let construct(
+  func,
+  fields,
+  inner,
+) = {
+  let splat-inner = (func in (enum, list))
+
+  // Fields that have a special behavior
+  let number = if "number" in fields { (fields.remove("number"),) } else { () }
+  let alignment = if "alignment" in fields { (fields.remove("alignment"),) } else { () }
+  let dest = if "dest" in fields { (fields.remove("dest"),) } else { () }
+  let styles = if "styles" in fields { (fields.remove("styles"),) } else { () }
+  let inner = if splat-inner { (..inner,) } else { (inner,) }
+  let pos = (..dest, ..inner, ..number, ..styles, ..alignment)
+  func(..fields, ..pos)
+}
+
+#let destruct(
+  inner-field,
+) = (ct) => {
+  let func = ct.func()
+  let fields = ct.fields()
+  let inner = fields.remove(inner-field)
+
+  let rebuild(ct) = construct(func, fields, ct)
+
+  (func: func, fields: fields, inner: inner, rebuild: rebuild)
+}
+
 /// "Split" opaque content.
 /// -> (content?, content?)
 #let take-it-or-leave-it(
@@ -158,12 +187,18 @@
   fits-inside,
   /// Extra configuration options. -> dictionary
   cfg,
+  /// See explanation in @cmd:bisect:fits-inside. -> bool
+  can-take-everything: true,
 ) = {
   assert(cfg.hyphenate != false, message: "Internal error: `split-word` cannot be invoked when hypenation is not enabled.")
   import "../../hy-dro-gen/lib.typ" as hy
   let syllables = hy.syllables(ww, lang: cfg.lang, fallback: auto)
+  let rebuild-left(i) = {
+    let syls = syllables.slice(0, i)
+    syls.join("") + if not syls.last().ends-with("-") { "-" }
+  }
   for i in range(syllables.len()) {
-    if fits-inside(syllables.slice(0, i + 1).join("") + "-") {
+    if fits-inside(rebuild-left(i + 1)) {
       continue
     } else {
       if i == 0 {
@@ -171,15 +206,25 @@
         let right = ww
         return (left, right)
       } else {
-        let left = syllables.slice(0, i).join("") + "-"
+        let left = rebuild-left(i)
         let right = syllables.slice(i).join("")
         assert(fits-inside(left), message: "Internal error: edge case in `split-word` while handling '" + repr(ww) + "': does not fit in the allocated space")
         return (left, right)
       }
     }
   }
-  // TODO: assert that left fits and find test case that hits this
-  return (left, none)
+  // We hit this path when the word fits actually, since
+  // all prefixes of syllables fit. This usually happens
+  // when we have `can-take-everything: false`.
+  if can-take-everything {
+    // Hitting this path is a sign that the parent caller didn't do a great
+    // job (there was no need to split the word), but this is fine.
+    (ww, none)
+  } else if syllables.len() > 1 {
+    (rebuild-left(syllables.len() - 1), syllables.last())
+  } else {
+    (none, ww)
+  }
 }
 
 /// Split content with a ```typc "text"``` main field.
@@ -200,6 +245,8 @@
   fits-inside,
   /// Extra configuration options. -> dictionary
   cfg,
+  /// See explanation in @cmd:bisect:dispatch. -> bool
+  can-take-everything: true,
 ) = {
   let (inner, rebuild) = default-rebuild(ct, "text")
   let inner = inner.split(" ")
@@ -242,7 +289,7 @@
     }
   }
   let final-i = none
-  for i in (lo, lo + 1) {
+  for i in (lo, calc.min(lo + 1, inner.len() - 1)) {
     if fits-inside(rebuild(inner.slice(0, i + 1).join(" ")) + atom) {
       continue
     } else {
@@ -251,8 +298,24 @@
     }
   }
   if final-i == none {
-    // TODO: assert that left fits and find test case that hits this
-    return (rebuild(inner.join(" ")), none)
+    if can-take-everything {
+      return (rebuild(inner.join(" ")), none)
+    } else {
+      let last = inner.pop()
+      if cfg.hyphenate == false {
+        return (rebuild(inner.join(" ")), rebuild(last))
+      } else {
+        let (left-rec, right-rec) = split-word(last, ww => fits-inside(rebuild((..inner, ww).join(" ")) + atom), cfg, can-take-everything: false)
+        let left-words = if left-rec == none { inner } else {
+          (..inner, left-rec)
+        }
+        let left = if left-words == () { none } else {
+          rebuild(left-words.join(" ")) + lbreak
+        }
+        let right = rebuild(right-rec)
+        return (left, right)
+      }
+    }
   }
   let i = final-i
   if cfg.hyphenate == false {
@@ -297,15 +360,17 @@
   /// Extra configuration options. -> dictionary
   cfg,
 ) = {
-  let (inner, rebuild) = default-rebuild(ct, "child")
+  let (func, fields, inner, rebuild) = destruct("child")(ct)
+  //let (inner, rebuild) = default-rebuild(ct, "child")
   let (left, right) = split-dispatch(inner, ct => fits-inside(rebuild(ct)), cfg)
   let left = if left == none { none } else {
-    let left = rebuild(left)
+    let left = construct(func, fields, left) //rebuild(left)
     assert(fits-inside(left), message: "Internal error: edge case in `has-child` while handling '" + repr(ct) + "': does not fit in the allocated space")
     left
   }
   let right = if right == none { none } else {
-    rebuild(right)
+    construct(func, fields, right)
+    //rebuild(right)
   }
   (left, right)
 }
@@ -393,10 +458,29 @@
   return (left, right)
 }
 
+#let split-is-legal(before, after) = {
+  if before == () { return true }
+  if after == () { return true }
+
+  // Next to a non-breaking space
+  if before.last() == [~] { return false }
+  if after.first() == [~] { return false }
+
+  // Next to an apostrophe
+  // Our heuristics for detecting an apostrophe is that the element
+  // on the other side of the split should be text.
+  if before.last() == ['] and after.first().has("text") { return false }
+  if after.first() == ['] and before.last().has("text") { return false }
+
+  // Default
+  true
+}
 
 /// Split content with a ```typc "children"``` main field.
 ///
 /// Strategy: take all children that fit.
+/// Fix for #40 and #45: not allowed to split between children that have
+/// one of a few determined forms.
 /// -> (content?, content?)
 #let has-children(
   /// Content to split. -> content
@@ -407,6 +491,8 @@
   fits-inside,
   /// Extra configuration options. -> dictionary
   cfg,
+  /// See explanation in @cmd:bisect:dispatch. -> bool
+  can-take-everything: true,
 ) = {
   let (inner, rebuild) = default-rebuild(ct, "children")
   if not fits-inside([]) { return (none, ct) }
@@ -441,33 +527,57 @@
     }
   }
   if final-i == none {
-    return (rebuild(inner), none)
+    if can-take-everything {
+      return (rebuild(inner), none)
+    } else {
+      panic()
+    }
   }
   assert(lo <= final-i and final-i <= hi, message: "Internal error: while trying to split item with children, index is out of bounds")
   let i = final-i
-  // Otherwise try to split it
-  let hanging = inner.at(i)
-  let (left, right) = split-dispatch(hanging, ct => fits-inside(rebuild((..inner.slice(0, i), ct))), cfg)
-  let left = {
-    if left == none {
-      if i == 0 {
-        return (none, rebuild(inner))
-      } else {
-        rebuild(inner.slice(0, i))
+  assert(i < inner.len(), message: "Internal error: no splitting occurred")
+  // We now know that [0,...,i-1] fits, while [0,...,i] does not.
+  // We should see if we can fit more, e.g. [0,...,i-1] + fraction(i),
+  // while keeping in mind that if the additional fraction is 0
+  // *and* the split between i-1 and i is illegal,
+  // then we should decrement i and start over.
+  let can-take-everything = true
+  while i >= 0 {
+    let hanging = inner.at(i)
+    // See if a fraction of i still fits
+    let (left, right) = split-dispatch(hanging, ct => fits-inside(rebuild((..inner.slice(0, i), ct))), cfg, can-take-everything: can-take-everything)
+    if left != none {
+      if not can-take-everything and right == none {
+        i -= 1
+        continue
       }
-    } else {
-      rebuild((..inner.slice(0, i), left))
+      let left = rebuild((..inner.slice(0,i), left))
+      assert(fits-inside(left), message: "Internal error: edge case in `has-children` while handling '" + repr(ct) + "': does not fit in the allocated space")
+      let right = rebuild({
+        if right == none {
+          inner.slice(i + 1)
+        } else {
+          (right, ..inner.slice(i+1))
+        }
+      })
+      return (left, right)
     }
+    // Left is `none`, means that none of the overhang fits.
+    if i == 0 {
+      return (none, rebuild(inner))
+    }
+    if split-is-legal(inner.slice(0, i), inner.slice(i)) {
+      let left = inner.slice(0, i)
+      let right = (hanging, ..inner.slice(i + 1))
+      return (rebuild(left), rebuild(right))
+    }
+    // We move the cut further left until the split is valid.
+    i -= 1
+    can-take-everything = false
   }
-  assert(fits-inside(left), message: "Internal error: edge case in `has-children` while handling '" + repr(ct) + "': does not fit in the allocated space")
-  let right = rebuild({
-    if right == none {
-      inner.slice(i + 1)
-    } else {
-      (right, ..inner.slice(i + 1))
-    }
-  })
-  return (left, right)
+  // I didn't think this path was reachable, I'm going to assume
+  // that the entire rhs needs to be returned because nothing fits.
+  return (none, rebuild(..inner))
 }
 
 /// Split a `list.item`.
@@ -574,6 +684,58 @@
   (left, right)
 }
 
+/// Split a paragraph that was explicitly delimited by `par`.
+/// This requires special handling due to leading and hanging indent.
+/// See https://github.com/Vanille-N/meander.typ/pull/36
+/// and https://github.com/Vanille-N/meander.typ/issues/32
+#let is-par(
+  // Content to split. -> content
+  ct,
+  /// Recursively passed around (see @cmd:bisect:dispatch). -> function
+  split-dispatch,
+  /// Closure to determine if the content fits (see @cmd:bisect:fits-inside). -> function
+  fits-inside,
+  /// Extra configuration options. -> dictionary
+  cfg,
+) = {
+  let (func, fields, inner, rebuild) = destruct("body")(ct)
+  let (left, right) = split-dispatch(inner, ct => fits-inside(rebuild(ct)), cfg)
+
+  if not "first-line-indent" in fields {
+    fields.first-line-indent = cfg.par-first-line-indent
+  }
+  if not "hanging-indent" in fields {
+    fields.hanging-indent = cfg.par-hanging-indent
+  }
+
+  // Left is normal.
+  let left = if left == none { none } else {
+    let left = rebuild(left)
+    assert(fits-inside(left), message: "Internal error: edge case in `is-enum-item` while handling '" + repr(ct) + "': does not fit in the allocated space")
+    left
+  }
+  // Right needs an update to its indentations:
+  // it is not the beginning of a paragraph even though it uses a new `par`
+  // invocation, so the first line indent is overwritten to the
+  // hanging indent.
+  // This is only done if `left` (the beginning of the paragraph) is not `none`.
+  let right = if right == none { none } else {
+    let rfields = fields
+    if left != none {
+      if "hanging-indent" in rfields {
+        rfields.insert("first-line-indent", (
+          amount: rfields.hanging-indent,
+          all: true,
+        ))
+      } else if "first-line-indent" in rfields {
+        let _ = rfields.remove("first-line-indent")
+      }
+    }
+    construct(func, rfields, right)
+  }
+  (left, right)
+}
+
 /// Split content with a ```typc "body"``` main field.
 /// There is a special strategy for ```typc list.item``` and ```typc enum.item```
 /// which are handled separately.
@@ -595,7 +757,9 @@
     is-list-item(ct, split-dispatch, fits-inside, cfg)
   } else if ct.func() == enum.item {
     is-enum-item(ct, split-dispatch, fits-inside, cfg)
-  } else if ct.func() in (strong, emph, underline, stroke, overline, highlight, par, align, link) {
+  } else if ct.func() == par {
+    is-par(ct, split-dispatch, fits-inside, cfg)
+  } else if ct.func() in (strong, emph, underline, stroke, overline, highlight, align, link) {
     let (inner, rebuild) = default-rebuild(ct, "body")
     let (left, right) = split-dispatch(inner, ct => fits-inside(rebuild(ct)), cfg)
     let left = if left == none { none } else {
@@ -623,15 +787,30 @@
   fits-inside,
   /// Extra configuration options. -> dictionary
   cfg,
+  /// Is this split allowed to take the entire content, or should
+  /// there be at least one atom not kept ?
+  /// The use-case for this is that if you have the content
+  /// `something~:`, with a non-breaking space, then Typst will split it
+  /// as `([something], [~], [:])`, but when determining where `[something]`
+  /// can be split, we can't ask to split at the end.
+  /// -> bool
+  can-take-everything: true
 ) = {
   //panic(cfg)
   if ct.func() == parbreak {
     // TODO: this is very ad-hoc
     take-it-or-leave-it(v(1em), fits-inside)
   } else if ct.has("text") and ct.func() != raw and ct.func() != symbol_func {
-    has-text(ct, dispatch, fits-inside, cfg)
+    has-text(ct, dispatch, fits-inside, cfg, can-take-everything: can-take-everything)
   } else if ct.has("child") {
     has-child(ct, dispatch, fits-inside, cfg)
+  } else if ct.func() == terms {
+    // Haven't implemented proper splitting of terms yet
+    take-it-or-leave-it(ct, fits-inside)
+  } else if ct.func() == table {
+    // Haven't implemented proper splitting of tables.
+    // This was the cause of Github issues #27
+    take-it-or-leave-it(ct, fits-inside)
   } else if ct.func() == enum {
     is-enum(ct, dispatch, fits-inside, cfg)
   } else if ct.has("children") {
@@ -686,6 +865,10 @@
   ///   is itself a dictionary that configures the normalization options on sequences.
   ///   See normalize for more information.
   ///   TODO
+  /// - #arg(par-first-line-indent: (amount: 0em, all: true))
+  ///   the indentation of the first line of each paragraph.
+  /// - #arg(par-hanging-indent: 0em)
+  ///   the indentation of the following lines of each paragraph.
   ///
   /// -> dictionary
   cfg: (:),
@@ -711,6 +894,12 @@
     cfg.normalize = (:)
   }
   cfg.insert("enum-depth", 0)
+  if "par-first-line-indent" not in cfg {
+    cfg.par-first-line-indent = par.first-line-indent
+  }
+  if "par-hanging-indent" not in cfg {
+    cfg.par-hanging-indent = par.hanging-indent
+  }
   // TODO: include vertical and horizontal spacing here.
   dispatch([#ct], ct => fits-inside(dims, ct, size: size), cfg)
 }

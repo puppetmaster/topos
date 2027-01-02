@@ -5,8 +5,8 @@
 # Multi-architecture (linux/amd64, linux/arm64) avec docker buildx ; voir aussi `task docker:*`
 # et .github/workflows/docker.yml (publication sur ghcr.io à chaque version).
 
-ARG GO_IMAGE=golang:1.27.5-alpine3.24
-ARG BASE_IMAGE=alpine:3.24
+ARG GO_IMAGE=golang:1.27.5-alpine3.25
+ARG BASE_IMAGE=alpine:3.25
 
 # ---- compilation (sur la machine de construction, pour l'architecture visée) ----
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build

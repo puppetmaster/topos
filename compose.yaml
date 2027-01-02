@@ -33,7 +33,7 @@ services:
       retries: 30
 
   s3:
-    image: chrislusf/seaweedfs:4.56
+    image: chrislusf/seaweedfs:4.60
     command: server -s3 -dir=/data
     volumes:
       - s3:/data

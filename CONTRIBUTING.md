@@ -28,7 +28,7 @@ Pour s'y retrouver :
 | [Task](https://taskfile.dev) | 3.45.5 (celle de la CI) | toutes les commandes du projet |
 | [Typst](https://typst.app) | celle de `scripts/typst-release.env` (0.15.1) | PDF et ses tests ; `bash scripts/install-typst.sh ~/.local/bin` (Linux x86_64) |
 | Node.js + Chromium (ou Chrome) | récents | test de l'éditeur dans un navigateur sans fenêtre ; variable `CHROMIUM` si le binaire n'est pas dans le `PATH` |
-| [golangci-lint](https://golangci-lint.run) | v2.15.0 | `task lint` (la CI utilise la même version) |
+| [golangci-lint](https://golangci-lint.run) | v2.16.0 | `task lint` (la CI utilise la même version) |
 | npm (avec Node.js) | récent | `task js` : ESLint et contrôle de types TypeScript du JavaScript (versions figées dans `tools/js/package-lock.json`, outils de développement seulement) |
 
 Sans Typst, Node ou Chromium, les tests qui en ont besoin sont **sautés** localement ; la CI, elle, les exécute tous.

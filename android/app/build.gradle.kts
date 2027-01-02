@@ -11,7 +11,7 @@ val abi = System.getenv("TOPO_ABI") ?: "arm64-v8a"
 
 android {
     namespace = "fr.topos.app"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "fr.topos.app"

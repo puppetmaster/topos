@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Mises à jour techniques : bibliothèques Go, habillage des images du PDF (meander 0.4.6), construction de l'application Android
+  (Gradle 9.9.4, greffon Android 9.5.3), images Docker sur Alpine 3.25, SeaweedFS 4.60, outils de développement. Rien ne change à
+  l'usage.
+
 ## [0.41.1] - 2027-01-02
 
 ### Modifié
