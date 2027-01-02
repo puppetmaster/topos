@@ -797,10 +797,10 @@ function annotController(o) {
     const txt = (val, label, on, ph) => h('input', { type: 'text', value: val || '', maxlength: ANNOT_TEXT_MAX, placeholder: ph || '', 'aria-label': label, oninput: e => { touch(); on(e.target.value); o.changed(false); } });
     const size = label => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': label || tr('Taille'), oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
     const set = (key, v) => { o.commit(); if (v == null || v === '') delete a[key]; else a[key] = v; o.changed(true); };
-    if (a.kind === 'path') box.append(row(tr('Style'), annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, tr('Style du chemin'))),
+    if (a.kind === 'path') box.append(...[row(tr('Style'), annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, tr('Style du chemin'))),
       ANNOT_HEADS.includes(a.style || 'sentier') ? h('div', { class: 'anfield' }, h('span', null, tr('Pointe')), annotHeadPicker(a.head || 'effilee', v => { C.head = v; set('head', v === 'effilee' ? null : v); })) : null,
       row(tr('Couleur'), annotSwatches(a, set)), row(tr('Épaisseur'), size(tr('Épaisseur'))),
-      row(tr('Légende'), txt(a.text, tr('Libellé dans la légende'), v => { a.text = v; }, tr('ex. Sentier d\'accès (facultatif)'))));
+      row(tr('Légende'), txt(a.text, tr('Libellé dans la légende'), v => { a.text = v; }, tr('ex. Sentier d\'accès (facultatif)')))].filter(Boolean)); // sans pointe : rien, pas le mot « null »
     if (a.kind === 'text') box.append(...C.textProps(a, row, size, set, touch));
     if (a.kind === 'belay') box.append(row(tr('Relais'), annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, tr('Type de relais'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('ex. 2 × 30 m, dans la légende'))));
     if (a.kind === 'picto') box.append(row(tr('Pictogramme'), annotSelect(ANNOT_PICTOS_ALL, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, tr('Pictogramme'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('facultatif, au survol sur la page web'))));

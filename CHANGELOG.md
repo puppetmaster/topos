@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Éditeur : le mot « null » ne s'affiche plus dans les réglages d'un sentier.
+- Style 1955 : les messages disent où dessiner la falaise (« + Ajouter › Dessin de la falaise »), au lieu d'un outil « Schéma »
+  qui ne porte plus ce nom.
+
 ## [0.41.0] - 2027-01-02
 
 ### Modifié

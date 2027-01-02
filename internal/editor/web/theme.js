@@ -621,7 +621,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     balisage: [tr('Balisage'), tr('Numéros peints comme des marques de sentier, liste des voies en parcours balisé.')],
     relief: [tr('Relief'), tr('Courbes de niveau, couleurs adoucies, profil de la paroi et liste en légende de carte.')],
     affiche: [tr('Affiche'), tr('Photos en deux tons, grand bandeau de titre et son soleil, cotations en grand dans leur couleur.')],
-    1955: [tr('1955'), tr('La falaise dessinée au trait, comme dans les vieux topos ; voies en tirets, tout à l\'encre noire. Le dessin se fait avec l\'outil Schéma d\'un secteur ; une photo sans dessin reste une photo.')],
+    1955: [tr('1955'), tr('La falaise dessinée au trait, comme dans les vieux topos ; voies en tirets, tout à l\'encre noire. Le dessin se fait par « + Ajouter › Dessin de la falaise » dans un secteur ; une photo sans dessin reste une photo.')],
   };
   function styleCard() {
     const btns = meta.variants.map(v => {
@@ -644,7 +644,7 @@ PAGES['topo-theme'] = async function themePage(key) {
       const own = F.base === '1955';
       box.checked = F.v1955; box.disabled = readOnly() || own;
       note.textContent = own ? tr('Votre topo est déjà dans le style 1955.')
-        : !meta.drawings ? tr('Aucune falaise n\'est encore dessinée : ouvrez un secteur et choisissez l\'outil Schéma. La version 1955 apparaîtra dès le premier dessin.')
+        : !meta.drawings ? tr('Aucune falaise n\'est encore dessinée : ouvrez un secteur et choisissez « + Ajouter › Dessin de la falaise ». La version 1955 apparaîtra dès le premier dessin.')
           : tr('Le style de votre topo ne change pas. Une falaise pas encore dessinée garde sa photo dans les deux versions.');
     });
     return card(tr('Version 1955 en plus'),

@@ -272,7 +272,7 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			warnf("topo.yaml", "version_1955 demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatVersion1955)
 		}
 		if !t.HasDrawings() {
-			warnf("topo.yaml", "version_1955 : aucune falaise n'est dessinée (outil Schéma d'un secteur), il n'y a pas de version 1955 à proposer")
+			warnf("topo.yaml", "version_1955 : aucune falaise n'est dessinée (dans un secteur : « + Ajouter › Dessin de la falaise »), il n'y a pas de version 1955 à proposer")
 		}
 	}
 	if t.PDF.Booklet && max(t.Format, 1) < FormatChoice {
