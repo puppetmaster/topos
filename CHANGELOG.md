@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.41.0] - 2027-01-02
+
 ### Modifié
 - Page web, photos d'un secteur : les numéros des voies sont en une rangée sous la falaise, reliés au pied de leur voie, au lieu
   des pastilles empilées ; ceux des voies qui partent ensemble sont sur leur propre branche. Sous une vue d'ensemble, le nom des
@@ -1597,7 +1599,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.40.3...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/puppetmaster/topos/compare/v0.40.3...v0.41.0
 [0.40.3]: https://github.com/puppetmaster/topos/compare/v0.40.2...v0.40.3
 [0.40.2]: https://github.com/puppetmaster/topos/compare/v0.40.1...v0.40.2
 [0.40.1]: https://github.com/puppetmaster/topos/compare/v0.40.0...v0.40.1
