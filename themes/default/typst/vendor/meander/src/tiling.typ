@@ -22,7 +22,7 @@
   let (x, y) = geometry.align(obj.align, dx: obj.dx, dy: obj.dy, width: width, height: height, anchor: obj.anchor)
   let obj-dims = geometry.resolve(data.full-size, width: width, height: height)
   let dims = geometry.resolve(data.free-size, x: x, y: y, ..obj-dims)
-  let content = place[#move(dx: dims.x, dy: dims.y)[#{obj.content}]]
+  let content = place(top + left)[#move(dx: dims.x, dy: dims.y)[#{obj.content}]]
 
   // Apply the boundary redrawing functions in order to know the true
   // footprint of the object in the layout.
@@ -96,13 +96,19 @@
       }
     }
   }
-  // This hack helps solve a problem when the container has the height of the whole
-  // page: `measure(box(height: 100%), ..size).height` is equal to
-  // `measure(box(height: 200%), ..size).height`
-  if horizontal-marks.len() == 2 and dims.height == data.free-size.height {
-    dims.height -= 0.1pt
-  }
   horizontal-marks = horizontal-marks.sorted()
+
+  // Measure has a limitation: 
+  //   `measure(box(height: 100%), ..size).height` is equal to
+  //   `measure(box(height: 200%), ..size).height`
+  // i.e., it cannot distinguish between two heights that both exceed page size.
+  // We are affected by this issue if one of the containers is equal to the
+  // page height. We solve it by artificially shrinking the available space.
+  // In previous versions this fix was only applied if there are exactly
+  // 2 horizontal marks, but this fails to account for zero-height splits.
+  if dims.height >= data.free-size.height {
+    dims.height = data.free-size.height - 0.1pt
+  }
 
   let debug = []
   let all-zones = ()

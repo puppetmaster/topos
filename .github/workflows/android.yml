@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GRADLE_VERSION: "8.10.2" # celle d'android-release
+  GRADLE_VERSION: "9.9.4" # celle d'android-release
   # Maven Central répond parfois 429 (trop de requêtes) aux runners : nouvelles tentatives plus espacées
   GRADLE_FLAGS: -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000
 
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
@@ -134,7 +134,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22 # fetch et WebSocket intégrés (android/test/cdp.mjs)
+          node-version: 26 # fetch et WebSocket intégrés (android/test/cdp.mjs)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android-x86_64-debug

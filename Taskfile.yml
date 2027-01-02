@@ -167,7 +167,7 @@ tasks:
     cmds:
       - docker rm -f topo-pg-test topo-s3-test >/dev/null 2>&1 || true
       - docker run -d --rm --name topo-pg-test -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:55432:5432 postgres:17-alpine
-      - docker run -d --rm --name topo-s3-test -p 127.0.0.1:58333:8333 chrislusf/seaweedfs:4.56 server -s3
+      - docker run -d --rm --name topo-s3-test -p 127.0.0.1:58333:8333 chrislusf/seaweedfs:4.60 server -s3
       - defer: docker stop topo-pg-test topo-s3-test >/dev/null
       - for i in $(seq 1 60); do docker exec topo-pg-test pg_isready -U topo -q && curl -s -o /dev/null http://127.0.0.1:58333/ && break; sleep 1; done
       - go test -race ./internal/store/... ./internal/auth/ ./internal/hosting/ ./cmd/croquis-host/ {{.CLI_ARGS}}
@@ -322,7 +322,7 @@ tasks:
     desc: Recherche de vulnérabilités connues (govulncheck)
     cmds:
       # version épinglée (pas de @latest) ; le module est téléchargé par go run
-      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   build:
     desc: Compile le binaire dans bin/
@@ -385,7 +385,7 @@ tasks:
     cmds:
       - go vet ./...
       - go test ./...
-      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   install:
     desc: Installe croquis dans $GOBIN (ou ~/go/bin)

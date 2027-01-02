@@ -88,7 +88,7 @@ jobs:
           cache: false # rien d'un autre run dans les binaires publiés
       - name: Archives
         run: |
-          go install github.com/go-task/task/v3/cmd/task@v3.45.5
+          go install github.com/go-task/task/v3/cmd/task@v3.55.0
           "$(go env GOPATH)/bin/task" dist VERSION="$VERSION"
       # Chaque étape reprend où un essai précédent s'est arrêté (« Re-run failed jobs »).
       - name: Tag

@@ -102,8 +102,7 @@ installer des applications quand Android le propose.
 
 ### Construire à la main
 
-Il faut Go, un JDK 17, le SDK Android (plateforme 35) et Gradle 8.9 à 8.x (le greffon Android 8.7 ne suit pas
-Gradle 9) :
+Il faut Go, un JDK 21, le SDK Android (plateforme 37) et Gradle 9.9 :
 
 ```sh
 android/native-libs.sh arm64-v8a     # topo, typst et git dans app/src/main/jniLibs/arm64-v8a/
