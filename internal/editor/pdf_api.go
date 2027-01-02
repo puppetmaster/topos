@@ -387,7 +387,7 @@ func (s *scope) handle1955Build(w http.ResponseWriter, r *http.Request, lang str
 	}
 	defer closeTheme()
 	if rc == nil {
-		apiError(w, 400, "pas de version 1955 à construire : cochez « Proposer aussi la version 1955 » (Apparence) et dessinez au moins une falaise (outil Schéma)")
+		apiError(w, 400, "pas de version 1955 à construire : cochez « Proposer aussi la version 1955 » (Apparence) et dessinez au moins une falaise (dans un secteur : « + Ajouter › Dessin de la falaise »)")
 		return
 	}
 	if err := safefs.Adopt(dir); err != nil {
