@@ -147,6 +147,7 @@ type Server struct {
 	// (voir watch). Sans page ouverte, inutile de relire le dossier deux fois par seconde.
 	lastReq   atomic.Int64
 	wake      chan struct{}
+	pullSoon  chan time.Duration // nouvel essai rapide de la récupération automatique (autopull.go)
 	trigger   chan struct{}
 	done      chan struct{}
 	closeOnce sync.Once
@@ -292,6 +293,7 @@ func New(opts Options) (*Server, error) {
 		urgent:     map[string]bool{},
 		trigger:    make(chan struct{}, 1),
 		wake:       make(chan struct{}, 1),
+		pullSoon:   make(chan time.Duration, 1),
 		done:       make(chan struct{}),
 		pres:       newPresence(),
 		subs:       map[chan string]string{},

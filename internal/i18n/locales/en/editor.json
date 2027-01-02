@@ -97,6 +97,7 @@
   "abréviation du secteur : %d caractères au plus": "sector abbreviation: %d characters at most",
   "accès GitHub refusé : reconnectez-vous": "GitHub access refused: sign in again",
   "accès au dépôt refusé : reconnectez votre compte GitHub (ou vérifiez la clé SSH de cette machine)": "repository access refused: reconnect your GitHub account (or check this machine's SSH key)",
+  "accès au dépôt refusé, alors que votre compte est bien connecté : vérifiez vos droits sur ce dépôt": "repository access refused although your account is connected: check your rights on this repository",
   "accès refusé": "access denied",
   "accès refusé par %s : reconnectez votre compte depuis « Publier », ou vérifiez l'accès de git sur cette machine": "access refused by %s: reconnect your account from “Publish”, or check git's access on this machine",
   "adresse de dépôt invalide": "invalid repository address",

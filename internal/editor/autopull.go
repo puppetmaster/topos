@@ -7,7 +7,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/forge"
+	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
+	"github.com/puppetmaster/topos/internal/i18n"
 )
 
 // Récupération automatique : quand un dépôt des données est relié (« Publier »), les
@@ -49,7 +52,17 @@ type pullState struct {
 	Error      string   `json:"error,omitempty"`    // récupération impossible (réseau, accès…)
 	// Auth : l'échec vient de la connexion au compte (déconnecté, jeton refusé) : la page propose de se reconnecter
 	Auth bool `json:"auth,omitempty"`
+	// Retry : coupure passagère (réseau, accès refusé à un compte pourtant valable) : un nouvel essai part tout seul
+	// dans quelques secondes, la page n'a rien à demander
+	Retry bool `json:"retry,omitempty"`
 }
+
+// pullRetry : délais des nouveaux essais après une coupure passagère ; ensuite, l'échec est dit et la récupération
+// reprend son rythme (variable : tests).
+var pullRetry = []time.Duration{5 * time.Second, 15 * time.Second, 45 * time.Second}
+
+// errRefusedValid : le dépôt refuse l'accès, mais le compte est bien connecté : se reconnecter n'y changerait rien.
+var errRefusedValid = i18n.New("accès au dépôt refusé, alors que votre compte est bien connecté : vérifiez vos droits sur ce dépôt")
 
 // pullCheck : on demande au dépôt s'il a du nouveau. Dit aux pages à l'ouverture du topo ou à la demande seulement :
 // les vérifications suivantes, toutes les deux minutes, restent discrètes tant qu'il n'y a rien.
@@ -102,6 +115,9 @@ func (s *Server) autoPullLoop(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case d := <-s.pullSoon: // coupure passagère, quel que soit celui qui avait demandé la récupération
+			t.Reset(min(d, every))
+			continue
 		case <-t.C:
 		}
 		if time.Since(time.Unix(0, s.lastReq.Load())) < pullIdle {
@@ -143,13 +159,24 @@ func (s *Server) pullNow(ctx context.Context, show, wait bool) {
 	if ctx.Err() != nil {
 		return
 	}
+	fails := 0
 	st := pullState{At: time.Now(), Behind: res.Behind, Merged: res.Merged, By: res.Authors, Latest: res.Latest, Version: repo.SyncedAt(ctx)}
 	switch {
 	case errors.Is(err, history.ErrConflict), errors.Is(err, history.ErrUnrelated):
 		st.Conflict = true
 	case err != nil:
+		st.Auth = s.pullAuth(ctx, repo, err)
+		if ctx.Err() != nil {
+			return
+		}
+		if !st.Auth && errors.Is(err, history.ErrAccess) {
+			err = errRefusedValid
+		}
 		st.Error = scrubPaths(err.Error())
-		st.Auth = s.pullAuth(repo, err)
+		if !st.Auth && (errors.Is(err, errRefusedValid) || errors.Is(err, history.ErrOffline)) {
+			fails = s.gh.pullFails + 1
+			st.Retry = s.opts.AutoPull >= 0 && fails <= len(pullRetry)
+		}
 		if st.Error != prev.Error {
 			s.logf("récupération automatique : %s", st.Error)
 		}
@@ -163,7 +190,14 @@ func (s *Server) pullNow(ctx context.Context, show, wait bool) {
 		default:
 		}
 	}
+	s.gh.pullFails = fails
 	s.gh.setPull(st)
+	if st.Retry {
+		select { // un essai déjà demandé suffit
+		case s.pullSoon <- pullRetry[fails-1]:
+		default:
+		}
+	}
 	s.notifyData()
 	s.broadcast("history")
 }
@@ -181,19 +215,33 @@ func (s *Server) accountConnected() {
 	go func() { defer s.wg.Done(); defer s.recoverTask("pullNow"); s.pullNow(bg, true, true) }()
 }
 
-// pullAuth : l'échec d'une récupération vient-il de la connexion au compte ? Accès refusé, ou dépôt d'une forge
-// connue alors qu'aucun compte n'est connecté : un dépôt privé y passe pour introuvable. Le réseau coupé n'en est pas un.
-func (s *Server) pullAuth(repo *history.Repo, err error) bool {
-	if errors.Is(err, history.ErrAccess) {
-		return true
-	}
+// pullAuth : l'échec d'une récupération vient-il de la connexion au compte ? Aucun compte connecté pour un dépôt d'une
+// forge connue (un dépôt privé y passe pour introuvable), ou compte que l'hébergeur ne reconnaît plus. Un refus ne
+// suffit pas : il peut être passager, l'hébergeur est donc interrogé. Le réseau coupé n'en est pas un.
+func (s *Server) pullAuth(ctx context.Context, repo *history.Repo, err error) bool {
 	if errors.Is(err, history.ErrOffline) {
 		return false
 	}
-	if _, _, ok := s.gh.repoOf(repo.Remote()); ok && s.gh.account() == nil {
-		return true
+	refused := errors.Is(err, history.ErrAccess)
+	if _, _, ok := s.gh.repoOf(repo.Remote()); !ok {
+		return refused // autre hébergeur, clé SSH : rien à vérifier ici
 	}
-	return false
+	a := s.gh.account()
+	return a == nil || refused && s.gh.dead(ctx, a)
+}
+
+// dead : l'hébergeur ne reconnaît plus le compte a. Faux s'il ne répond pas : on ne sait pas, un essai suivra.
+func (g *ghState) dead(ctx context.Context, a *github.Account) bool {
+	if a.Refresh != "" && a.Expires != 0 && time.Now().Unix() >= a.Expires {
+		// jeton périmé faute d'avoir pu être renouvelé : seul un refus du renouvellement est définitif
+		g.rmu.Lock()
+		defer g.rmu.Unlock()
+		return errors.Is(g.refreshErr, forge.ErrAuth)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, err := g.forge(a).User(ctx, a.Token)
+	return errors.Is(err, forge.ErrAuth)
 }
 
 // POST /api/github/data/pull {save?} -> 202 : récupère tout de suite ce qui a été fait ailleurs, sans rien envoyer.

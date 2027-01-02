@@ -141,14 +141,14 @@ func TestAutoPull(t *testing.T) {
 		t.Fatalf("injoignable : %+v", p)
 	}
 	// compte déconnecté ou jeton refusé : l'échec vient de la connexion, la page propose de se reconnecter
-	if !s.pullAuth(repo, fmt.Errorf("récupération : %w", history.ErrAccess)) {
+	if !s.pullAuth(t.Context(), repo, fmt.Errorf("récupération : %w", history.ErrAccess)) {
 		t.Error("accès refusé : se reconnecter attendu")
 	}
 	_ = repo.SetRemote("https://github.com/o/prive.git") // dépôt privé, aucun compte : GitHub le dit introuvable
-	if !s.pullAuth(repo, errors.New("dépôt introuvable")) {
+	if !s.pullAuth(t.Context(), repo, errors.New("dépôt introuvable")) {
 		t.Error("dépôt GitHub sans compte connecté : se reconnecter attendu")
 	}
-	if s.pullAuth(repo, fmt.Errorf("récupération : %w", history.ErrOffline)) {
+	if s.pullAuth(t.Context(), repo, fmt.Errorf("récupération : %w", history.ErrOffline)) {
 		t.Error("réseau coupé : se reconnecter n'y changerait rien")
 	}
 	// reconnecté : la récupération repart aussitôt, le message d'échec s'en va
