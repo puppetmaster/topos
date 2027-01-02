@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -125,6 +126,9 @@ func TestPlaceNums(t *testing.T) {
 			Segs: []geom.Bezier{{P0: geom.Point{X: x, Y: 0.8}, C1: geom.Point{X: x, Y: 0.7}, C2: geom.Point{X: x + 0.05*float64(i%3), Y: 0.4}, P1: geom.Point{X: x + 0.05*float64(i%3), Y: 0.1}}}})
 	}
 	const aspect = 3.6
+	if many := slices.Repeat(lvs, 9); render.NumsCrowded(lvs, aspect, 1) || !render.NumsCrowded(many, aspect, 1) {
+		t.Error("8 numéros tiennent sur la largeur, 72 non")
+	}
 	render.PlaceNums(lvs, aspect, 1)
 	for i, a := range lvs {
 		hw, hh := render.NumBox(a.Route.Num, aspect, 1)

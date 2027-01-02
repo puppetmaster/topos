@@ -68,6 +68,6 @@ photos:
   - { id: e, file: ../images/p.jpg, part: Droite, zoom: { of: tout, rect: [0.5, 0, 0.5, 1] } }
 routes:
   - { num: "1", name: Un, grade: 5a, line: { photo: o, points: [[0.2, 0.9], [0.2, 0.1]] } }
-  - { num: "2", name: Deux, grade: 5b, line: { photo: o, points: [[0.8, 0.9], [0.8, 0.1]] } }
+  - { num: "2", name: "Un nom de voie bien trop long pour tenir sur une seule ligne de la liste", grade: 5b, line: { photo: o, points: [[0.8, 0.9], [0.8, 0.1]] } }
   - { num: "3", name: Trois, grade: 6a, line: { photo: e, points: [[0.5, 0.9], [0.5, 0.1]] } }
 `

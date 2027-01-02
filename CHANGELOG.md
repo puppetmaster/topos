@@ -9,6 +9,29 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.41.0] - 2027-01-02
+
+### Modifié
+- Page web, photos d'un secteur : les numéros des voies sont en une rangée sous la falaise, reliés au pied de leur voie, au lieu
+  des pastilles empilées ; ceux des voies qui partent ensemble sont sur leur propre branche. Sous une vue d'ensemble, le nom des
+  sous-secteurs ; trop serrés, les numéros leur laissent la place. Toucher un numéro ouvre la voie, comme avant. La vue agrandie et
+  l'impression gardent les pastilles et la forme choisie dans l'apparence.
+- Fichiers pour l'imprimerie : l'éditeur et `croquis build --print` signalent les photos trop petites pour le papier (moins de
+  150 points par pouce à leur taille imprimée), avec la largeur qu'il faudrait.
+- PDF, vue d'ensemble d'un secteur : trop serrés, les numéros ne sont plus écrits les uns sur les autres ; restent le nom des
+  sous-secteurs et leurs premier et dernier numéros.
+- Page web, carnet : un crayon, au lieu de trois points, ouvre la date et la note d'une voie.
+- Éditeur, vue générale d'un secteur à zones : une seule rangée de numéros, ou les zones seules.
+
+### Corrigé
+- Page web, fiche ouverte en touchant une voie : le numéro ou la cotation ne cache plus le nom (dispositions « sentier »,
+  « légende » et « affiche » de la liste).
+- Image à partager : elle indique la zone de la voie ; les longs numéros (« 32bis ») sont lisibles.
+- Image à partager : les numéros sont au milieu de leur vignette, et les cases de cotation d'une liste ont toutes la même
+  largeur. Les noms de voies sont toujours entiers, d'une même taille, une ligne par voie.
+- Image à partager : les numéros des voies qui partent ensemble sont écrits à la même hauteur ; d'une hauteur à l'autre, deux
+  voies de même couleur qui se croisent se confondaient.
+
 ## [0.40.3] - 2027-01-01
 
 ### Modifié
@@ -1576,7 +1599,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.40.3...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/puppetmaster/topos/compare/v0.40.3...v0.41.0
 [0.40.3]: https://github.com/puppetmaster/topos/compare/v0.40.2...v0.40.3
 [0.40.2]: https://github.com/puppetmaster/topos/compare/v0.40.1...v0.40.2
 [0.40.1]: https://github.com/puppetmaster/topos/compare/v0.40.0...v0.40.1

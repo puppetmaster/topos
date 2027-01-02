@@ -185,26 +185,14 @@
     ctx.restore();
   }
   var fineness = function (p) { return Math.max(3.4, Math.min(5.5, 22 / Math.sqrt(p.badges.length || 1))); };
-  // voies qui partent du même pied, ou d'une autre voie : leur numéro s'écrit sur leur propre branche, à l'endroit le plus
-  // bas où elle est bien à l'écart des autres tracés ; renvoie { id : ce point }
+  // voies qui partent ensemble : leur numéro s'écrit sur leur propre branche (numeros.js)
   function branches(p, to) {
     var ids = p.badges.map(function (b) { return b.id; }).filter(function (id, i, all) { return p.ways[id] && all.indexOf(id) === i; });
-    var ways = {}, out = {}, put = [], apart = {};
+    var ways = {}, feet = {}, apart = {};
+    ids.forEach(function (id) { ways[id] = p.ways[id].map(to); feet[id] = to(p.feet[id]); });
     p.badges.forEach(function (b) { apart[b.id] = 24 + 6 * b.text.length; });
-    ids.forEach(function (id) { ways[id] = p.ways[id].map(to); });
-    var gap = function (q, way) { return way.reduce(function (m, o) { return Math.min(m, Math.hypot(o.x - q.x, o.y - q.y)); }, 1e9); };
-    var tied = function (a, b) { return Math.min(gap(to(p.feet[a]), ways[b]), gap(to(p.feet[b]), ways[a])) < 12; };
-    ids.forEach(function (id) {
-      if (!ids.some(function (o) { return o !== id && tied(id, o); })) return;
-      var best = null, score = -1;
-      ways[id].forEach(function (q) {
-        if (gap(q, put) < apart[id]) return; // pas sur un autre numéro
-        var room = Math.min(34, ids.reduce(function (m, o) { return o === id ? m : Math.min(m, gap(q, ways[o])); }, 1e9));
-        if (room > score + .01 || (room > score - .01 && q.y > best.y)) { score = room; best = q; }
-      });
-      if (score >= 12) { put.push(best); out[id] = best; } // trop serré (vue d'ensemble) : la rangée seule
-    });
-    return out;
+    return /** @type {any} */ (window).croquisNumeros.branches({ ids: ids, ways: ways, feet: feet, unit: 1, lift: 26, apart: function (id) { return apart[id]; },
+      relays: p.relays.map(function (r) { var q = to(r); return { id: r.id, x: q.x, y: q.y }; }) });
   }
   // toutes les voies : leurs numéros en rangée sous la falaise, chacun relié au pied de sa voie par un fil de sa couleur ;
   // une voie qui part en pleine paroi garde le sien à côté d'elle. to(point) : sa place sur la carte ; y : milieu de la rangée
@@ -379,11 +367,21 @@
     g.addColorStop(.3, c); g.addColorStop(.7, c2);
     return g;
   }
+  // écrit s au milieu de (cx, cy), d'après l'encre des lettres : une police manuscrite n'est centrée ni en largeur ni en
+  // hauteur dans sa propre case
+  function middle(ctx, s, cx, cy) {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    var m = ctx.measureText(s);
+    ctx.fillText(s, cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  }
   // numéro : marque peinte du thème, sinon la pastille de la photo
   function mark(ctx, look, r, x, y, w, h) {
     ctx.fillStyle = halves(ctx, r.c, r.c2, x, w);
     if (!look.painted) {
-      x += (w - h) / 2; w = h;
+      // pastille carrée, plus large pour un long numéro (« 32bis »)
+      set(ctx, look.num, h * .64);
+      var wide = Math.min(w, Math.max(h, ctx.measureText(r.num).width + h * .3));
+      x += (w - wide) / 2; w = wide;
       box(ctx, x, y, w, h, h * .22); ctx.fill();
       ctx.fillStyle = '#fff'; box(ctx, x + h * .07, y + h * .07, w - h * .14, h - h * .14, h * .16); ctx.fill();
     } else if (look.cut) {
@@ -395,27 +393,27 @@
     set(ctx, look.num, size);
     size *= Math.min(1, w * .84 / ctx.measureText(r.num).width);
     set(ctx, look.num, size);
-    ctx.fillStyle = look.painted ? r.t : '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(r.num, x + w / 2, y + h * .54);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = look.painted ? r.t : '#111';
+    middle(ctx, r.num, x + w / 2, y + h / 2);
   }
   function gradeWidth(ctx, look, g, size) {
     set(ctx, look.grade, size);
     var w = ctx.measureText(g.text).width;
     return look.boxed ? Math.max(size * 2.2, w + size * 1.1) : w;
   }
-  // cotation ; right : bord droit, cy : milieu
-  function tag(ctx, look, g, right, cy, size) {
-    var w = gradeWidth(ctx, look, g, size), h = size * 1.62, x = right - w, r = Math.min(h / 2, size * look.round);
+  // cotation ; right : bord droit, cy : milieu ; slot : largeur commune des cases d'une liste
+  function tag(ctx, look, g, right, cy, size, slot) {
+    var own = gradeWidth(ctx, look, g, size), w = slot || own, h = size * 1.62, x = right - w, r = Math.min(h / 2, size * look.round);
     if (look.boxed) {
       ctx.fillStyle = halves(ctx, g.c, g.c2, x, w);
       box(ctx, x, cy - h / 2, w, h, look.layout === 'classic' ? [r, r, 0, 0] : r); ctx.fill();
-      x += (w - ctx.measureText(g.text).width) / 2;
+      var room = w - size * .5, full = ctx.measureText(g.text).width;
+      if (full > room) { set(ctx, look.grade, size * room / full); full = room; }
+      x += (w - full) / 2;
     }
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = look.boxed ? g.t : g.ink; ctx.fillText(g.lo, x, cy + size * .05);
-    ctx.fillStyle = look.boxed ? g.t2 : g.ink2; ctx.fillText(g.hi, x + ctx.measureText(g.lo).width, cy + size * .05);
-    ctx.textBaseline = 'alphabetic';
+    var digit = ctx.measureText('8'), base = cy + (digit.actualBoundingBoxAscent - digit.actualBoundingBoxDescent) / 2; // milieu des chiffres
+    ctx.fillStyle = look.boxed ? g.t : g.ink; ctx.fillText(g.lo, x, base);
+    ctx.fillStyle = look.boxed ? g.t2 : g.ink2; ctx.fillText(g.hi, x + ctx.measureText(g.lo).width, base);
     return w;
   }
   // du nom à la cotation : points, ou trait de la couleur du niveau (disposition classique)
@@ -478,7 +476,7 @@
   // carte : id = la voie mise en avant ; null = toutes les voies de la photo
   function card(wrap, id) {
     var head = $('.sector-title h1'), own = id ? routeLi(id) : null;
-    var site = L.site || '', sector = text(head), part = wrap.closest('.part'), shown = [], groups = [], p, r, look, BG, FG, MUTED, WARN;
+    var site = L.site || '', sector = text(head), part = wrap.closest('.part'), zone = part ? text($('.part-title', part)) : '', shown = [], groups = [], p, r, look, BG, FG, MUTED, WARN;
     inLight(function () {
       p = readPhoto(wrap); r = own ? routeOf(own) : null;
       if (!r) $$('.route').forEach(function (li) {
@@ -506,12 +504,18 @@
       var title = r ? r.name : sector, tface = r ? look.name : { style: 'normal', weight: 700, family: fonts.title }, size = r ? 66 : 76;
       set(ctx, tface, size);
       while (size > 48 && ctx.measureText(title).width > tw - gw) { size -= 3; set(ctx, tface, size); }
-      var titles = wrapText(ctx, title, tw - gw, 2), tl = size * 1.12, air = titles.length > 1 ? 12 : 0;
+      var titles = wrapText(ctx, title, tw - gw, r ? 5 : 2), tl = size * 1.12, air = titles.length > 1 ? 12 : 0;
       font(ctx, 'body', 34);
       var desc = r && r.desc ? wrapText(ctx, r.desc, tw, 4) : [], by = r && (r.meta || r.opener);
-      // plus de 44 voies : trois colonnes, en plus petit
-      var cols = shown.length > 44 ? 3 : 2, lineH = cols > 2 ? 40 : shown.length > 28 ? 44 : 50;
-      var list = columns(!r && shown.length > 1 && shown.length <= LISTED ? groups : [], cols, lineH);
+      var listed = !r && shown.length > 1 && shown.length <= LISTED, lineH = shown.length > 28 ? 44 : 50, GAP = 36, col = (inner - GAP) / 2, gs2 = 21, nx = 60;
+      // cases de cotation de même largeur, celle de la plus longue (« 6c+/7a » écrit un peu plus petit s'il le faut)
+      var slot = look.boxed ? Math.min(gs2 * 3.4, shown.reduce(function (m, o) { return o.grade ? Math.max(m, gradeWidth(ctx, look, o.grade, gs2)) : m; }, 0)) : 0;
+      // noms entiers, d'une même taille, une ligne par voie : celle où le plus long tient en étant resserré d'un cinquième
+      // au plus ; room : place d'un nom, devant sa cotation
+      var roomOf = function (o) { return col - nx - (o.grade ? slot || gradeWidth(ctx, look, o.grade, gs2) : 0) - 12; }, nameSize = 28;
+      var fits = function () { return shown.every(function (o) { var w = roomOf(o); set(ctx, look.name, nameSize); return ctx.measureText(o.name).width * .8 <= w; }); };
+      while (listed && nameSize > 22 && !fits()) nameSize--;
+      var list = columns(listed ? groups : [], 2, lineH);
       font(ctx, 'body', 29, 700);
       var alerts = [];
       (r ? [r.closed, r.warn] : []).concat(banner).filter(Boolean).forEach(function (a) { if (alerts.indexOf(a) < 0) alerts.push(a); });
@@ -576,27 +580,26 @@
           ctx.fillText(cut(ctx, r.opener, tw - mw), W - PAD, y - 14); ctx.textAlign = 'left';
         }
         font(ctx, 'title', 32); ctx.fillStyle = FG;
-        ctx.fillText(cut(ctx, [sector, site].filter(Boolean).join(', '), tw), tx, high - 76);
+        ctx.fillText(cut(ctx, [zone, sector, site].filter(Boolean).join(', '), tw), tx, high - 76);
       } else {
         y += air + 46;
         font(ctx, 'body', 32); ctx.fillStyle = MUTED;
-        ctx.fillText(cut(ctx, [part ? text($('.part-title', part)) : '', site, shown.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : ''].filter(Boolean).join(', '), inner), PAD, y - 12);
+        ctx.fillText(cut(ctx, [zone, site, shown.length ? shown.length + ' ' + (shown.length > 1 ? L.routes : L.routeOne) : ''].filter(Boolean).join(', '), inner), PAD, y - 12);
         y += 22;
-        var small = cols > 2, space = small ? 32 : 48, col = (inner - space * (cols - 1)) / cols, mw2 = small ? 42 : 48, gs2 = small ? 19 : 22, nx = mw2 + (small ? 10 : 14);
         list.items.forEach(function (it) {
-          var x = PAD + it.col * (col + space), c = y + it.y + it.h / 2, o = it.o;
+          var x = PAD + it.col * (col + GAP), c = y + it.y + it.h / 2, o = it.o;
           if (!o) {
             font(ctx, 'title', 34); ctx.fillStyle = FG;
             ctx.fillText(cut(ctx, it.head, col), x, c + 14);
             return;
           }
-          var w = o.grade ? gradeWidth(ctx, look, o.grade, gs2) : 0;
-          set(ctx, look.name, small ? 24 : 28);
-          var n = cut(ctx, o.name, col - nx - w - 14), xn = x + nx + ctx.measureText(n).width;
-          ctx.fillStyle = FG; ctx.fillText(n, x + nx, c + (small ? 8 : 9));
-          leader(ctx, look, o, x + nx, xn, x + col, w, c, gs2, MUTED);
-          mark(ctx, look, o, x, c - (small ? 16 : 18), mw2, small ? 32 : 36);
-          if (o.grade) tag(ctx, look, o.grade, x + col, c, gs2);
+          var w = o.grade ? slot || gradeWidth(ctx, look, o.grade, gs2) : 0, room = roomOf(o);
+          set(ctx, look.name, nameSize); ctx.fillStyle = FG;
+          var full = ctx.measureText(o.name).width;
+          ctx.fillText(o.name, x + nx, c + nameSize * .33, room);
+          leader(ctx, look, o, x + nx, x + nx + Math.min(full, room), x + col, w, c, gs2, MUTED);
+          mark(ctx, look, o, x, c - 17, 50, 34);
+          if (o.grade) tag(ctx, look, o.grade, x + col, c, gs2, slot);
         });
       }
       // adresse du topo et crédit de la photo
@@ -692,7 +695,7 @@
       var w = $$('.photo-wrap', fig).filter(visible)[0];
       if (w) open(w, null);
     });
-    var after = $$('.photo-wrap', fig).pop();
+    var after = $$('.photo-wrap, .num-foot', fig).pop();
     after.parentNode.insertBefore(b, after.nextSibling);
   });
 

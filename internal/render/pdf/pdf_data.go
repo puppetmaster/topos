@@ -339,6 +339,9 @@ type HistBar struct {
 
 // Photo avec ses tracés.
 type Photo struct {
+	// pixels, label : largeur du fichier d'origine et nom de la photo pour l'auteur (lowPhotos) ; pas dans data.json.
+	pixels  int
+	label   string
 	ID      string `json:"id"`
 	File    string `json:"file"`
 	Width   int    `json:"w"`

@@ -68,6 +68,7 @@
   // page secteur : une case par voie, une fenêtre pour toutes
   var logDlg = /** @type {HTMLDialogElement | null} */ ($('[data-log-dialog]'));
   if (logDlg && logbook.usable && typeof logDlg.showModal === 'function' && $('.route[data-uid]')) {
+    var PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.2L16.3 4.5a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5zM14.3 6.5l3.2 3.2"/></svg>';
     var logForm = $('form', logDlg), logCur = null, logItems = [], logById = {};
     $$('.route[data-uid]').forEach(function (li) {
       var id = li.dataset.uid, it = logById[id];
@@ -75,7 +76,7 @@
         it = logById[id] = { key: id, name: $('.route-name', li).textContent, num: $('.route-num', li).textContent, lis: [] };
         logItems.push(it);
       }
-      // une case (« faite », à la date du jour) et, à côté, la date ou « ⋯ » : le détail (note, autre date, à faire)
+      // une case (« faite », à la date du jour) et, à côté, la date ou un crayon : le détail (note, autre date, à faire)
       var box = document.createElement('span'), b = document.createElement('button'), label = document.createElement('label'), c = document.createElement('input'), note = document.createElement('p');
       box.className = 'route-log';
       b.type = 'button'; b.className = 'route-log-more';
@@ -108,11 +109,11 @@
       var m = logbook.read();
       logItems.forEach(function (it) {
         var e = m.get(it.key), done = !!e && e.s === 'done';
-        var txt = !e ? '⋯' : done ? logbook.day(e.d) || '⋯' : logDlg.dataset.lTodo;
+        var txt = !e ? '' : done ? logbook.day(e.d) : logDlg.dataset.lTodo; // rien : le crayon
         it.lis.forEach(function (x) {
           x.c.checked = done;
-          x.b.textContent = txt;
-          x.b.setAttribute('aria-label', logDlg.dataset.lOpen + ', ' + it.name + (e && txt !== '⋯' ? ' : ' + txt : ''));
+          if (txt) x.b.textContent = txt; else x.b.innerHTML = PENCIL;
+          x.b.setAttribute('aria-label', logDlg.dataset.lOpen + ', ' + it.name + (txt ? ' : ' + txt : ''));
           x.b.title = logDlg.dataset.lOpen;
           x.note.textContent = e ? e.n : '';
           x.note.hidden = !e || !e.n;
@@ -175,6 +176,9 @@
         w.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
       }
     };
+    // photo d'un élément : celle qui le contient, ou celle dont il porte le numéro, dessous (numeros.js)
+    var photoOf = function (n) { var f = n.closest('.num-foot'); return f ? f.previousElementSibling : n.closest('.photo-wrap'); };
+    var isNum = function (n) { return n.matches('.badge, .num-row, .num-own'); };
     var target = function (e) { return e.target.closest && e.target.closest('[data-route]'); };
 
     /* ---------- infobulle de voie (amélioration progressive) ---------- */
@@ -306,8 +310,9 @@
       var id = t.dataset.route;
       if (t.classList.contains('is-off') || !fill(id, touch)) { hideTip(); return; }
       if (tipDesc) tipDesc.removeAttribute('aria-describedby');
-      var wrap = t.closest('.photo-wrap');
-      var bt = $('.badge[data-route="' + id + '"]', wrap);
+      var wrap = photoOf(t);
+      // son numéro : touché, écrit sous la photo ou sur sa branche (numeros.js), sinon sa pastille
+      var bt = isNum(t) ? t : $$('.num-own[data-route="' + id + '"], .badge[data-route="' + id + '"]:not(.recall)', wrap).concat($$('.num-row[data-route="' + id + '"]', wrap.parentNode)).filter(function (n) { return n.offsetWidth > 0; })[0] || null;
       tipDesc = bt;
       if (bt) bt.setAttribute('aria-describedby', 'route-tip');
       tipId = id; tipTouch = !!touch;
@@ -329,7 +334,7 @@
     };
     var photoTarget = function (e) {
       var n = e.target.closest && e.target.closest('[data-route]');
-      return n && n.closest('.photo-wrap') ? n : null;
+      return n && photoOf(n) ? n : null;
     };
 
     var moveAt = null, moveRaf = 0;
@@ -339,12 +344,12 @@
       var t = target(e);
       if (!t || t.classList.contains('is-off')) return;
       show(t.dataset.route);
-      if (photoTarget(e)) openTip(t, e.clientX, e.clientY, false, t.classList.contains('badge'));
+      if (photoTarget(e)) openTip(t, e.clientX, e.clientY, false, isNum(t));
     });
     document.addEventListener('pointermove', function (e) {
       if (e.pointerType !== 'mouse' || !tipId || tipTouch) return;
       var t = photoTarget(e);
-      if (!t || t.dataset.route !== tipId || t.classList.contains('badge')) return;
+      if (!t || t.dataset.route !== tipId || isNum(t)) return;
       // une seule mise en place par image : la recherche d'une place libre a un coût
       moveAt = [e.clientX, e.clientY];
       if (!moveRaf) moveRaf = requestAnimationFrame(function () { moveRaf = 0; if (tipId && moveAt) place(moveAt[0], moveAt[1], null, false); });
@@ -365,7 +370,7 @@
       show(t.dataset.route);
       var vis;
       try { vis = t.matches(':focus-visible'); } catch (x) { vis = false; }
-      if (vis && t.classList.contains('badge')) openTip(t, 0, 0, false, true);
+      if (vis && isNum(t)) openTip(t, 0, 0, false, true);
     });
     document.addEventListener('focusout', function () {
       // l'infobulle tactile reste ouverte (le focus change au tap) ; sinon retour au repos
@@ -379,9 +384,7 @@
     var LONG = 450, SLOP = 10;
     var press = null, mute = 0;
     var cancelPress = function () { if (press) { clearTimeout(press.timer); press = null; } };
-    wraps.forEach(function (w) {
-      w.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    });
+    document.addEventListener('contextmenu', function (e) { if (/** @type {any} */ (e.target).closest('.photo-wrap, .num-foot')) e.preventDefault(); });
     document.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse') return;
       mute = 0; // nouvel appui : le clic précédent, s'il devait venir, est passé
@@ -492,8 +495,9 @@
       routes.forEach(function (r) { r.classList.toggle('is-off', any && !active[r.dataset.band]); });
       wraps.forEach(function (w) {
         w.classList.toggle('is-filtering', any);
-        $$('.line, .relay, .badge, .grade-tag, .name-tag, .pitch-tag, .num-tag', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
+        $$('.line, .relay, .badge, .grade-tag, .name-tag, .pitch-tag, .num-tag, .num-own', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
       });
+      $$('.num-foot [data-band]').forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
       if (pinned && any) {
         var p = document.getElementById(pinned);
         if (p && p.classList.contains('is-off')) { pinned = null; clear(); }
@@ -917,6 +921,8 @@
       scroller.className = 'zoom-scroll';
       var copy = wrap.cloneNode(true);
       copy.classList.add('zoom-copy');
+      copy.classList.remove('rowed'); // la place ne manque pas : les pastilles, sur la photo
+      $$('.num-own', copy).forEach(function (n) { n.remove(); });
       $$('[data-zoom]', copy).forEach(function (b) { b.remove(); });
       scroller.appendChild(copy);
       var bar = document.createElement('div');

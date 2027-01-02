@@ -13,6 +13,10 @@ une fois les fichiers prêts. Les fichiers arrivent dans
 une archive zip (une dizaine de secondes pour 80 pages, une minute de plus avec le PDF/X-4). Ils ne sont ni écrits
 dans le dossier du topo ni publiés avec la page web : c'est un téléchargement, à refaire après chaque modification.
 
+Si des photos sont **trop petites pour le papier**, la même fenêtre les nomme, avec la largeur qu'il faudrait : en dessous de
+150 points par pouce à leur taille imprimée, le flou se voit. Une photo reçue par messagerie est souvent réduite : demandez
+l'original, celui de l'appareil photo.
+
 ## En ligne de commande
 
 ```bash

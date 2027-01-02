@@ -314,7 +314,9 @@ func (b *builder) photoLayer(rc *render.Context, s *model.Sector, ph *model.Phot
 		}
 	}
 	if pv.Overlay == model.OverlayLines {
-		render.PlaceNums(lvs, ph.Aspect(), sc.Badge)
+		if len(s.PartZones(ph.ID)) == 0 || !render.NumsCrowded(lvs, ph.Aspect(), sc.Badge) {
+			render.PlaceNums(lvs, ph.Aspect(), sc.Badge)
+		}
 		pv.NumSize = render.NumSize * render.One(sc.Badge) * 100
 	}
 	for _, lv := range lvs {

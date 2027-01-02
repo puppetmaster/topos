@@ -549,6 +549,11 @@ async function printDialog() {
     await dialog({ title: tr('Fichiers prêts'), confirm: tr('Fermer'), hideCancel: true, wide: true, body: [
       h('p', null, tr('L\'archive {0} est téléchargée : ', res.name) + trn(res.pages, '{0} page intérieure', '{0} pages intérieures', res.pages) + tr(', dos de ') + Number(res.spine).toLocaleString(LOCALE) + ' mm.'),
       h('pre', { class: 'printspec' }, res.spec || ''),
+      // photos que le papier montrerait floues : à dire avant l'envoi à l'imprimeur
+      ...((res.low || []).length ? [h('h3', { class: 'dlgsub' }, trn(res.low.length, '{0} photo sera floue sur le papier', '{0} photos seront floues sur le papier', res.low.length)),
+        h('p', { class: 'note' }, tr('Leur fichier est trop petit pour leur taille imprimée. Remplacez-les par l\'original de l\'appareil photo, ou montrez-les plus petites.')),
+        h('ul', { class: 'printlow' }, res.low.map(l => h('li', null, h('strong', null, l.sector), l.photo && l.photo !== l.sector ? ', ' + l.photo : '',
+          h('span', { class: 'note' }, ' ' + tr('{0} pixels de large, il en faudrait {1}', l.width.toLocaleString(LOCALE), l.want.toLocaleString(LOCALE))))))] : []),
       h('p', { class: 'note' }, req.spine ? tr('Le dos a l\'épaisseur que vous avez donnée.')
         : tr('Le dos est calculé d\'après le papier choisi. Si l\'imprimeur annonce une autre épaisseur, refaites les fichiers avec sa valeur : seule la couverture change.')),
     ] });

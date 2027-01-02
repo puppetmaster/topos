@@ -26,7 +26,8 @@
 <link rel="stylesheet" href="{{.Root}}assets/theme.css">
 <noscript><style>.js-only,[data-chips],[data-copy]{display:none!important}</style></noscript>
 <script src="{{.Root}}assets/topo.js" defer></script>
-{{if .Sector}}<script src="{{.Root}}assets/partage.js" defer></script>
+{{if .Sector}}<script src="{{.Root}}assets/numeros.js" defer></script>
+<script src="{{.Root}}assets/partage.js" defer></script>
 {{end}}{{if .Weather}}<script src="{{.Root}}assets/meteo.js" defer></script>
 {{end}}{{range .Alternates}}<link rel="alternate" hreflang="{{.Lang}}" href="{{.Href}}">
 {{end}}{{end}}

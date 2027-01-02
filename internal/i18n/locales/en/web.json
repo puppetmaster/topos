@@ -959,6 +959,8 @@
   "Fichier à corriger : ": "File to fix: ",
   "Fichiers déplacés": "Files moved",
   "Fichiers pour l'imprimerie": "Files for the print shop",
+  "Leur fichier est trop petit pour leur taille imprimée. Remplacez-les par l'original de l'appareil photo, ou montrez-les plus petites.": "Their file is too small for their printed size. Replace them with the camera original, or show them smaller.",
+  "{0} pixels de large, il en faudrait {1}": "{0} pixels wide, {1} would be needed",
   "Fichiers prêts": "Files ready",
   "Fil d'Ariane": "Breadcrumb",
   "Filets de part et d'autre": "Rules on either side",
@@ -2559,6 +2561,10 @@
   "{0} page": [
     "{0} page",
     "{0} pages"
+  ],
+  "{0} photo sera floue sur le papier": [
+    "{0} photo will be blurry on paper",
+    "{0} photos will be blurry on paper"
   ],
   "{0} page intérieure": [
     "{0} inside page",

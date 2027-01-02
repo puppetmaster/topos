@@ -24,6 +24,19 @@ func NumBox(num string, aspect, scale float64) (hw, hh float64) {
 	return hw, hh
 }
 
+// NumsCrowded : les numéros de ces voies ne tiendraient pas côte à côte sur la largeur de la photo. Une vue d'ensemble s'en
+// passe alors : le nom des sous-secteurs et leurs premier et dernier numéros la légendent mieux.
+func NumsCrowded(lvs []LineView, aspect, scale float64) bool {
+	w := 0.0
+	for _, lv := range lvs {
+		if len(lv.Segs) > 0 {
+			hw, _ := NumBox(lv.Route.Num, aspect, scale)
+			w += 2 * hw
+		}
+	}
+	return w > 1
+}
+
 // PlaceNums pose le numéro de chaque voie juste sous le pied de son tracé (point 0). Des pieds
 // trop serrés pour leurs numéros forment un groupe : ses numéros sont alignés sur une même
 // ligne (celle du pied le plus bas), dans l'ordre des pieds de gauche à droite, écartés juste

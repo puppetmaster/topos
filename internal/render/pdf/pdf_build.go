@@ -404,13 +404,15 @@ type photoFunc = func(p *model.Photo, name string) (string, int, int, error)
 // légende, tailles de texte, tracés des voies, légende des relais.
 func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
 	t := rc.Topo
-	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: s.EffOverlay(p), Side: p.PDFSide, Lines: []Line{}}
+	dp := Photo{pixels: p.Width, label: cmp.Or(p.Part, p.Caption, p.ID), ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: s.EffOverlay(p), Side: p.PDFSide, Lines: []Line{}}
 	dp.Annots = annots(render.PhotoAnnots(rc, s, p), p.Aspect())
 	sc := render.PhotoScales(rc.Theme, p)
 	dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
 	lvs := render.Lines(rc, s, p)
 	if dp.Overlay == model.OverlayLines {
-		render.PlaceNums(lvs, p.Aspect(), sc.Badge)
+		if len(s.PartZones(p.ID)) == 0 || !render.NumsCrowded(lvs, p.Aspect(), sc.Badge) {
+			render.PlaceNums(lvs, p.Aspect(), sc.Badge)
+		}
 		dp.NumSize = render.NumSize * render.One(sc.Badge)
 	}
 

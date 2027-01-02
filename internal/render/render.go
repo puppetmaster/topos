@@ -51,6 +51,17 @@ type Print struct {
 	Paper   float64 // épaisseur d'une feuille, en mm (calcul du dos)
 	PDFX    bool    // aussi en PDF/X-4 CMJN (Ghostscript nécessaire)
 	ICC     string  // profil CMJN du PDF/X-4 (vide : FOGRA39 s'il est trouvé, sinon celui de Ghostscript)
+	// Low : rempli par le rendu : photos qui seront floues sur le papier (fichier trop petit).
+	Low []LowPhoto
+}
+
+// LowPhoto : une photo de secteur trop petite pour sa taille imprimée.
+type LowPhoto struct {
+	Sector string `json:"sector"`
+	Photo  string `json:"photo"` // sous-secteur, légende ou identifiant
+	DPI    int    `json:"dpi"`   // points par pouce à cette taille
+	Width  int    `json:"width"` // pixels de large du fichier
+	Want   int    `json:"want"`  // pixels conseillés
 }
 
 // Réglages par défaut d'un PDF pour l'imprimerie.

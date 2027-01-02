@@ -164,7 +164,7 @@ func (s *scope) handlePrintBuild(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{
 		"url": url, "name": t.FileBase() + "-imprimerie.zip", "pages": pages, "spine": pdf.SpineWidth(pages, opts),
-		"spec": string(spec), "ms": time.Since(start).Milliseconds(),
+		"spec": string(spec), "low": append([]render.LowPhoto{}, opts.Low...), "ms": time.Since(start).Milliseconds(),
 	})
 }
 

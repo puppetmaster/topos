@@ -210,7 +210,11 @@ topo), la photo, et la voie (pour son nom). Les facteurs vont de 0,3 à 3.
 
 ### Sur la page web
 
-Survoler ou toucher une voie (tracé, pastille, nom) affiche sa fiche en infobulle ; un appui long, ou « Voir dans la
+Sur la page web, les numéros sont en une rangée sous la falaise, reliés au pied de leur voie ; ceux des voies qui partent
+ensemble sont écrits sur leur propre branche. Sous une vue d'ensemble trop chargée, seuls les sous-secteurs sont nommés. Les
+pastilles du PDF reviennent dans la vue agrandie et à l'impression de la page.
+
+Survoler ou toucher une voie (tracé, numéro, nom) affiche sa fiche en infobulle ; un appui long, ou « Voir dans la
 liste », amène à la fiche dans la liste.
 
 ## Mise en page d'un secteur dans le PDF
@@ -333,7 +337,7 @@ site ; `croquis build` l'écrit dans `build/pdf-posters/`.
 Sur la page d'un secteur, le bouton de partage d'une voie fait une image à envoyer : la photo cadrée sur la voie et,
 dessous, sa fiche comme dans la liste du topo (numéro, nom, cotation, description, ouvreur), reliée au pied de la voie par
 un pointillé ; le bas de la photo se fond dans le papier. « **Image à partager** », sous la photo, montre toutes ses
-voies, leurs numéros en rangée sous la falaise (et sur leur branche, quand plusieurs partent du même pied), et leur liste (jusqu'à 90 voies ; au-delà, la photo seule). Sous une vue
+voies, leurs numéros en rangée sous la falaise (et sur leur branche, quand plusieurs partent du même pied), et leur liste (jusqu'à 90 voies ; au-delà, la photo seule), sans couper aucun nom. Sous une vue
 d'ensemble, le nom de chaque sous-secteur vient sous ses numéros et la liste est rangée par sous-secteur ; un panorama très
 étiré est montré sur deux bandes. Couleurs et polices sont celles du thème, toujours sur fond clair. L'image porte l'adresse du topo, le crédit de la photo et les
 interdictions du secteur. Sur téléphone, « Partager » ouvre les applications de l'appareil ; partout, « Enregistrer »
