@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.41.1] - 2027-01-02
+
 ### Modifié
 - Éditeur : quand la mise à jour du topo est coupée ou refusée, croquis réessaie tout seul (au bout de 5, 15 puis 45 secondes, et
   dès que le réseau revient). Il ne demande de se reconnecter que si l'hébergeur ne reconnaît vraiment plus le compte ; un refus
@@ -1609,7 +1611,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.41.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.41.1...HEAD
+[0.41.1]: https://github.com/puppetmaster/topos/compare/v0.41.0...v0.41.1
 [0.41.0]: https://github.com/puppetmaster/topos/compare/v0.40.3...v0.41.0
 [0.40.3]: https://github.com/puppetmaster/topos/compare/v0.40.2...v0.40.3
 [0.40.2]: https://github.com/puppetmaster/topos/compare/v0.40.1...v0.40.2
