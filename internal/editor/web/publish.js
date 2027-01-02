@@ -549,7 +549,7 @@ function pullNotice(pull) {
 //     la page, qui ne la décale pas ;
 //   à régler (pas à jour, conflit, vérification impossible) : un bandeau qui reste, avec la date des deux versions et
 //     l'action. « Vérification impossible » se ferme (au pied de la falaise, sans réseau) jusqu'à la prochaine réussite.
-const SYNC = { pull: null, busy: false, done: 0, closed: false, asked: false };
+const SYNC = { pull: null, busy: false, done: 0, lost: 0, closed: false, asked: false };
 const SYNC_STALE = 5 * 60000; // au retour sur la page (téléphone sorti de la poche) : revérifier au-delà de cet âge
 const syncDay = iso => (iso ? new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 function syncBar() {
@@ -568,6 +568,9 @@ function syncView(p) {
   if (p.conflict) return { kind: 'conflict', text: tr('Ce topo n\'est pas à jour : les mêmes passages ont été modifiés ici et ailleurs.'), more: seen, act: { label: tr('Choisir quoi garder'), onclick: () => publishDialog() } };
   // compte déconnecté ou jeton refusé : rien ne se met à jour tant qu'on ne s'est pas reconnecté (« Publier » s'en charge)
   if (p.error && p.auth) return { kind: 'error', text: tr('Mise à jour impossible : reconnectez votre compte.'), more: tr(' La connexion de croquis à votre compte n\'est plus valable.') + seen, title: p.error, act: { label: tr('Se reconnecter'), onclick: () => publishDialog({ relogin: true }) } };
+  // coupure passagère : croquis réessaie tout seul (autopull.go), rien à demander ; dit quelques secondes, la pastille
+  // couvre le haut de la page
+  if (p.error && p.retry) return SYNC.closed || Date.now() >= SYNC.lost ? null : { kind: 'busy', text: tr('Connexion interrompue : nouvel essai…'), more: seen, title: p.error };
   if (p.error) return SYNC.closed ? null : { kind: 'error', text: tr('Impossible de vérifier si ce topo est à jour.'), more: seen, title: p.error, act: { label: tr('Réessayer'), onclick: () => syncNow(false) }, close: true };
   if (p.behind > 0) return { kind: 'behind', text: tr('Ce topo n\'est pas à jour.'), more: seen + (latest ? tr(' La plus récente date du {0}{1}.', latest, by) : ''), act: { label: tr('Mettre à jour'), onclick: () => syncNow(true) } };
   if (Date.now() < SYNC.done) return { kind: 'ok', text: '✓ ' + tr('Topo à jour'), more: (mine ? tr(' : version du {0}', mine) : '') };
@@ -575,6 +578,10 @@ function syncView(p) {
 }
 function syncUpdate(pull) {
   const p = pull || null, was = SYNC.busy;
+  if (p && p.retry && !(SYNC.pull && SYNC.pull.at === p.at)) {
+    SYNC.lost = Date.now() + 4000;
+    setTimeout(syncPaint, 4100);
+  }
   SYNC.pull = p;
   SYNC.busy = !!(p && p.phase);
   if (p && p.at && !p.error) SYNC.closed = false;
@@ -616,6 +623,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   pubBadgeRefresh();
   if (SYNC.pull && SYNC.pull.error && !SYNC.pull.phase && !SYNC.closed) syncNow(false);
+});
+// réseau retrouvé : sans attendre le prochain essai (un bandeau fermé le reste)
+window.addEventListener('online', () => {
+  if (SYNC.pull && SYNC.pull.error && !SYNC.pull.phase) jsonPost('/api/github/data/pull', {}).catch(() => { /* la récupération automatique suivra */ });
 });
 
 // Publier : où en est la récupération automatique (une ligne)

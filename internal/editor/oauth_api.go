@@ -297,6 +297,7 @@ func (g *ghState) refreshed(a *github.Account) *github.Account {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	tok, err := o.RefreshToken(ctx, a.ClientID, a.Refresh)
+	g.refreshErr = err
 	if err != nil {
 		return a
 	}

@@ -163,6 +163,10 @@ type ghState struct {
 	// oauthStop arrête les essais d'une connexion OAuth autorisée mais coupée du réseau (nil : aucune)
 	oauthStop context.CancelFunc
 	rmu       sync.Mutex // un renouvellement de jeton OAuth à la fois
+	// refreshErr : échec du dernier renouvellement (verrou rmu) : coupure passagère, ou compte à reconnecter (dead)
+	refreshErr error
+	// pullFails : coupures passagères à la suite, pour espacer les essais (verrou smu, autopull.go)
+	pullFails int
 }
 
 // account : compte connecté, nil sinon (ou fichier illisible).

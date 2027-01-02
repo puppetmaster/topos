@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur : quand la mise à jour du topo est coupée ou refusée, croquis réessaie tout seul (au bout de 5, 15 puis 45 secondes, et
+  dès que le réseau revient). Il ne demande de se reconnecter que si l'hébergeur ne reconnaît vraiment plus le compte ; un refus
+  qui dure avec un compte valable est dit comme un problème de droits sur le dépôt.
+
 ### Corrigé
 - Éditeur : le mot « null » ne s'affiche plus dans les réglages d'un sentier.
 - Style 1955 : les messages disent où dessiner la falaise (« + Ajouter › Dessin de la falaise »), au lieu d'un outil « Schéma »
